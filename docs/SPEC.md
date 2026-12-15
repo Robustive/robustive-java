@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（対象の Java の版を 25 に決めた。D-7）
+最終更新: 2026-12-15（`NotImplementedYet` の形を決めた。D-8）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -32,7 +32,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 |---|---|---|
 | R-1 | 試作の `java/robustive` の本体（18 の型）を、動きを変えずに移す | 必須 |
 | R-2 | 試作の試験（`ScenarioTest`、`SceneTest`、`RawValuesTest`、層の守り `LayerRulesTest`、見本 `sample/`）を移す。見本に、プロダクトの名前を入れない | 必須 |
-| R-3 | `NotWritten` を `NotImplementedYet` に改める（D-2。文字の形は未決） | 必須 |
+| R-3 | `NotWritten` を `NotImplementedYet` に、`FailureReason.NotWrittenYet` を `FailureReason.NotImplementedYet` に改める（D-2、D-8） | 必須 |
 | R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
 | R-5 | Maven Central から配る（D-4。座標と版の付け方は未決。5 節） | 必須 |
 | R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
@@ -59,7 +59,7 @@ TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to
 
 ### 3.3 `NotImplementedYet`
 
-名前は決まっている（D-2）。コンストラクタと、文字の形は未決（5 節）。
+D-2、D-8 のとおり。
 
 ## 4. 決定記録
 
@@ -133,6 +133,16 @@ TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to
 - **測っていないもの**: 本体が 21 でコンパイルできるか（粗い検索では、22 以降の機能は見つからなかった。コンパイルでは確かめていない）
 - 覆す条件: Java 21 のプロダクトで使いたい、という求めが出たとき。
 
+### D-8: `NotImplementedYet` の形
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: `new NotImplementedYet("<場所>")`。`getMessage()` は `NotImplementedYet: <場所>` を返す。`where()` は、場所だけを返す（試作と同じ）。失敗の種類も、`FailureReason.NotWrittenYet` から `FailureReason.NotImplementedYet` に改める。ライブラリは、場所の文字の形を確かめない（受け取った文字を、そのまま持つ）。
+- 理由: TypeScript の印と、文字も言葉も揃う。ログを検索する言葉が、2 つの言語で 1 つになる。「Written」と「Implemented」の 2 つの言葉を残さない。
+- 却下した案: 日本語の文字（`まだ書いていない振る舞い: …`）のまま — TypeScript の印と揃わない。`FailureReason.NotWrittenYet` のまま、別の名前（`NotImplemented` など） — 言葉が 2 つ残る。場所の文字の形を、ライブラリが確かめる — 形を作るのは雛形の側で、ライブラリが決まりを持つと、2 か所に同じ決まりが要る。
+- 代償: 例外と、失敗の種類が、同じ単純な名前になる（`FailureReason.java` の中の 1 か所で、完全な名前を書く。利用側が両方を import すると、ぶつかる。失敗の種類は `FailureReason.NotImplementedYet` と書く）。
+- **測っていないもの**: 場所の文字の形が、指示書（`<ドメイン>.<ユースケース>/<シーン>`）と、試作（`<ドメイン>.<ユースケース>.basics.<シーン>`、入口は `….endpoints.basics.<シーン>`）で違う。どちらにするかは、雛形の側（robustive-harness-ts）が決める。返事の文書で知らせる
+- 覆す条件: なし
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -141,7 +151,7 @@ TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to
 - [ ] 2. 版の付け方（座標は D-6）。
 - [x] 3. パッケージの名前 → D-6。
 - [x] 4. 対象の Java の版 → D-7。
-- [ ] 5. `NotImplementedYet` の形: 指示書の案は、`new NotImplementedYet("<ドメイン>.<ユースケース>/<シーン>")` で、`getMessage()` が `NotImplementedYet: <ドメイン>.<ユースケース>/<シーン>` を返す。合わせて、`FailureReason.NotWrittenYet` と、`where()` の名前を、どうするか。
+- [x] 5. `NotImplementedYet` の形 → D-8。
 - [ ] 6. 試作（robustive-java-poc）を、このライブラリに依る形へ、いつ切り替えるか（このリポジトリからは、直さない。頼むだけ）。
 - [ ] 7. M1 の完了条件（TASK-TREE の案でよいか）。
 
