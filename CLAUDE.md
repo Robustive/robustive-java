@@ -11,7 +11,6 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 - `docs/handoff/` — ほかのリポジトリとのやり取り。`from-*` は受け取った指示書の写し（直さない）、`to-*` はこちらから出す返事。
 - `docs/LESSONS.md` — 作業の仕方の学び（追記のみ。同じ穴を踏みかけたときに引く）。`docs/UNRESOLVED.md` — 直ったが、説明できていないこと（追記のみ）。学びを、TASK-TREE に溜めない。
 - `CLAUDE.md`（このファイル）— ルールのみ。
-
 - `docs/decisions/` — 決定ごとの長い根拠（比べた案）。`docs/specifications/` — 込み入った仕組みの詳しい説明。**正は SPEC。** 公開の型と流れは `docs/specifications/robustive-flow.md`。
 
 `docs/deploy/`（配る手順）は、初めの 1 件を書くときに作り、ここに 1 行足す。SPEC には決定とリンクを残す。
