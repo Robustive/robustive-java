@@ -1,0 +1,126 @@
+# SPEC — robustive-java
+
+最終更新: 2026-12-15（初めて書いた。指示書から、決まっていることと、未決事項を起こした）
+
+このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
+
+元になった頼み: [handoff/from-robustive-harness-ts-runtime.md](./handoff/from-robustive-harness-ts-runtime.md)（写し。案を含む。決まったことは、このファイルが正）
+
+## 1. 目的
+
+### 1.1 解決する課題
+
+Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc の `java/robustive`。JDK だけに依る、本体 約 1,000 行）の中にある。robustive-harness-ts の `scaffold` が作る Java の雛形は、この仕組みを使うが、プロダクトごとに写して持つと、版がばらける。**仕組みを、独り立ちしたライブラリとして切り出し、1 か所から配る。**
+
+### 1.2 対象ユーザー
+
+- robustive-harness-ts の `scaffold` が作った雛形を使う、Java のプロダクトの開発者（とそのエージェント）。
+- robustive-harness-ts（雛形の形と、`check` の読み方を、このライブラリに合わせる）。
+
+### 1.3 やらないこと
+
+- 生成の道具（試作の `tools/scene-contract/`）。robustive-harness-ts の仕事。
+- Java の読み手（図を作るために、Java のソースを読む所）。robustive-harness-ts の仕事。
+- Spring、DB、HTTP の層（試作の `java/backend`、`java/dependencies`）。プロダクトのもの。
+- robustive-java-poc、`@robustive/robustive-ts`、robustive-harness-ts を直すこと。頼むことは、`docs/handoff/to-*.md` に書く。
+
+## 2. 要件
+
+### 2.1 機能要件
+
+| ID | 要件 | 優先度 |
+|---|---|---|
+| R-1 | 試作の `java/robustive` の本体（18 の型）を、動きを変えずに移す | 必須 |
+| R-2 | 試作の試験（`ScenarioTest`、`SceneTest`、`RawValuesTest`、層の守り `LayerRulesTest`、見本 `sample/`）を移す。見本に、プロダクトの名前を入れない | 必須 |
+| R-3 | `NotWritten` を `NotImplementedYet` に改める（D-2。文字の形は未決） | 必須 |
+| R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
+| R-5 | 配る（配り方は未決。5 節） | 必須 |
+| R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
+| R-7 | jar から「どのビルドか」が分かる（マニフェストにコミットとビルドの時刻）。ビルドし直すと、値が変わる | 任意 |
+
+移す型（試作の 2026-12-15、コミット `f201670` の時点）: `Actor`、`Choreography`、`Completion`、`Context`、`Course`、`Discriminator`、`FailureReason`、`NotWritten`（→ `NotImplementedYet`）、`Omittable`、`RawValue`、`RawValues`、`Result`、`Scenario`、`Scene`、`SceneNotFound`、`ShouldNotRunHere`、`Start`、`Usecase`。
+
+### 2.2 非機能要件
+
+- 依存: 本体は、JDK だけ。試験は、JUnit Jupiter、AssertJ、ArchUnit。
+- 対応環境: 対象の Java の版は未決（5 節。試作は 25）。
+- ビルド: Gradle（Kotlin DSL）。版は `gradle/libs.versions.toml` の 1 か所。整形は Spotless（google-java-format。日本語の javadoc は整えない）。JDK は、手元のものを使い、Gradle に取らせない。
+- 言葉は、Robustive-ts と揃える（`Scenario`、`Context`、`Course`、basics／alternatives／goals）。
+
+## 3. 設計
+
+### 3.1 全体像
+
+1 つのモジュールのライブラリ。中身は、試作の `java/robustive` を、そのまま移したもの。試作では、複数のモジュールのビルドの 1 つで、試験の道具の版を Spring Boot の BOM から借りていた。ここでは、Spring Boot の BOM を読まず、試験の道具の版を、自分の `libs.versions.toml` に持つ（D-3）。
+
+### 3.2 公開の型
+
+TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to-robustive-harness-ts.md` に書き、ここからは、そこを指す）。
+
+### 3.3 `NotImplementedYet`
+
+名前は決まっている（D-2）。コンストラクタと、文字の形は未決（5 節）。
+
+## 4. 決定記録
+
+### D-1: Java の実行の仕組みは、別のリポジトリが配る
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: 実行の仕組みは、プロダクトでも、robustive-harness-ts でもなく、このリポジトリが配る。
+- 理由: 雛形を使うプロダクトが、同じ 1 つの仕組みに依るため。
+- 却下した案: プロダクトごとに写して持つ — 版がばらける。robustive-harness-ts に同梱する — 道具（TypeScript）と、実行時のライブラリ（Java）は、配り方も、版の上がり方も違う。
+- 代償: 公開の型を変えるとき、雛形（robustive-harness-ts）と、時期を合わせる要がある。
+- **測っていないもの**: なし
+- 覆す条件: 利用するプロダクトが 1 つだけに留まり、配る手間のほうが大きいと分かったとき。
+
+### D-2: 「まだ書いていない」の印の名前は `NotImplementedYet`
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: 試作の `NotWritten` を、`NotImplementedYet` に改める。
+- 理由: TypeScript の側の印（`NotImplementedYet`）と、言葉を揃える。
+- 却下した案: `NotWritten` のまま — TypeScript と名前が違い、robustive-harness-ts の `check` が、言語ごとに別の言葉を数えることになる。
+- 代償: 試作が、このライブラリに切り替えるとき、`NotWritten` を書き換える要がある。`FailureReason.NotWrittenYet` の名前をどうするかは、未決（5 節の 5）。
+- **測っていないもの**: なし
+- 覆す条件: なし
+
+### D-3: 試験の道具の版は、自分で持つ（Spring Boot の BOM を読まない）
+
+- 日付: 2026-12-15（裁量）
+- 決定: JUnit Jupiter、AssertJ、ArchUnit の版を、`gradle/libs.versions.toml` に書く。
+- 理由: 「JDK だけに依る」ライブラリのビルドが、試験の側でも Spring を読むと、決まりが読み取りにくい。
+- 却下した案: 試作と同じく、Spring Boot の BOM から借りる — このリポジトリに、Spring の版を上げる理由が無い。
+- 代償: 試験の道具の版を、自分で上げる。
+- **測っていないもの**: 試作と違う版の JUnit／AssertJ で、移した試験が、そのまま通るか（T-1.2 で確かめる）
+- 覆す条件: なし
+
+## 5. 未決事項
+
+決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
+
+- [ ] 1. リモートのリポジトリの名前と、置き場（組織）。手元のフォルダは `robustive-java`。
+- [ ] 2. 配り方: Maven Central、GitHub Packages、当面は、ソースを指す形（Gradle の composite build）のどれか。グループとアーティファクトの名前、版の付け方。
+- [ ] 3. パッケージの名前: 今の `robustive` のままか、逆さのドメインの形（`dev.robustive` など）か。
+- [ ] 4. 対象の Java の版（試作は 25）。
+- [ ] 5. `NotImplementedYet` の形: 指示書の案は、`new NotImplementedYet("<ドメイン>.<ユースケース>/<シーン>")` で、`getMessage()` が `NotImplementedYet: <ドメイン>.<ユースケース>/<シーン>` を返す。合わせて、`FailureReason.NotWrittenYet` と、`where()` の名前を、どうするか。
+- [ ] 6. 試作（robustive-java-poc）を、このライブラリに依る形へ、いつ切り替えるか（このリポジトリからは、直さない。頼むだけ）。
+- [ ] 7. M1 の完了条件（TASK-TREE の案でよいか）。
+
+---
+
+## 決定記録の形式
+
+```markdown
+### D-n: <一行の決定>
+- 日付:
+- 決定:
+- 理由:
+- 却下した案: <なぜ却下したか。これが無いと同じ案が再び出る>
+- 代償:
+- **測っていないもの**: <この決定の前提で、実測していない部分。無ければ「なし」>
+- 覆す条件:
+```
+
+**数字を書くときは、反証を 1 つ添えるか、分母のある表にする。**
+**決定と実測は別節にする。**
+
+**SPEC を簡潔に保つ。** 長い根拠は `docs/decisions/D-<番号>-<名前>.md` に、込み入った仕組みの詳しい説明は `docs/specifications/<名前>.md` に切り出し、SPEC には決定そのもの、1 行の理由、1 行の却下した案、リンクだけを残す。正は SPEC。置き場は、切り出す 1 件目が出たときに作る。
