@@ -38,7 +38,7 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 
 ## コマンド
 
-ビルドは Gradle（Kotlin DSL）。T-1.1 でビルドを置くまでは、まだ動かない。
+ビルドは Gradle（Kotlin DSL）。JDK 25 を `JAVA_HOME` で指して流す（手元では `JAVA_HOME=/opt/homebrew/opt/openjdk@25`）。
 
 ```bash
 ./gradlew check           # 試験 + 整形の検査（Spotless）
@@ -54,7 +54,7 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 - **robustive-java-poc（`../robustive-java-poc`）は、読むだけ。直さない。** `@robustive/robustive-ts`、robustive-harness-ts も、直さない。頼むことがあれば、`docs/handoff/to-*.md` に書く。
 - **公開の型の名前と、シグネチャは、robustive-harness-ts の雛形との約束。** 変えると、雛形がコンパイルできなくなる。変えるときは、決める前にユーザーに知らせ、`docs/handoff/to-robustive-harness-ts.md` を同じターンで直す。
 - 試験の中の見本（`sample/`）に、プロダクトの名前を入れない。
-- JDK は、手元のもの（`JAVA_HOME`）を使う。Gradle に取らせない（`org.gradle.java.installations.auto-download=false`）。
+- JDK は、Gradle に取らせない（`org.gradle.java.installations.auto-download=false`）。
 - 言葉は、Robustive-ts と揃える（`Scenario`、`Context`、`Course`、basics／alternatives／goals）。食い違いを見つけたら、一覧にしてユーザーに確かめる。
 
 ## 用語

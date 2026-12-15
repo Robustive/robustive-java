@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-15（Java の版が決まり、T-1.1 と T-1.2 に着手した）
+最終更新: 2026-12-15（T-1.1、T-1.2 を実装した。未決事項は全部決まった）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -13,26 +13,27 @@
 
 ## 現在のフォーカス
 
-**T-1.1、T-1.2** — ビルドを置き、試作の本体と試験を移す（サブエージェントが作業中）。並行して、T-0.2 の残り（未決 2）を確かめる
+**T-1.3、T-1.4、T-1.6** — 印を改め、利用側の見本を置き、注釈を直す（サブエージェントが作業中）。そのあと T-1.5（人が触る回）
 
 ## マイルストーン 0: 土台
 
 - [~] **T-0.1** `CLAUDE.md`、`docs/` の骨格、初めのコミット
-- [ ] **T-0.2** 未決事項（SPEC の 5 節。残りは 2（版の付け方）だけ）を、ユーザーに確かめ、SPEC の決定記録に書く
+- [x] **T-0.2** 未決事項を、ユーザーに確かめた → SPEC の D-4〜D-10
 
 ## マイルストーン 1: 端から端まで通る 1 本（D-9）
 
 完了条件: **見本の利用側のプロジェクトが、このライブラリを依存に書くと、雛形の形のコード（シーンの型、振る舞いの抽象クラス、骨組み）がコンパイルでき、シナリオが 1 本、初めからゴールまで流れ、まだ書いていない骨組みは `NotImplementedYet` で止まる。**
 
-- [ ] **T-1.1** Gradle のビルドを置く（1 つのモジュール、`libs.versions.toml`、Spotless、wrapper） → SPEC 2.2、D-3、D-7 — 作業中
-- [ ] **T-1.2** 試作の本体と試験を移し、`./gradlew check` を通す → SPEC 2.1 R-1、R-2、D-6（パッケージは `io.github.robustive`） — 作業中
-- [ ] **T-1.3** `NotWritten` を `NotImplementedYet` に、`FailureReason.NotWrittenYet` を `FailureReason.NotImplementedYet` に改める → SPEC 2.1 R-3、D-2、D-8 — T-1.2 のあと
+- [~] **T-1.1** Gradle のビルド（1 つのモジュール、`libs.versions.toml`、Spotless、wrapper は Gradle 9.9.4） → SPEC 2.2、D-3、D-7
+- [~] **T-1.2** 試作の本体（18 の型）と試験を移した。`./gradlew check` は 44 件、失敗 0、飛ばし 0。試作との違いは、パッケージの文字と import の並びだけ（diff で確かめた）。層の守りは、4 通り壊して落ちた → SPEC 2.1 R-1、R-2、D-6
+- [ ] **T-1.3** `NotWritten` を `NotImplementedYet` に、`FailureReason.NotWrittenYet` を `FailureReason.NotImplementedYet` に改める → SPEC 2.1 R-3、D-2、D-8 
 - [ ] **T-1.4** 利用側の見本（別の Gradle のプロジェクト。composite build で読む）を置き、雛形の形のコードをコンパイルし、シナリオを流す試験を書く → SPEC 2.1 R-4
+- [ ] **T-1.6** 注釈（javadoc、`because(...)` の文字）に残る、試作の文書の節（SPEC 6.x、D-3x、J11）と、試作のリポジトリの中身への言及を直す → SPEC 2.1 R-2
 - [ ] **T-1.5** 人が触る回: ユーザーが、利用側の見本を手元で流し、依存の書き方と、`NotImplementedYet` の出方を見る
 
 ## マイルストーン 2: 配る
 
-- [!] **T-2.1** Maven Central に配る設定（座標、版、署名、publish） → SPEC 2.1 R-5、D-4 — ブロック理由: 版の付け方（未決 2）
+- [ ] **T-2.1** Maven Central に配る設定（署名、publish）。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
 - [ ] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れ、ビルドし直すと変わることを試験する → SPEC 2.1 R-7
 - [ ] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md` → SPEC 2.1 R-6
 - [ ] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md` → D-9
@@ -44,8 +45,7 @@
 
 ## 気づいたこと
 
-- 試作の `NotWritten` の文字は、日本語（`まだ書いていない振る舞い: <場所>`）。指示書の案（`NotImplementedYet: <場所>`）に変えると、試作の試験で、文字を見ている所が変わる。T-1.3 で数える。
-- 試作の `Scenario#run` は、`NotWritten` を `FailureReason.NotWrittenYet` にする。印の名前だけを変えると、2 つの言葉が残る（未決 5 に入れた）。
+- 場所の文字の形が、指示書と試作で違う（D-8 の「測っていないもの」）。T-2.3 の返事に書く。
 
 ---
 

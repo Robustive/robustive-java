@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（M1 の利用側と、試作の切り替えの時期を決めた。D-9）
+最終更新: 2026-12-15（版の付け方を決めた。D-10。未決事項は無くなった）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -34,7 +34,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 | R-2 | 試作の試験（`ScenarioTest`、`SceneTest`、`RawValuesTest`、層の守り `LayerRulesTest`、見本 `sample/`）を移す。見本に、プロダクトの名前を入れない | 必須 |
 | R-3 | `NotWritten` を `NotImplementedYet` に、`FailureReason.NotWrittenYet` を `FailureReason.NotImplementedYet` に改める（D-2、D-8） | 必須 |
 | R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
-| R-5 | Maven Central から配る（D-4。座標と版の付け方は未決。5 節） | 必須 |
+| R-5 | Maven Central から配る（D-4、D-6、D-10） | 必須 |
 | R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
 | R-7 | jar から「どのビルドか」が分かる（マニフェストにコミットとビルドの時刻）。ビルドし直すと、値が変わる | 任意 |
 
@@ -51,7 +51,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 
 ### 3.1 全体像
 
-1 つのモジュールのライブラリ。中身は、試作の `java/robustive` を、そのまま移したもの。試作では、複数のモジュールのビルドの 1 つで、試験の道具の版を Spring Boot の BOM から借りていた。ここでは、Spring Boot の BOM を読まず、試験の道具の版を、自分の `libs.versions.toml` に持つ（D-3）。
+1 つのモジュールのライブラリ。中身は、試作の `java/robustive` を、そのまま移したもの。試作では、複数のモジュールのビルドの 1 つで、試験の道具の版を Spring Boot の BOM から借りていた。ここでは、Spring Boot の BOM を読まず、試験の道具の版を、自分の `libs.versions.toml` に持つ（D-3）。Gradle のプラグインは `java-library`。試作の試験の設定のうち、DB の試験のためのもの（時刻の帯、`TEST_DATABASE_URL`）は、移していない。
 
 ### 3.2 公開の型
 
@@ -90,7 +90,7 @@ D-2、D-8 のとおり。
 - 理由: 「JDK だけに依る」ライブラリのビルドが、試験の側でも Spring を読むと、決まりが読み取りにくい。
 - 却下した案: 試作と同じく、Spring Boot の BOM から借りる — このリポジトリに、Spring の版を上げる理由が無い。
 - 代償: 試験の道具の版を、自分で上げる。
-- **測っていないもの**: 試作と違う版の JUnit／AssertJ で、移した試験が、そのまま通るか（T-1.2 で確かめる）
+- **測っていないもの**: なし（JUnit 6.1.3、AssertJ 3.27.7 は、試作で BOM が解決していた版と同じ。BOM が引き上げていた推移的な依存 2 つ — byte-buddy、slf4j-api — は、各道具が求める版のままで、固定していない。試験 44 件は通る）
 - 覆す条件: なし
 
 ### D-4: Maven Central から配る
@@ -153,12 +153,22 @@ D-2、D-8 のとおり。
 - **測っていないもの**: 見本の形（試作の `sample/`）が、robustive-harness-ts の `scaffold` が作る雛形の形と、同じか（雛形の本物は、まだ無い）
 - 覆す条件: 雛形の本物ができたとき（見本を、それに差し替える）。
 
+### D-10: 版は `0.1.0` から（セマンティック バージョニング）
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: 初めの公開は `0.1.0`。0.x のあいだは、壊す変更（公開の型の名前、シグネチャ、動き）で 2 桁目を上げ、壊さない変更で 3 桁目を上げる。雛形の形が固まったら `1.0.0` にする（そのときに訊く）。公開の前のビルドの版は、次に出す版に `-SNAPSHOT` を付ける（裁量）。
+- 理由: 雛形（robustive-harness-ts の `scaffold`）の形が、まだ動く。
+- 却下した案: `1.0.0` から — 壊すたびに 1 桁目が上がる。TypeScript 版に合わせる（`1.2.0` から） — 片方だけ直したときの番号の決まりが、別に要る。
+- 代償: 0.x のあいだ、利用側は、2 桁目の上がりを「壊れるかもしれない」と読む要がある。
+- **測っていないもの**: なし
+- 覆す条件: なし
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
 
 - [x] 1. リモートのリポジトリ → D-5。
-- [ ] 2. 版の付け方（座標は D-6）。
+- [x] 2. 版の付け方 → D-10。
 - [x] 3. パッケージの名前 → D-6。
 - [x] 4. 対象の Java の版 → D-7。
 - [x] 5. `NotImplementedYet` の形 → D-8。
