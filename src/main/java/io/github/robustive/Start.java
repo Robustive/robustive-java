@@ -3,8 +3,8 @@ package io.github.robustive;
 import java.util.Objects;
 
 /**
- * シナリオの始め方（TypeScript の {@code R.<domain>.<usecase>.<course>.<scene>(値)} で作る、最初のコンテキストと、{@code
- * BackendScenarioDelegate} の {@code entry} の旗に当たる）。
+ * シナリオの始め方（Robustive-ts の {@code R.<domain>.<usecase>.<course>.<scene>(値)} で作る、最初のコンテキストと、
+ * 利用側（プロダクト）の TypeScript の側で、入口から始めるかを決める旗に当たる）。
  *
  * @param <S> ユースケースのシーンの型
  */

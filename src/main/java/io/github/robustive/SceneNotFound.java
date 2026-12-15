@@ -3,7 +3,7 @@ package io.github.robustive;
 import java.util.Objects;
 
 /**
- * シナリオに無いシーン、入口の無いシーン（TypeScript の {@code SystemErrorCode.sceneNotFound}。Usecase API では 404。存在を隠す）。
+ * シナリオに無いシーン、入口の無いシーン（利用側（プロダクト）の TypeScript の側では、シーンが見つからない、という系の誤り。Usecase API では 404。存在を隠す）。
  * 生成の振り分けが投げ、{@link Scenario#run} が {@link FailureReason.NoSuchScene} にする。
  */
 public final class SceneNotFound extends RuntimeException {

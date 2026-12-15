@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（3.5 節に、`interactedBy` の実装の形を書いた）
+最終更新: 2026-12-15（3.2 節を、返事の文書を指す形にした）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -56,7 +56,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 
 ### 3.2 公開の型
 
-TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to-robustive-harness-ts.md` に書き、ここからは、そこを指す）。
+型の一覧と、シグネチャは、[handoff/to-robustive-harness-ts.md](./handoff/to-robustive-harness-ts.md) の 4 節（試作から名前を変えたのは、`NotImplementedYet` の 2 つだけ。足したのは、`Choreography#interactedBy` だけ）。公開の型を変えるときは、その文書を、同じターンで直す。
 
 ### 3.3 `NotImplementedYet`
 

@@ -3,12 +3,12 @@ package io.github.robustive;
 import java.util.UUID;
 
 /**
- * 1 回の実行で、シーンごとの振る舞いを呼ぶ口（TypeScript の {@code IScenarioDelegate.next} と、{@code
- * BackendScenarioDelegate} の、最初の 1 歩を入口（{@code endpoints}）へ振り向ける所に当たる）。
+ * 1 回の実行で、シーンごとの振る舞いを呼ぶ口（Robustive-ts の {@code IScenarioDelegate.next} と、利用側（プロダクト）の TypeScript の側で、
+ * 最初の 1 歩を入口へ振り向ける所に当たる）。
  *
  * <p>ふつうは、生成の抽象クラス（{@code <Usecase>BehaviorBase}）が実装し、{@link #next} と {@link #entry} を {@code final} の
  * 振り分け（シーンの型への {@code switch}。{@code default} を書かない）にする。手書きのクラスが、それを継いで、シーンごとの abstract
- * のメソッドを書く（生成の所と、手書きの所が、ファイルで分かれ、定義にシーンを足すと、手書きのクラスが、コンパイルで落ちる）。1 回の実行ごとに、アクターと口を持って作る（TypeScript の {@code (actor, scenario) => behavior}）。
+ * のメソッドを書く（生成の所と、手書きの所が、ファイルで分かれ、定義にシーンを足すと、手書きのクラスが、コンパイルで落ちる）。1 回の実行ごとに、アクターと口を持って作る（利用側（プロダクト）の TypeScript の側で、アクターとシナリオを受けて、振る舞いを作る所に当たる）。
  *
  * <p>振る舞いは、止めて待つ形で書く。どの検査される例外を投げてもよい（{@link Scenario#run} が、{@link
  * FailureReason.BehaviorThrew} にする。握りつぶさない）。決まった失敗は、次の例外で表す:
@@ -28,13 +28,13 @@ public interface Choreography<S extends Scene, D> {
   Usecase usecase();
 
   /**
-   * シーンの振る舞いを流して、次のコンテキストを返す（TypeScript の behavior の、シーンの名前の関数）。ゴールのシーンでは、呼ばれない
+   * シーンの振る舞いを流して、次のコンテキストを返す（利用側（プロダクト）の TypeScript の側では、振る舞いの、シーンの名前の関数に当たる）。ゴールのシーンでは、呼ばれない
    * （{@link Scenario#run} は、ゴールか、指示のあるコンテキストで止まる）。
    */
   Context<S, D> next(S scene) throws Exception;
 
   /**
-   * 入口（最初の 1 歩。TypeScript の behavior の {@code endpoints} の、同じ名前の関数）。外から来た、まだ確かめていない値を受けて、
+   * 入口（最初の 1 歩。利用側（プロダクト）の TypeScript の側では、振る舞いの入口の、同じ名前の関数に当たる）。外から来た、まだ確かめていない値を受けて、
    * 形と権限を確かめ、確かめた値で目的のシーンへ進むか、ゴールを返す。入口の無い名前は、{@link SceneNotFound} を投げる。
    *
    * @param course コースの名前（外から来たまま。確かめていない）

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * シナリオを、ゴールか、指示のあるコンテキストまで、順に流す（TypeScript の robustive-ts の {@code UsecaseImple.interactedBy}）。
+ * シナリオを、ゴールか、指示のあるコンテキストまで、順に流す（Robustive-ts の {@code UsecaseImple.interactedBy}）。
  *
  * <p>ふつうは、{@link Choreography#interactedBy} から呼ぶ（回数の上限と時計を変えたいときに、これを直に使う）。
  *

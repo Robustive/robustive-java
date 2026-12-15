@@ -3,8 +3,8 @@ package io.github.robustive;
 import java.util.Optional;
 
 /**
- * コース（TypeScript の robustive-ts の {@code Courses}: {@code "basics" | "alternatives" | "goals"}）。定数の名前は、
- * TypeScript の文字と同じ（{@link #name()} が、そのまま、応答の本文の {@code course} と、Usecase API の道の名前になる）。
+ * コース（Robustive-ts の {@code Courses}: {@code "basics" | "alternatives" | "goals"}）。定数の名前は、
+ * Robustive-ts の文字と同じ（{@link #name()} が、そのまま、応答の本文の {@code course} と、Usecase API の道の名前になる）。
  *
  * <p>シーンを表すものではない（シーンは、sealed interface と record）。
  */

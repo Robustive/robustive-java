@@ -3,14 +3,14 @@ package io.github.robustive;
 import java.util.Objects;
 
 /**
- * シーンと、添えた指示（TypeScript の robustive-ts の {@code Context<Z, Directive>}。{@code scene}、{@code course}、引数、{@code
+ * シーンと、添えた指示（Robustive-ts の {@code Context<Z, Directive>}。{@code scene}、{@code course}、引数、{@code
  * directive}）。振る舞いは、次のシーンを、これに包んで返す。
  *
  * <p>指示（{@code directive}）があると、シナリオは、そこで止まる（robustive-ts と同じ。ゴールでなくても止まる）。指示が無いときは
  * {@code null}。
  *
  * @param <S> ユースケースのシーンの型（生成の sealed interface）
- * @param <D> 指示の型（生成の sealed interface。見本では {@code ResponseDirective}）
+ * @param <D> 指示の型（生成の sealed interface。たとえば、応答の指示）
  * @param scene シーン（null にできない）
  * @param directive 添えた指示。無ければ {@code null}
  */
@@ -20,12 +20,12 @@ public record Context<S extends Scene, D>(S scene, D directive) {
     Objects.requireNonNull(scene, "scene");
   }
 
-  /** 指示を添えない（TypeScript の {@code scenario.just(...)}） */
+  /** 指示を添えない（Robustive-ts の {@code scenario.just(...)}） */
   public static <S extends Scene, D> Context<S, D> just(S scene) {
     return new Context<>(scene, null);
   }
 
-  /** 指示を添える。シナリオは、ここで止まる（TypeScript の {@code scenario.withDirective(...)}） */
+  /** 指示を添える。シナリオは、ここで止まる（Robustive-ts の {@code scenario.withDirective(...)}） */
   public static <S extends Scene, D> Context<S, D> withDirective(S scene, D directive) {
     return new Context<>(scene, Objects.requireNonNull(directive, "directive"));
   }

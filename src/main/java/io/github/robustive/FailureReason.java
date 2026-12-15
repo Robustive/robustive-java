@@ -5,16 +5,16 @@ import java.util.Objects;
 /**
  * 失敗の種類（{@link Result.Failure} が持つ）。sealed なので、{@code switch} で、漏れなく扱える（{@code default} を書かない）。
  *
- * <p>TypeScript の側との対応と、利用側（プロダクト）の Usecase API で返す状態の番号の例:
+ * <p>Robustive-ts と、利用側（プロダクト）の TypeScript の側との対応と、利用側（プロダクト）の Usecase API で返す状態の番号の例:
  *
  * <table>
  *   <caption>失敗の種類</caption>
- *   <tr><th>種類</th><th>TypeScript の側</th><th>Usecase API</th></tr>
- *   <tr><td>{@link NotAuthorized}</td><td>{@code ActorNotAuthorizedToInteractIn}（reject）</td><td>401</td></tr>
- *   <tr><td>{@link NoSuchScene}</td><td>{@code SystemErrorCode.sceneNotFound}</td><td>404</td></tr>
- *   <tr><td>{@link NotRunHere}</td><td>{@code SystemErrorCode.scenesThatShouldNotRunInThisEnvironment}</td><td>500</td></tr>
- *   <tr><td>{@link NotImplementedYet}</td><td>（無い。型の検査で止まる）</td><td>500</td></tr>
- *   <tr><td>{@link BehaviorThrew}</td><td>behavior の Promise の reject</td><td>500</td></tr>
+ *   <tr><th>種類</th><th>Robustive-ts と、利用側の TypeScript の側</th><th>Usecase API</th></tr>
+ *   <tr><td>{@link NotAuthorized}</td><td>Robustive-ts の {@code ActorNotAuthorizedToInteractIn}（reject）</td><td>401</td></tr>
+ *   <tr><td>{@link NoSuchScene}</td><td>利用側の、シーンが見つからない、という系の誤り</td><td>404</td></tr>
+ *   <tr><td>{@link NotRunHere}</td><td>利用側の、この実行環境で動かしてはいけないシーン、という系の誤り</td><td>500</td></tr>
+ *   <tr><td>{@link NotImplementedYet}</td><td>雛形の印（{@code NotImplementedYet: <場所>}。robustive-harness-ts の {@code scaffold} が、骨組みに書く）</td><td>500</td></tr>
+ *   <tr><td>{@link BehaviorThrew}</td><td>Robustive-ts の {@code IScenarioDelegate.next} が返す Promise の reject</td><td>500</td></tr>
  *   <tr><td>{@link StepLimitExceeded}</td><td>（無い）</td><td>500</td></tr>
  * </table>
  *
@@ -71,7 +71,7 @@ public sealed interface FailureReason {
   }
 
   /**
-   * 振る舞いを呼んだ回数が、上限に着いても、止まらなかった（回り続けないための止め。TypeScript には無い）。
+   * 振る舞いを呼んだ回数が、上限に着いても、止まらなかった（回り続けないための止め。Robustive-ts には無い）。
    *
    * @param limit 上限（振る舞いを呼ぶ回数。入口を含む）
    */
