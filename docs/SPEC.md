@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（3.2 節を、返事の文書を指す形にした）
+最終更新: 2026-12-15（流れと名前を、Robustive-ts に揃えると決めた。D-12。D-11 を置き換え）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -30,13 +30,13 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 
 | ID | 要件 | 優先度 |
 |---|---|---|
-| R-1 | 試作の `java/robustive` の本体（18 の型）を、動きを変えずに移す | 必須 |
+| R-1 | 試作の `java/robustive` の本体を移す（済み）。そのうえで、型の顔ぶれと名前を、D-12 で揃える | 必須 |
 | R-2 | 試作の試験（`ScenarioTest`、`SceneTest`、`RawValuesTest`、層の守り `LayerRulesTest`、見本 `sample/`）を移す。見本に、プロダクトの名前を入れない | 必須 |
 | R-3 | `NotWritten` を `NotImplementedYet` に、`FailureReason.NotWrittenYet` を `FailureReason.NotImplementedYet` に改める（D-2、D-8） | 必須 |
 | R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
 | R-5 | Maven Central から配る（D-4、D-6、D-10） | 必須 |
 | R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
-| R-8 | 振る舞いから `interactedBy` で流せる（D-11） | 必須 |
+| R-8 | `R.ドメイン.ユースケース.コース.シーン(値).interactedBy(actor)` で流せる。`set(delegate)`、`interactedByAsync`、名前と生の値からの入口（D-12） | 必須 |
 | R-7 | jar から「どのビルドか」が分かる（マニフェストにコミットとビルドの時刻）。ビルドし直すと、値が変わる | 任意 |
 
 移す型（試作の 2026-12-15、コミット `f201670` の時点）: `Actor`、`Choreography`、`Completion`、`Context`、`Course`、`Discriminator`、`FailureReason`、`NotWritten`（→ `NotImplementedYet`）、`Omittable`、`RawValue`、`RawValues`、`Result`、`Scenario`、`Scene`、`SceneNotFound`、`ShouldNotRunHere`、`Start`、`Usecase`。
@@ -46,7 +46,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 - 依存: 本体は、JDK だけ。試験は、JUnit Jupiter、AssertJ、ArchUnit。
 - 対応環境: Java 25 以上（D-7）。
 - ビルド: Gradle（Kotlin DSL）。版は `gradle/libs.versions.toml` の 1 か所。整形は Spotless（google-java-format。日本語の javadoc は整えない）。JDK は、手元のものを使い、Gradle に取らせない。
-- 言葉は、Robustive-ts と揃える（`Scenario`、`Context`、`Course`、basics／alternatives／goals）。
+- 言葉と、型の名前は、Robustive-ts と揃える（D-12）。
 
 ## 3. 設計
 
@@ -56,7 +56,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 
 ### 3.2 公開の型
 
-型の一覧と、シグネチャは、[handoff/to-robustive-harness-ts.md](./handoff/to-robustive-harness-ts.md) の 4 節（試作から名前を変えたのは、`NotImplementedYet` の 2 つだけ。足したのは、`Choreography#interactedBy` だけ）。公開の型を変えるときは、その文書を、同じターンで直す。
+型と、シグネチャは、[specifications/robustive-flow.md](./specifications/robustive-flow.md) の 2 節。robustive-harness-ts への写しは [handoff/to-robustive-harness-ts.md](./handoff/to-robustive-harness-ts.md)（公開の型を変えるときは、同じターンで直す）。
 
 ### 3.3 `NotImplementedYet`
 
@@ -64,11 +64,11 @@ D-2、D-8 のとおり。
 
 ### 3.4 利用側の見本
 
-`examples/consumer/`（独り立ちした Gradle のプロジェクト。D-9）。`settings.gradle.kts` の `includeBuild("../..")` で、このライブラリをソースから読み、依存は座標（`io.github.robustive:robustive-java:0.1.0-SNAPSHOT`）で書く。公開したあとは、`includeBuild` の 1 行を消すと、Maven Central から読む形になる。パッケージは `example`（`io.github.robustive` の外。公開の範囲が足りることを、コンパイルで確かめる）。流し方は `CLAUDE.md` のコマンド。
+`examples/consumer/`（独り立ちした Gradle のプロジェクト。D-9）。`settings.gradle.kts` の `includeBuild("../..")` で、このライブラリをソースから読み、依存は座標（`io.github.robustive:robustive-java:0.1.0-SNAPSHOT`）で書く。公開したあとは、`includeBuild` の 1 行を消すと、Maven Central から読む形になる。生成物の形（`R`、コースの型、振る舞いの枠）を、ここに手で書いて決める（D-12）。パッケージは `example`（`io.github.robustive` の外。公開の範囲が足りることを、コンパイルで確かめる）。流し方は `CLAUDE.md` のコマンド。
 
-### 3.5 流し方（`interactedBy`）
+### 3.5 流し方
 
-D-11 のとおり。`behavior.interactedBy(actor, start)`（id は `UUID` で作り、完了の受け口は `Completion.NONE`）と、`behavior.interactedBy(actor, start, id, completion)`。どちらも、毎回、既定の `Scenario`（上限 1,000 回、系の時計）で `Scenario#run` を呼ぶ。結果は、時刻とかかった時間のほかは、`Scenario#run` と同じ（`ChoreographyInteractedByTest` が比べる）。見本（3.4）は、短いほうで流す。
+D-12 のとおり。型、手順、失敗したときの結果、生成物の形は、[specifications/robustive-flow.md](./specifications/robustive-flow.md)。
 
 ## 4. 決定記録
 
@@ -172,15 +172,16 @@ D-11 のとおり。`behavior.interactedBy(actor, start)`（id は `UUID` で作
 - **測っていないもの**: なし
 - 覆す条件: なし
 
-### D-11: `interactedBy` を、振る舞い（`Choreography`）から呼ぶ形で足す
+### D-12: 流れと名前を、Robustive-ts に揃える（`R.…シーン(値).interactedBy(actor)`）
 
-- 日付: 2026-12-15（ユーザー。細かい形は裁量。T-1.5 で見せる）
-- 決定: `Choreography` に、`default` のメソッドを 2 つ足す。`interactedBy(Actor actor, Start<S> start)` と、`interactedBy(Actor actor, Start<S> start, String id, Completion completion)`。どちらも、中で `Scenario#run` を呼び、`Result` を返す（流す芯、`Result`、失敗の種類は、変えない）。短いほうは、id を新しく作り（`UUID`）、完了の受け口は、何もしないものを渡す。回数の上限と時計を変えたいときは、今までどおり `Scenario#run` を直に使う（残す）。
-- 理由: 呼び方が、Robustive-ts（`usecase.interactedBy(actor)`）、RobustiveSwift（`scene.interacted(by:)`）と揃う。シーンからも、入口からも、同じ 1 つの呼び方で始められる。足すだけなので、今ある型と試験は変わらない。
-- 却下した案: シーンから呼ぶ（Swift の形。`scene.interactedBy(actor, choreography)`） — 入口（生の値）から始めるときは、シーンがまだ無く、別の呼び方が残る。両方を置く — 書き方が 2 つになる。モデルごと Swift に揃える（指示、入口、`Result`、完了の受け口を外す） — Robustive-ts 1.2.0 と揃わなくなる。
-- 代償: 流す入口が 2 つ（`interactedBy` と `Scenario#run`）になる。雛形と、利用側の説明は、`interactedBy` を先に書く。
-- **測っていないもの**: 雛形（robustive-harness-ts）と、試作の入口の層が、この形で書きやすいか（T-1.5 で、見本を人が見る。返事の文書で知らせる）
-- 覆す条件: T-1.5 で、書き味が合わないと分かったとき（公開の前なので、変えられる）。
+- 日付: 2026-12-15（ユーザー）
+- 決定: 公開の型の顔ぶれと名前を、Robustive-ts 1.2.0 に揃える。生成物の `R`（`Robustive` を継ぐ）から、`R.ドメイン.ユースケース.コース.シーン(値)` で `Usecase` を作り、`interactedBy(actor)` で流す。振る舞いは、`Scenario` が持つ形と、`usecase.set(delegate)` で渡す形の、両方。同期。加えて、仮想スレッドで流す `interactedByAsync(actor)`。入口（`entry`、`RawValues`）は、ライブラリに残す。権限が無いときは、失敗の結果を返す。`Choreography`、`Result`、`Completion`、`Start`、名前の組の `Usecase`、流す芯の `Scenario`、`Choreography#interactedBy`（もとの D-11）は、無くなる。
+- 理由: 2 つの言語で、同じ言葉、同じ流れで話せる。`R` からの補完で、ユースケースとシーンを探せる。
+- 却下した案: 振る舞いから呼ぶ（もとの D-11。`behavior.interactedBy(actor, start)`） — `R` からの補完が無い。全部を `CompletableFuture` にする — 振る舞いが、非同期の型に染まる。権限で投げる（Robustive-ts と同じ） — 失敗の道が 2 本になる。
+- 代償: 指示書の「試作を、そのまま移す」から外れ、試作が切り替えるときの書き換えが増える。雛形の形が変わり、robustive-harness-ts の生成の道具を直す要がある。
+- **測っていないもの**: 生成物の形（`R`、コースの型、`Requirements`）が、生成の道具で作りやすいか。仮想スレッドで流したときの、振る舞いの中の DB の口の動き
+- 覆す条件: T-1.5（人が触る回）で、書き味が合わないと分かったとき（公開の前なので、変えられる）。
+- 詳しく: 動きは [specifications/robustive-flow.md](./specifications/robustive-flow.md)、比べた案は [decisions/D-12-align-with-robustive-ts.md](./decisions/D-12-align-with-robustive-ts.md)
 
 ## 5. 未決事項
 

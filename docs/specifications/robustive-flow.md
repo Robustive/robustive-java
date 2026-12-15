@@ -1,0 +1,278 @@
+# Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
+
+最終更新: 2026-12-15（初めて書いた）
+
+- 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
+- もとの決定: [SPEC.md](../SPEC.md) の D-12
+- 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)
+- 手本: Robustive-ts 1.2.0 の `src/usecase.ts`、`src/actor.ts`、`README.md`
+- 正は SPEC。食い違ったら、SPEC を正として、ここを直す
+
+## 1. 流れ
+
+```java
+// 1. 配線のときに、R を作る（生成物。Robustive を継ぐ）
+var R = new R();                                   // 振る舞いは、あとで set で渡す形
+var R = new R(requirements);                       // ユースケースごとに、Scenario の作り方を渡す形
+
+// 2. シーンを選ぶと、ユースケース（Usecase）が返る。点ごとに、補完が効く
+Usecase<ListConversations, ResponseDirective> usecase =
+    R.messaging.listConversations.basics.ユーザは会話の一覧を開く();
+
+// 3. 流す
+InteractResult<ListConversations, ResponseDirective> result = usecase.interactedBy(actor);
+
+// つなげて書ける
+R.messaging.listConversations.basics.ユーザは会話の一覧を開く().interactedBy(actor);
+R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(delegate).interactedBy(actor);
+```
+
+`R.…シーン(値)` を呼ぶたびに、`Scenario` を新しく 1 つ作る（Robustive-ts の `new scenario(domain, usecase, id)` と同じ）。
+
+## 2. 型（Robustive-ts との対応）
+
+| Robustive-ts | Java | 役 |
+| --- | --- | --- |
+| `Robustive` | `Robustive`（抽象クラス） | 生成物の `R` の土台。ユースケースの登録、名前からの引き、流す設定 |
+| `Usecase`（`UsecaseImple`） | `Usecase<S, D>` | `R.…シーン()` が返す実体。`set`、`interactedBy`、`interactedByAsync` |
+| `Scenario` | `Scenario<S, D>` | 振る舞いを持つ側。`next`、`entry`、`authorize`、`complete`、`just`、`withDirective` |
+| `IScenarioDelegate` | `ScenarioDelegate<S, D>` | 委譲。`next`（要る）、`entry`、`authorize`、`complete`（任意） |
+| `InteractResult` | `InteractResult<S, D>`（`Success`、`Failure`） | 結果 |
+| `Context` | `Context<S, D>` | シーンと指示（今のまま） |
+| `Courses` | `Course` | 今のまま |
+| `IActor` | `Actor` | アクター |
+| （無い） | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`） |
+| （無い） | `FailureReason`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`、`@Omittable`、`@Discriminator` | Java に固有（今のまま） |
+
+無くなる名前: `Choreography`（→ `ScenarioDelegate`）、`Result`（→ `InteractResult`）、`Completion`（→ `ScenarioDelegate#complete`）、`Start`（→ `Usecase` の中に畳む。公開しない）、今の `Usecase`（名前の組の record。→ 新しい `Usecase` の `domain()` と `name()`）、今の `Scenario`（流す芯。→ `Usecase#interactedBy` の中に畳む）。
+
+### 2.1 `Scenario<S extends Scene, D>`
+
+```java
+public class Scenario<S extends Scene, D> {
+  public Scenario(String domain, String usecase, String id);
+  public final String domain();
+  public final String usecase();
+  public final String id();
+
+  public final ScenarioDelegate<S, D> delegate();          // 無ければ null
+  public final void setDelegate(ScenarioDelegate<S, D> delegate);
+
+  // 委譲があれば委譲へ。無ければ、下の「委譲が無いとき」
+  public Context<S, D> next(Context<S, D> to, Actor actor) throws Exception;
+  public Context<S, D> entry(String course, String sceneName, RawValues raw, Actor actor) throws Exception;
+  public boolean authorize(Actor actor);
+  public void complete(InteractResult<S, D> result);
+
+  public final Context<S, D> just(S next);
+  public final Context<S, D> withDirective(S next, D directive);
+}
+```
+
+- 継いで使える（README の形）。継いだクラスは、コンストラクタで `setDelegate(...)` するか、`next` などを上書きする。
+- `usecase.set(delegate)` は、`scenario.setDelegate(delegate)` と同じ（あとから渡したものが勝つ。Robustive-ts と同じ）。
+- 委譲が無いとき: `next` と `entry` は `IllegalStateException`（文に、ドメインとユースケースを入れる）。`authorize` は `true`（だれでも可。Robustive-ts と同じ）。`complete` は何もしない。
+
+### 2.2 `ScenarioDelegate<S extends Scene, D>`
+
+```java
+public interface ScenarioDelegate<S extends Scene, D> {
+  Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario) throws Exception;
+
+  // 入口の無い名前は SceneNotFound。既定は、どの名前も SceneNotFound
+  default Context<S, D> entry(String course, String sceneName, RawValues raw, Actor actor, Scenario<S, D> scenario) throws Exception;
+
+  default boolean authorize(Actor actor, String domain, String usecase) { return true; }
+  default void complete(InteractResult<S, D> result) {}
+}
+```
+
+- 振る舞いは、止めて待つ形（同期）で書く。非同期の型を返さない。
+- 決まった失敗は、例外で表す（今のまま）: `SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`。
+
+### 2.3 `Usecase<S extends Scene, D>`
+
+```java
+public final class Usecase<S extends Scene, D> {
+  public String id();
+  public String domain();
+  public String name();                    // ユースケースの名前（Robustive-ts の usecase.name）
+  public String course();                  // 始めのコースの名前（入口からなら、外から来たまま）
+  public String scene();                   // 始めのシーンの名前（同上）
+  public boolean startsFromEntry();
+
+  public Usecase<S, D> withId(String id);                 // id を変えた写し（Scenario も作り直す）
+  public Usecase<S, D> set(ScenarioDelegate<S, D> delegate);   // 自分を返す
+
+  public InteractResult<S, D> interactedBy(Actor actor);
+  public CompletableFuture<InteractResult<S, D>> interactedByAsync(Actor actor);
+
+  public String pathOf(Scene scene);                       // ドメイン.ユースケース.コース.シーン
+  public String entryPathOf(String course, String sceneName);   // ドメイン.ユースケース.endpoints.コース.シーン
+  public String toString();                                // ドメイン.ユースケース
+}
+```
+
+- 作るのは、`Robustive` の口だけ（コンストラクタは、公開しない）。
+- id は、作るときに新しく作る（`UUID`）。決まった id で流すときは `withId`。
+- `interactedBy` は、いつも、始めのコンテキスト（か入口）から流す。1 つの `Usecase` を 2 回流してもよい（状態を持ち越さない）。Robustive-ts の `progress` と `currentContext` は、置かない（7 節）。
+- `pathOf` と `entryPathOf` は、`static` の形（`Usecase.pathOf(domain, usecase, scene)`）も置く（生成物が、`Usecase` を持たない所から使う）。
+
+### 2.4 `interactedBy` の手順
+
+1. `scenario.authorize(actor)` が `false` なら、振る舞いを 1 つも呼ばずに、失敗（`FailureReason.NotAuthorized`）。
+2. シーンから始めるときは、そのシーンが最初のコンテキスト。入口から始めるときは、最初の 1 歩で `scenario.entry(course, sceneName, raw, actor)` を呼ぶ。
+3. コンテキストが止まる（goals のシーンか、指示がある）まで、`scenario.next(current, actor)` を呼ぶ。
+4. 振る舞いを呼んだ回数（入口を含む）が、上限に着いても止まらなければ、失敗（`StepLimitExceeded`）。
+5. 結果を作り、`scenario.complete(result)` を、ちょうど 1 回呼んでから、返す。
+
+| 起きたこと | 結果 |
+| --- | --- |
+| goals か、指示のあるコンテキストに着いた | `Success` |
+| 権限が無い | `Failure`（`NotAuthorized`）。`complete` を呼ぶ（**Robustive-ts は、投げて、呼ばない。ここは変えている**） |
+| `SceneNotFound` | `Failure`（`NoSuchScene`） |
+| `ShouldNotRunHere` | `Failure`（`NotRunHere`） |
+| `NotImplementedYet` | `Failure`（`NotImplementedYet`） |
+| ほかの `Exception`（委譲が無い、を含む） | `Failure`（`BehaviorThrew`）。`InterruptedException` は、割り込みの印を立て直す |
+| 上限に着いた | `Failure`（`StepLimitExceeded`） |
+| `Error`（メモリが尽きた、など） | 捕まえない。`complete` は呼ばない |
+| `complete` が投げた | そのまま出る。結果は返らない |
+
+### 2.5 `interactedByAsync`
+
+新しい仮想スレッドを 1 つ作り、その中で `interactedBy(actor)` を呼び、結果で `CompletableFuture` を完了する。すぐに戻る。`interactedBy` から例外か `Error` が出たときは、`CompletableFuture` を、その例外で完了する。
+
+- **本体で、非同期の型を使ってよいのは、ここだけ。** 振る舞い（`ScenarioDelegate`、`Scenario`）の側には、入れない（層の守りの試験で確かめる）。
+- 呼んだスレッドに結び付いたもの（開いているトランザクション、ログの文脈）は、引き継がない。トランザクションは、振る舞いの中で開く。
+
+### 2.6 `InteractResult<S extends Scene, D>`
+
+```java
+public sealed interface InteractResult<S extends Scene, D> {
+  String id();
+  String domain();
+  String usecase();
+  Actor actor();
+  List<Context<S, D>> performedScenario();   // 変えられない並び
+  Instant startAt();
+  Instant endAt();
+  Duration elapsed();                        // 単調な時計で測る
+
+  record Success<S, D>(...) implements InteractResult<S, D> { Context<S, D> lastSceneContext(); }
+  record Failure<S, D>(..., FailureReason reason) implements InteractResult<S, D> { Optional<Context<S, D>> failedSceneContext(); }
+}
+```
+
+`failedSceneContext` は、最後に通ったコンテキスト（1 つも通っていなければ、空）。`FailureReason` の顔ぶれは、今のまま。
+
+### 2.7 `Actor`
+
+```java
+public interface Actor {
+  default boolean isAuthorizedTo(String domain, String usecase) { return true; }
+}
+```
+
+`interactedBy` は、これを直には呼ばない（Robustive-ts と同じ）。委譲の `authorize` から呼ぶ（雛形の枠が、そう書く）。
+
+### 2.8 `Robustive` と `ScenarioFactory`
+
+```java
+@FunctionalInterface
+public interface ScenarioFactory<S extends Scene, D> {
+  Scenario<S, D> create(String domain, String usecase, String id);
+}
+
+public abstract class Robustive {
+  public static final int DEFAULT_STEP_LIMIT = 1_000;
+  protected Robustive();                                  // 既定の上限と、系の時計
+  protected Robustive(int stepLimit, InstantSource clock);
+
+  // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException
+  protected final <S extends Scene, D> Registration<S, D> register(String domain, String usecase, ScenarioFactory<S, D> factory);
+
+  // 名前から引く（HTTP の層が使う）
+  public final Optional<Registration<?, ?>> find(String domain, String usecase);
+  public final Set<String> domains();
+  public final Set<String> usecasesOf(String domain);
+
+  public static final class Registration<S extends Scene, D> {
+    public String domain();
+    public String usecase();
+    public Usecase<S, D> startingWith(S scene);                                   // シーンから
+    public Usecase<S, D> entry(String course, String sceneName, RawValues raw);   // 入口から（生の値）
+  }
+}
+```
+
+## 3. 生成物（雛形）の形
+
+ライブラリには、Proxy に当たる仕組みが無い。補完の効く `R.ドメイン.ユースケース.コース.シーン(値)` は、生成物が、型とメソッドで持つ。生成するのは robustive-harness-ts。ここでは、利用側の見本（`examples/consumer/`）に、手で書いて形を決める。
+
+```java
+// R.java（生成物）
+public final class R extends Robustive {
+  public final Messaging messaging;
+
+  public R() { this(Requirements.plain()); }
+  public R(Requirements requirements) { ...; this.messaging = new Messaging(requirements); }
+
+  /** ユースケースごとの、Scenario の作り方。書かなければ、素の Scenario（振る舞いは set で渡す） */
+  public record Requirements(ScenarioFactory<ListConversations, ResponseDirective> messaging_listConversations, ...) {
+    public static Requirements plain();
+  }
+
+  public final class Messaging {
+    public final ListConversationsCourses listConversations;
+  }
+}
+
+// ユースケースごと（生成物）
+public final class ListConversationsCourses {
+  public final Basics basics;
+  public final Goals goals;
+
+  public final class Basics {
+    public Usecase<ListConversations, ResponseDirective> ユーザは会話の一覧を開く();
+    public Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(AccountId accountId);
+  }
+  public final class Goals { ... }
+}
+```
+
+- シーンの型（sealed interface と record）は、今のまま。
+- 振る舞いの枠（今の `<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける（今と同じ）。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す。
+- 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
+- `Requirements` の形（record か、組み立ての口か）は、見本で決めた形を、robustive-harness-ts への返事に書く（確かめていないことの 1）。
+
+## 4. 守ること
+
+- 本体は、JDK だけを読む。
+- 振る舞いの側（`Scenario`、`ScenarioDelegate`）に、非同期の型を入れない。入れてよいのは `Usecase#interactedByAsync` の返り値だけ。
+- `complete` は、成功でも失敗でも、ちょうど 1 回（`Error` のときを除く）。
+- 失敗は、投げずに、結果で返す（`Error` と、`complete` が投げたときを除く）。
+- 振る舞いを呼ぶ回数は、上限を超えない。
+- `R.…シーン(値)` を呼ぶたびに、新しい `Scenario`。1 回の実行の状態を、ほかの実行に持ち越さない。
+
+## 5. Robustive-ts と変えている所
+
+| 所 | Robustive-ts | Java | 理由 |
+| --- | --- | --- | --- |
+| 同期 | `Promise` | 同期。加えて `interactedByAsync`（仮想スレッド） | 振る舞いを、非同期の型に染めない |
+| 権限が無い | 投げる。`complete` を呼ばない | 失敗の結果。`complete` を呼ぶ | 失敗の扱いを 1 か所に。断ったことを、ログに残す |
+| 入口 | 無い | `entry`、`RawValues` | 型の付いていない値を、シーンの record に入れられない |
+| 上限 | 無い | 1,000 回（変えられる） | 回り続けないための止め |
+| `R` の作り | `Proxy`（実行時） | 生成物（型とメソッド） | Java に、同じ仕組みが無い |
+| `Scenario` の作り | コンストラクタを登録 | 作り方（`ScenarioFactory`）を登録 | 振る舞いが、DB などの口を持つ |
+| `set` の返り値 | 無い | 自分を返す | つなげて書くため |
+| 失敗の中身 | `error: Error` | `FailureReason`（sealed） | `switch` で、漏れなく扱う |
+
+## 6. 決まっていないこと
+
+なし。
+
+## 7. 確かめていないこと、置いていないもの
+
+1. `Requirements` の形と、生成物の型の名前（`ListConversationsCourses` など）が、robustive-harness-ts の生成の道具で、作りやすいか。
+2. Robustive-ts の `progress`（1 歩ずつ進める）、`currentContext`、`keys`（名前を文字で引く口）、`typeGuards` は、置いていない。求めが出たら足す。
+3. 仮想スレッドで流したとき、振る舞いの中の JDBC などが、スレッドを止めて困らないか（Java 24 から、`synchronized` で仮想スレッドが留まる問題は直っているはず。確かめていない）。

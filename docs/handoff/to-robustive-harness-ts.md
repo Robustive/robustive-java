@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-15（下書き。公開の前。M1 の人が触る回のあとで、形が変わることがある）
+最終更新: 2026-12-15（**古い。** 流れと名前を Robustive-ts に揃える、と決まった（SPEC の D-12）。4 節と 5 節は、書き直す前の形。今の形は `docs/specifications/robustive-flow.md`）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。まだ push していない）

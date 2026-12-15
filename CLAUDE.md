@@ -12,7 +12,9 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 - `docs/LESSONS.md` — 作業の仕方の学び（追記のみ。同じ穴を踏みかけたときに引く）。`docs/UNRESOLVED.md` — 直ったが、説明できていないこと（追記のみ）。学びを、TASK-TREE に溜めない。
 - `CLAUDE.md`（このファイル）— ルールのみ。
 
-`docs/decisions/`（決定ごとの長い根拠）、`docs/specifications/`（込み入った仕組みの説明）、`docs/deploy/`（配る手順）は、初めの 1 件を書くときに作り、ここに 1 行足す。SPEC には決定とリンクを残す。
+- `docs/decisions/` — 決定ごとの長い根拠（比べた案）。`docs/specifications/` — 込み入った仕組みの詳しい説明。**正は SPEC。** 公開の型と流れは `docs/specifications/robustive-flow.md`。
+
+`docs/deploy/`（配る手順）は、初めの 1 件を書くときに作り、ここに 1 行足す。SPEC には決定とリンクを残す。
 
 文書の頭の `最終更新:` の行は、**日付と、その改訂の 1 文だけ**にする。前の改訂を残さない。
 
@@ -55,7 +57,7 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 - **公開の型の名前と、シグネチャは、robustive-harness-ts の雛形との約束。** 変えると、雛形がコンパイルできなくなる。変えるときは、決める前にユーザーに知らせ、`docs/handoff/to-robustive-harness-ts.md` を同じターンで直す。
 - 試験の中の見本（`sample/`）に、プロダクトの名前を入れない。
 - JDK は、Gradle に取らせない（`org.gradle.java.installations.auto-download=false`）。
-- 言葉は、Robustive-ts と揃える（`Scenario`、`Context`、`Course`、basics／alternatives／goals）。食い違いを見つけたら、一覧にしてユーザーに確かめる。
+- 型の名前と流れは、Robustive-ts 1.2.0（`../robustive-ts`）と揃える。変えている所は、仕様の文書の 5 節だけ。ほかに食い違いを見つけたら、ユーザーに確かめる。
 
 ## 用語
 
