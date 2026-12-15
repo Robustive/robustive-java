@@ -1,43 +1,301 @@
 package io.github.robustive;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
- * ユースケースの名前（ドメインと、ユースケース）。Robustive-ts の {@code Scenario} の {@code domain} と {@code
- * usecase} に当たる。生成したユースケースの sealed interface が、定数（{@code USECASE}）で持つ。
+ * {@code R.ドメイン.ユースケース.コース.シーン(値)} が返す、1 回分のユースケース（Robustive-ts の {@code Usecase}。実体は {@code
+ * UsecaseImple}）。{@link #interactedBy} で流す。
  *
- * @param domain ドメインの名前（定義の {@code R} の鍵のまま）
- * @param name ユースケースの名前（定義の {@code R} の鍵のまま）
+ * <p>作るのは、{@link Robustive.Registration} の口だけ（{@link Robustive.Registration#startingWith} と {@link
+ * Robustive.Registration#entry}）。作るたびに、新しい id（{@link UUID}）と、新しい {@link Scenario} を持つ。決まった id で流すときは
+ * {@link #withId}。
+ *
+ * <p>{@link #interactedBy} は、いつも、始めのシーン（か入口）から流す。1 つを 2 回流してもよい（実行の状態を、持ち越さない）。
+ *
+ * <p><b>Robustive-ts と変えている所</b>:
+ *
+ * <ul>
+ *   <li>{@link #interactedBy} は、止めて待つ形（同期）。結果を、そのまま返す。呼び手を止めたくないときは、{@link #interactedByAsync}
+ *       （仮想スレッド）。振る舞いを、非同期の型に染めないため。
+ *   <li>権限が無いときは、投げずに、失敗の結果（{@link FailureReason.NotAuthorized}）を返し、{@link Scenario#complete} を呼ぶ
+ *       （Robustive-ts は {@code ActorNotAuthorizedToInteractIn} を投げ、{@code complete} を呼ばない）。失敗の扱いを 1 か所にし、
+ *       断ったことを、ログに残すため。
+ *   <li>入口から始められる（{@link Robustive.Registration#entry}）。外から来た、型の付いていない値を、シーンの record に入れられないため。
+ *   <li>振る舞いを呼ぶ回数に、上限がある（{@link Robustive#DEFAULT_STEP_LIMIT}。変えられる）。回り続けないための止め。
+ *   <li>{@link #set} は、自分を返す（つなげて書くため）。
+ *   <li>Robustive-ts の {@code progress}（1 歩ずつ進める）と {@code currentContext}、{@code interactedBy} の {@code
+ *       recursiveWrapper} は、置いていない（トランザクションは、振る舞いの中で開く）。
+ * </ul>
+ *
+ * @param <S> ユースケースのシーンの型
+ * @param <D> 指示の型
  */
-public record Usecase(String domain, String name) {
+public final class Usecase<S extends Scene, D> {
 
-  public Usecase {
-    Objects.requireNonNull(domain, "domain");
-    Objects.requireNonNull(name, "name");
-    if (domain.isEmpty() || name.isEmpty()) {
-      throw new IllegalArgumentException("ドメインと、ユースケースの名前は、空にできない");
+  private final Robustive.Registration<S, D> registration;
+  private final String id;
+  private final Scenario<S, D> scenario;
+
+  /** シーンから始めるときの、始めのシーン。入口から始めるときは {@code null} */
+  private final S initialScene;
+
+  private final String course;
+  private final String sceneName;
+
+  /** 入口から始めるときの、生の値。シーンから始めるときは {@code null} */
+  private final RawValues raw;
+
+  /** {@link #set} で渡した委譲（{@link #withId} で、写しに引き継ぐ）。渡していなければ {@code null} */
+  private ScenarioDelegate<S, D> setDelegate;
+
+  private Usecase(
+      Robustive.Registration<S, D> registration,
+      String id,
+      S initialScene,
+      String course,
+      String sceneName,
+      RawValues raw) {
+    this.registration = registration;
+    this.id = Objects.requireNonNull(id, "id");
+    this.initialScene = initialScene;
+    this.course = course;
+    this.sceneName = sceneName;
+    this.raw = raw;
+    this.scenario =
+        Objects.requireNonNull(
+            registration.factory().create(registration.domain(), registration.usecase(), id),
+            "ScenarioFactory が null を返した");
+  }
+
+  /** シーンから始める */
+  static <S extends Scene, D> Usecase<S, D> startingWith(
+      Robustive.Registration<S, D> registration, S scene) {
+    Objects.requireNonNull(scene, "scene");
+    return new Usecase<>(
+        registration, newId(), scene, Scene.courseOf(scene).name(), Scene.nameOf(scene), null);
+  }
+
+  /** 入口から始める */
+  static <S extends Scene, D> Usecase<S, D> fromEntry(
+      Robustive.Registration<S, D> registration, String course, String sceneName, RawValues raw) {
+    return new Usecase<>(
+        registration,
+        newId(),
+        null,
+        Objects.requireNonNull(course, "course"),
+        Objects.requireNonNull(sceneName, "sceneName"),
+        Objects.requireNonNull(raw, "raw"));
+  }
+
+  private static String newId() {
+    return UUID.randomUUID().toString();
+  }
+
+  /** 実行の id（Robustive-ts の {@code Usecase.id}） */
+  public String id() {
+    return id;
+  }
+
+  /** ドメインの名前（Robustive-ts の {@code Usecase.domain}） */
+  public String domain() {
+    return registration.domain();
+  }
+
+  /** ユースケースの名前（Robustive-ts の {@code Usecase.name}） */
+  public String name() {
+    return registration.usecase();
+  }
+
+  /** 始めのコースの名前（Robustive-ts の {@code Usecase.course}）。入口からなら、外から来たまま（確かめていない） */
+  public String course() {
+    return course;
+  }
+
+  /** 始めのシーンの名前（Robustive-ts の {@code Usecase.scene}）。入口からなら、外から来たまま（確かめていない） */
+  public String scene() {
+    return sceneName;
+  }
+
+  /** 入口から始めるか */
+  public boolean startsFromEntry() {
+    return initialScene == null;
+  }
+
+  /**
+   * id を変えた写し。{@link Scenario} も、登録した作り方で作り直す。{@link #set} で渡した委譲は、写しにも渡す。もとの {@code Usecase}
+   * は、変わらない。
+   */
+  public Usecase<S, D> withId(String id) {
+    Usecase<S, D> copy = new Usecase<>(registration, id, initialScene, course, sceneName, raw);
+    if (setDelegate != null) {
+      copy.set(setDelegate);
+    }
+    return copy;
+  }
+
+  /**
+   * 振る舞いを渡す（Robustive-ts の {@code Usecase.set}）。{@link Scenario#setDelegate} と同じ（{@link Scenario}
+   * を継いだクラスが渡したものより、あとから渡したこちらが勝つ）。つなげて書けるように、自分を返す。
+   */
+  public Usecase<S, D> set(ScenarioDelegate<S, D> delegate) {
+    this.setDelegate = Objects.requireNonNull(delegate, "delegate");
+    scenario.setDelegate(delegate);
+    return this;
+  }
+
+  /**
+   * シナリオを、ゴールか、指示のあるコンテキストまで流す（Robustive-ts の {@code Usecase.interactedBy}）。呼んだスレッドで、振る舞いを
+   * 順に呼び、終わってから返る。
+   *
+   * <ol>
+   *   <li>{@link Scenario#authorize} が {@code false} なら、振る舞いを 1 つも呼ばずに {@link FailureReason.NotAuthorized}。
+   *   <li>シーンから始めるときは、そのシーンが最初のコンテキスト。入口から始めるときは、最初の 1 歩で {@link Scenario#entry} を呼ぶ。
+   *   <li>コンテキストが止まる（{@link Context#isTerminal()}: goals か、指示がある）まで、{@link Scenario#next} を呼ぶ。
+   *   <li>振る舞いを呼んだ回数（入口を含む）が上限に着いても止まらなければ、{@link FailureReason.StepLimitExceeded}。
+   *   <li>結果を作り、{@link Scenario#complete} を、ちょうど 1 回呼んでから、返す。
+   * </ol>
+   *
+   * <p>振る舞いが投げた {@link Exception} は、種類に分けて {@link InteractResult.Failure} にする（{@link SceneNotFound}、{@link
+   * ShouldNotRunHere}、{@link NotImplementedYet} は、それぞれの種類。ほかは {@link FailureReason.BehaviorThrew}。もとの例外を持つ）。
+   * {@link InterruptedException} は、スレッドの割り込みの印を立て直してから、{@link FailureReason.BehaviorThrew} にする。{@link
+   * Error}（メモリが尽きた、など）は、捕まえない（そのまま出る。{@link Scenario#complete} は、呼ばない）。{@link Scenario#complete}
+   * が投げたときは、そのまま出る（結果は返らない）。
+   *
+   * @param actor 流すアクター
+   * @return 結果。失敗も、投げずに返す
+   */
+  public InteractResult<S, D> interactedBy(Actor actor) {
+    Objects.requireNonNull(actor, "actor");
+    InstantSource clock = registration.clock();
+    Instant startAt = clock.instant();
+    long began = System.nanoTime();
+    List<Context<S, D>> performed = new ArrayList<>();
+    FailureReason failure = walk(actor, performed);
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - began);
+    Instant endAt = clock.instant();
+
+    InteractResult<S, D> result =
+        failure == null
+            ? new InteractResult.Success<>(
+                id, domain(), name(), actor, performed, startAt, endAt, elapsed)
+            : new InteractResult.Failure<>(
+                id, domain(), name(), actor, performed, startAt, endAt, elapsed, failure);
+    scenario.complete(result);
+    return result;
+  }
+
+  /**
+   * {@link #interactedBy} を、新しい仮想スレッド（{@link Thread#ofVirtual()}）の中で呼ぶ。すぐに戻る。結果で、返した {@link
+   * CompletableFuture} を完了する。{@link #interactedBy} から例外か {@link Error} が出たときは、その例外で完了する。
+   *
+   * <p>Robustive-ts に当たる口は無い（Robustive-ts の {@code interactedBy} は、はじめから {@code Promise} を返す）。<b>Robustive-ts
+   * と変えている所</b>: 振る舞いは、同期のまま書き、非同期にするのは、ここだけ（振る舞いの側に、非同期の型を入れない）。呼んだスレッドに
+   * 結び付いたもの（開いているトランザクション、ログの文脈）は、引き継がない。トランザクションは、振る舞いの中で開く。
+   *
+   * @param actor 流すアクター
+   * @return 結果で完了する {@link CompletableFuture}
+   */
+  public CompletableFuture<InteractResult<S, D>> interactedByAsync(Actor actor) {
+    Objects.requireNonNull(actor, "actor");
+    CompletableFuture<InteractResult<S, D>> future = new CompletableFuture<>();
+    Thread.ofVirtual()
+        .name("robustive-" + this + "-" + id)
+        .start(() -> {
+          try {
+            future.complete(interactedBy(actor));
+          } catch (Throwable thrown) {
+            future.completeExceptionally(thrown);
+          }
+        });
+    return future;
+  }
+
+  /** 流して、通ったコンテキストを {@code performed} に足す。成功なら {@code null}、失敗なら、その種類 */
+  private FailureReason walk(Actor actor, List<Context<S, D>> performed) {
+    int stepLimit = registration.stepLimit();
+    try {
+      if (!scenario.authorize(actor)) {
+        return new FailureReason.NotAuthorized();
+      }
+      int steps = 0;
+      Context<S, D> current;
+      if (initialScene != null) {
+        current = Context.just(initialScene);
+      } else {
+        steps++;
+        current =
+            returned(scenario.entry(course, sceneName, raw, actor), entryPathOf(course, sceneName));
+      }
+      performed.add(current);
+      while (!current.isTerminal()) {
+        if (steps >= stepLimit) {
+          return new FailureReason.StepLimitExceeded(stepLimit);
+        }
+        steps++;
+        current = returned(scenario.next(current, actor), pathOf(current.scene()));
+        performed.add(current);
+      }
+      return null;
+    } catch (SceneNotFound error) {
+      return new FailureReason.NoSuchScene(error);
+    } catch (ShouldNotRunHere error) {
+      return new FailureReason.NotRunHere(error);
+    } catch (NotImplementedYet error) {
+      return new FailureReason.NotImplementedYet(error);
+    } catch (InterruptedException error) {
+      Thread.currentThread().interrupt();
+      return new FailureReason.BehaviorThrew(error);
+    } catch (Exception error) {
+      return new FailureReason.BehaviorThrew(error);
     }
   }
 
-  /**
-   * シーンの場所の名前（{@code ドメイン.ユースケース.コース.シーン}）。誤りの文と、ログに使う。利用側（プロダクト）の
-   * TypeScript の側で、シーンが見つからない、という系の誤りに載せる場所と同じ形。
-   */
+  private static <S extends Scene, D> Context<S, D> returned(Context<S, D> next, String where) {
+    if (next == null) {
+      throw new NullPointerException("振る舞いが、コンテキストを返さなかった: " + where);
+    }
+    return next;
+  }
+
+  /** シーンの場所の名前（{@code ドメイン.ユースケース.コース.シーン}）。誤りの文と、ログに使う */
   public String pathOf(Scene scene) {
-    return this + "." + Scene.courseOf(scene).name() + "." + Scene.nameOf(scene);
+    return pathOf(domain(), name(), scene);
+  }
+
+  /** 入口の場所の名前（{@code ドメイン.ユースケース.endpoints.コース.シーン}）。コースとシーンの名前は、外から来たまま */
+  public String entryPathOf(String course, String sceneName) {
+    return entryPathOf(domain(), name(), course, sceneName);
   }
 
   /**
-   * 入口の場所の名前（{@code ドメイン.ユースケース.endpoints.コース.シーン}）。利用側（プロダクト）の TypeScript の側で、
-   * 入口が無いときに作る名前と同じ形。コースとシーンの名前は、外から来たまま（確かめていない）。
+   * シーンの場所の名前（{@code ドメイン.ユースケース.コース.シーン}）。{@code Usecase} を持たない所（振る舞いの枠）から使う。
+   *
+   * @param domain ドメインの名前
+   * @param usecase ユースケースの名前
+   * @param scene シーン
    */
-  public String entryPathOf(String course, String sceneName) {
-    return this + ".endpoints." + course + "." + sceneName;
+  public static String pathOf(String domain, String usecase, Scene scene) {
+    return domain + "." + usecase + "." + Scene.courseOf(scene).name() + "." + Scene.nameOf(scene);
+  }
+
+  /**
+   * 入口の場所の名前（{@code ドメイン.ユースケース.endpoints.コース.シーン}）。{@code Usecase} を持たない所（振る舞いの枠）から使う。
+   * コースとシーンの名前は、外から来たまま（確かめていない）。
+   */
+  public static String entryPathOf(String domain, String usecase, String course, String sceneName) {
+    return domain + "." + usecase + ".endpoints." + course + "." + sceneName;
   }
 
   /** {@code ドメイン.ユースケース} */
   @Override
   public String toString() {
-    return domain + "." + name;
+    return domain() + "." + name();
   }
 }

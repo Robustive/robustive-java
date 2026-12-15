@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * この実行環境では動かないシーン（バックエンドでの、フロントのシーン。利用側（プロダクト）の TypeScript の側では、この実行環境で動かしてはいけないシーン、という系の
- * 誤り）。生成の振り分けが投げ、{@link Scenario#run} が {@link
+ * 誤り）。生成の振り分けが投げ、{@link Usecase#interactedBy} が {@link
  * FailureReason.NotRunHere} にする。
  */
 public final class ShouldNotRunHere extends RuntimeException {

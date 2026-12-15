@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-15（初めて書いた）
+最終更新: 2026-12-15（実装に合わせて、`withId`、`register`、`endAt`、生成物の形を書き足した）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -114,7 +114,7 @@ public final class Usecase<S extends Scene, D> {
 ```
 
 - 作るのは、`Robustive` の口だけ（コンストラクタは、公開しない）。
-- id は、作るときに新しく作る（`UUID`）。決まった id で流すときは `withId`。
+- id は、作るときに新しく作る（`UUID`）。決まった id で流すときは `withId`。写しは、`Scenario` を作り直し、もとに `set` で渡してあった委譲を、引き継ぐ。もとの `Usecase` は、変わらない。
 - `interactedBy` は、いつも、始めのコンテキスト（か入口）から流す。1 つの `Usecase` を 2 回流してもよい（状態を持ち越さない）。Robustive-ts の `progress` と `currentContext` は、置かない（7 節）。
 - `pathOf` と `entryPathOf` は、`static` の形（`Usecase.pathOf(domain, usecase, scene)`）も置く（生成物が、`Usecase` を持たない所から使う）。
 
@@ -140,7 +140,7 @@ public final class Usecase<S extends Scene, D> {
 
 ### 2.5 `interactedByAsync`
 
-新しい仮想スレッドを 1 つ作り、その中で `interactedBy(actor)` を呼び、結果で `CompletableFuture` を完了する。すぐに戻る。`interactedBy` から例外か `Error` が出たときは、`CompletableFuture` を、その例外で完了する。
+新しい仮想スレッド（名前は `robustive-<ドメイン>.<ユースケース>-<id>`）を 1 つ作り、その中で `interactedBy(actor)` を呼び、結果で `CompletableFuture` を完了する。すぐに戻る。`interactedBy` から例外か `Error` が出たときは、`CompletableFuture` を、その例外で完了する。
 
 - **本体で、非同期の型を使ってよいのは、ここだけ。** 振る舞い（`ScenarioDelegate`、`Scenario`）の側には、入れない（層の守りの試験で確かめる）。
 - 呼んだスレッドに結び付いたもの（開いているトランザクション、ログの文脈）は、引き継がない。トランザクションは、振る舞いの中で開く。
@@ -165,6 +165,9 @@ public sealed interface InteractResult<S extends Scene, D> {
 
 `failedSceneContext` は、最後に通ったコンテキスト（1 つも通っていなければ、空）。`FailureReason` の顔ぶれは、今のまま。
 
+- 結果は、始め方（入口からか、シーンからか）を持たない。要るときは、`Usecase` の `startsFromEntry()`、`course()`、`scene()` を見る。
+- `endAt` は、終わりに、時計を読み直した値。`elapsed` は、単調な時計で測るので、`endAt - startAt` と、少し食い違うことがある。
+
 ### 2.7 `Actor`
 
 ```java
@@ -188,7 +191,7 @@ public abstract class Robustive {
   protected Robustive();                                  // 既定の上限と、系の時計
   protected Robustive(int stepLimit, InstantSource clock);
 
-  // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException
+  // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException。空の名前は IllegalArgumentException
   protected final <S extends Scene, D> Registration<S, D> register(String domain, String usecase, ScenarioFactory<S, D> factory);
 
   // 名前から引く（HTTP の層が使う）
@@ -240,10 +243,13 @@ public final class ListConversationsCourses {
 }
 ```
 
-- シーンの型（sealed interface と record）は、今のまま。
-- 振る舞いの枠（今の `<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける（今と同じ）。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す。
+- シーンの型（sealed interface と record）は、今のまま。ただし、名前の組の定数（`USECASE`）は、持たない。ドメインとユースケースの名前は、`scenario.domain()`、`scenario.usecase()` から取り、場所の文字は `Usecase.pathOf(domain, usecase, scene)` で作る。
+- `Requirements` は、全部のユースケースの `ScenarioFactory` を並べた record。`plain()`（全部、素の `Scenario`）と、ユースケースごとの `with<ドメイン>_<ユースケース>(factory)` を持つ。
+- コースの型（`<Usecase>Courses`）は、`Registration` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
+- 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。プロダクトのアクターの型で受ける形は、決めていない。7 節）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
-- `Requirements` の形（record か、組み立ての口か）は、見本で決めた形を、robustive-harness-ts への返事に書く（確かめていないことの 1）。
+- **名前から引いた `Usecase<?, ?>`（`R.find(…)…entry(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。
+- 手本: `examples/consumer/src/main/java/example/`（`R.java`、`messaging/ListConversationsCourses.java`、`ListConversationsBehaviorBase.java`、`ListConversationsScenario.java`、`Main.java`）。
 
 ## 4. 守ること
 
@@ -273,6 +279,6 @@ public final class ListConversationsCourses {
 
 ## 7. 確かめていないこと、置いていないもの
 
-1. `Requirements` の形と、生成物の型の名前（`ListConversationsCourses` など）が、robustive-harness-ts の生成の道具で、作りやすいか。
+1. `Requirements` の形と、生成物の型の名前（`ListConversationsCourses` など）が、robustive-harness-ts の生成の道具で、作りやすいか。振る舞いの枠が、アクターを `Actor` の型で受ける形で、書きやすいか（手書きの側で、`instanceof` で見分けている）。
 2. Robustive-ts の `progress`（1 歩ずつ進める）、`currentContext`、`keys`（名前を文字で引く口）、`typeGuards` は、置いていない。求めが出たら足す。
 3. 仮想スレッドで流したとき、振る舞いの中の JDBC などが、スレッドを止めて困らないか（Java 24 から、`synchronized` で仮想スレッドが留まる問題は直っているはず。確かめていない）。

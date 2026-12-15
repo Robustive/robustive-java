@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-15（Robustive-ts 向けの指示書を書いた。T-2.6）
+最終更新: 2026-12-15（T-1.9 を実装した。次は、人が触る回）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -13,7 +13,7 @@
 
 ## 現在のフォーカス
 
-**T-1.9** — 流れと名前を、Robustive-ts に揃える（サブエージェントが作業中）。そのあと T-1.5（人が触る回）
+**T-1.5** — 人が触る回（準備ができた。ユーザーを待っている）
 
 ## マイルストーン 0: 土台
 
@@ -31,14 +31,14 @@
 - [~] **T-1.6** 注釈の、試作の文書の節と番号への言及を直した。残り: 「TypeScript の」と書いてあるが、実は試作の中身を指す言葉（`SystemErrorCode.*`、`BackendScenarioDelegate`、`notImplemented` の口、「Usecase API」）と、`FailureReason` の表の「（無い。型の検査で止まる）」 → T-1.8
 - [-] **T-1.7** `Choreography#interactedBy`（もとの D-11） — 取り止め。D-12 に置き換え（実装は `cfface2` にある。T-1.9 で消す）
 - [~] **T-1.8** 注釈の残りを直した。Robustive-ts 1.2.0 のソースに無い識別子を「TypeScript の `X`」と書いていた所を、言葉に直し、ある識別子は「Robustive-ts の `X`」にした。差分は、注釈の行だけ
-- [ ] **T-1.9** 公開の型を Robustive-ts に揃える: `Robustive`、`Usecase`、`Scenario`、`ScenarioDelegate`、`InteractResult`、`interactedByAsync`。見本に `R` を手で書く → SPEC 3.5、R-8、D-12、[specifications/robustive-flow.md](./specifications/robustive-flow.md)
+- [~] **T-1.9** 公開の型を Robustive-ts に揃えた（`Robustive`、`Usecase`、`Scenario`、`ScenarioDelegate`、`ScenarioFactory`、`InteractResult`、`interactedByAsync`）。見本に `R` を手で書いた。根 91 件、見本 9 件、失敗 0。9 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC 3.5、R-8、D-12、[specifications/robustive-flow.md](./specifications/robustive-flow.md)
 - [ ] **T-1.5** 人が触る回: ユーザーが、利用側の見本を手元で流し、依存の書き方、`R.…シーン().interactedBy(actor)` の書き味と補完、`NotImplementedYet` の出方を見る
 
 ## マイルストーン 2: 配る
 
 - [ ] **T-2.1** Maven Central に配る設定（署名、publish）。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
 - [ ] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れ、ビルドし直すと変わることを試験する → SPEC 2.1 R-7
-- [ ] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md` — 下書きは D-12 の前の形。T-1.9 のあとで、書き直す → SPEC 2.1 R-6
+- [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（D-12 の形に書き直した。公開の前の下書き。まだ、先方には渡していない） → SPEC 2.1 R-6
 - [ ] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md` → D-9
 - [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。まだ、先方には渡していない（渡すのは、ユーザー）
 - [ ] **T-2.5** README（使い方、依存の 1 行）

@@ -1,10 +1,11 @@
 package example.messaging;
 
+import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.RawValues;
 import java.util.List;
 
-/** 利用側の見本（手書きの所）: 会話の一覧を見る。アクターと、口の束を、コンストラクタで受ける */
+/** 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受ける。アクターは、シーンごとに受ける */
 public final class ListConversationsBehavior extends ListConversationsBehaviorBase {
 
   /** 一覧を引く口（見本では、偽物）。検査される例外を投げてよい */
@@ -17,13 +18,13 @@ public final class ListConversationsBehavior extends ListConversationsBehaviorBa
 
   private final Deps deps;
 
-  public ListConversationsBehavior(SampleActor actor, Deps deps) {
-    super(actor);
+  public ListConversationsBehavior(Deps deps) {
     this.deps = deps;
   }
 
   @Override
-  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(RawValues raw) {
+  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
+      RawValues raw, Actor actor) {
     if (!(actor instanceof SampleActor.SignedIn user)) {
       return withStatus(new ListConversations.サインインしていない場合_システムはサインインを求める(), 401);
     }
@@ -32,7 +33,7 @@ public final class ListConversationsBehavior extends ListConversationsBehaviorBa
 
   @Override
   protected Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-      ListConversations.システムは参加している会話の一覧を取得する scene) throws Exception {
+      ListConversations.システムは参加している会話の一覧を取得する scene, Actor actor) throws Exception {
     if (!(actor instanceof SampleActor.SignedIn user)
         || !user.accountId().equals(scene.accountId())) {
       throw new IllegalStateException("会話の一覧は、アクター本人の名義でしか引かない");

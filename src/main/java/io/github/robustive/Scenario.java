@@ -1,151 +1,131 @@
 package io.github.robustive;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.time.InstantSource;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
 /**
- * シナリオを、ゴールか、指示のあるコンテキストまで、順に流す（Robustive-ts の {@code UsecaseImple.interactedBy}）。
+ * 1 つのユースケースの振る舞いを持つ側（Robustive-ts の {@code Scenario}）。{@link Usecase} が、流すときに、これの {@link
+ * #authorize}、{@link #entry}、{@link #next}、{@link #complete} を呼ぶ。
  *
- * <p>ふつうは、{@link Choreography#interactedBy} から呼ぶ（回数の上限と時計を変えたいときに、これを直に使う）。
+ * <p>{@code R.…シーン(値)} を呼ぶたびに、登録した作り方（{@link ScenarioFactory}）で、新しく 1 つ作る（Robustive-ts の {@code new
+ * scenario(domain, usecase, id)} と同じ）。振る舞いの持たせ方は 2 通り（Robustive-ts と同じ）:
  *
- * <p>止めて待つ形（同期）。呼んだスレッドで、振る舞いを順に呼び、終わってから返る。スレッドを作らない。状態を持たないので、1 つを、
- * どのスレッドから、同時に使ってもよい（仮想スレッドの前提は、置かない）。
+ * <ul>
+ *   <li>このクラスを継いで、コンストラクタで {@link #setDelegate} する（か、{@link #next} などを上書きする）。作り方を、{@code R}
+ *       を作るときに渡す。
+ *   <li>素の {@code Scenario} のまま、流す前に {@link Usecase#set} で渡す。
+ * </ul>
  *
- * <p>流れ:
+ * 両方あるときは、あとから渡したもの（{@link Usecase#set}）が勝つ。
  *
- * <ol>
- *   <li>{@link Actor#isAuthorizedTo} が {@code false} なら、振る舞いを 1 つも呼ばずに {@link FailureReason.NotAuthorized}。
- *   <li>入口から始めるときは、最初の 1 歩で {@link Choreography#entry} を呼ぶ。シーンから始めるときは、そのシーンが最初のコンテキスト。
- *   <li>コンテキストが止まる（{@link Context#isTerminal()}: goals か、指示がある）まで、{@link Choreography#next} を呼ぶ。
- *   <li>振る舞いを呼んだ回数（入口を含む）が上限に着いても止まらなければ、{@link FailureReason.StepLimitExceeded}。
- *   <li>結果を、{@link Completion} に 1 回だけ渡してから、返す。
- * </ol>
+ * <p>委譲が無いとき: {@link #next} と {@link #entry} は {@link IllegalStateException}（流すと {@link
+ * FailureReason.BehaviorThrew}）。{@link #authorize} は {@code true}（だれでも可。Robustive-ts と同じ）。{@link #complete} は、何もしない。
  *
- * <p>振る舞いが投げた {@link Exception} は、種類に分けて {@link Result.Failure} にする（{@link SceneNotFound}、{@link
- * ShouldNotRunHere}、{@link NotImplementedYet} は、それぞれの種類。ほかは {@link FailureReason.BehaviorThrew}。もとの例外を持つ）。{@link
- * InterruptedException} は、スレッドの割り込みの印を立て直してから、{@link FailureReason.BehaviorThrew} にする。{@link Error}
- * （メモリが尽きた、など）は、捕まえない（そのまま出る。完了の受け口は、呼ばない）。
+ * <p><b>Robustive-ts と変えている所</b>: {@link #next}、{@link #just}、{@link #withDirective} は、{@code Promise} でなく、
+ * コンテキストを、そのまま返す（振る舞いを、非同期の型に染めないため）。入口（{@link #entry}）を足した（型の付いていない値を、シーンの
+ * record に入れられないため）。Robustive-ts の {@code keys} と、コースごとのコンテキストの作り方（{@code basics} など）は、置いていない
+ * （Java では、シーンの record を {@code new} で作る）。
+ *
+ * @param <S> ユースケースのシーンの型
+ * @param <D> 指示の型
  */
-public final class Scenario {
+public class Scenario<S extends Scene, D> {
 
-  /** 振る舞いを呼ぶ回数の、既定の上限（入口を含む） */
-  public static final int DEFAULT_STEP_LIMIT = 1_000;
+  private final String domain;
+  private final String usecase;
+  private final String id;
+  private volatile ScenarioDelegate<S, D> delegate;
 
-  private final int stepLimit;
-  private final InstantSource clock;
+  /**
+   * @param domain ドメインの名前
+   * @param usecase ユースケースの名前
+   * @param id 実行の id
+   */
+  public Scenario(String domain, String usecase, String id) {
+    this.domain = Objects.requireNonNull(domain, "domain");
+    this.usecase = Objects.requireNonNull(usecase, "usecase");
+    this.id = Objects.requireNonNull(id, "id");
+  }
 
-  /** 既定の上限と、系の時計で作る */
-  public Scenario() {
-    this(DEFAULT_STEP_LIMIT, InstantSource.system());
+  /** ドメインの名前（Robustive-ts の {@code Scenario.domain}） */
+  public final String domain() {
+    return domain;
+  }
+
+  /** ユースケースの名前（Robustive-ts の {@code Scenario.usecase}） */
+  public final String usecase() {
+    return usecase;
+  }
+
+  /** 実行の id（Robustive-ts の {@code Scenario.id}） */
+  public final String id() {
+    return id;
+  }
+
+  /** 委譲（Robustive-ts の {@code Scenario.delegate}）。無ければ {@code null} */
+  public final ScenarioDelegate<S, D> delegate() {
+    return delegate;
+  }
+
+  /** 委譲を渡す。前に渡したものは、置き換わる（Robustive-ts の {@code scenario.delegate = ...}） */
+  public final void setDelegate(ScenarioDelegate<S, D> delegate) {
+    this.delegate = delegate;
   }
 
   /**
-   * @param stepLimit 振る舞いを呼ぶ回数の上限（入口を含む。1 以上）
-   * @param clock 始めた時刻（{@link Result#startedAt()}）を読む時計。かかった時間は、単調な時計（{@link System#nanoTime()}）で測る
+   * 次のコンテキスト（Robustive-ts の {@code Scenario.next}）。委譲があれば、委譲の {@link ScenarioDelegate#next}。無ければ {@link
+   * IllegalStateException}。
    */
-  public Scenario(int stepLimit, InstantSource clock) {
-    if (stepLimit < 1) {
-      throw new IllegalArgumentException("上限は、1 以上");
+  public Context<S, D> next(Context<S, D> to, Actor actor) throws Exception {
+    ScenarioDelegate<S, D> current = delegate;
+    if (current == null) {
+      throw noDelegate();
     }
-    this.stepLimit = stepLimit;
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
-
-  /** 振る舞いを呼ぶ回数の上限 */
-  public int stepLimit() {
-    return stepLimit;
+    return current.next(to, actor, this);
   }
 
   /**
-   * 1 回、流す。
-   *
-   * @param id 実行の id（ログで、要求と結び付ける。Usecase API では、本文の {@code meta.id} か、新しく作ったもの）
-   * @param actor 流すアクター（振る舞いが持つアクターと、同じものを渡す）
-   * @param choreography この実行のための振る舞い（1 回ごとに作る）
-   * @param start 始め方
-   * @param completion 完了の受け口（ちょうど 1 回、呼ぶ）
-   * @return 結果。失敗も、投げずに返す
+   * 入口（Robustive-ts には無い）。委譲があれば、委譲の {@link ScenarioDelegate#entry}。無ければ {@link IllegalStateException}。
    */
-  public <S extends Scene, D> Result<S, D> run(
-      String id,
-      Actor actor,
-      Choreography<S, D> choreography,
-      Start<S> start,
-      Completion completion) {
-    Objects.requireNonNull(id, "id");
-    Objects.requireNonNull(actor, "actor");
-    Objects.requireNonNull(choreography, "choreography");
-    Objects.requireNonNull(start, "start");
-    Objects.requireNonNull(completion, "completion");
-    Usecase usecase = Objects.requireNonNull(choreography.usecase(), "usecase");
-
-    Instant startedAt = clock.instant();
-    long began = System.nanoTime();
-    List<Context<S, D>> performed = new ArrayList<>();
-    FailureReason failure = walk(actor, choreography, usecase, start, performed);
-    Duration elapsed = Duration.ofNanos(System.nanoTime() - began);
-
-    Result<S, D> result =
-        failure == null
-            ? new Result.Success<>(id, usecase, actor, start, performed, startedAt, elapsed)
-            : new Result.Failure<>(
-                id, usecase, actor, start, performed, startedAt, elapsed, failure);
-    completion.complete(result);
-    return result;
+  public Context<S, D> entry(String course, String sceneName, RawValues raw, Actor actor)
+      throws Exception {
+    ScenarioDelegate<S, D> current = delegate;
+    if (current == null) {
+      throw noDelegate();
+    }
+    return current.entry(course, sceneName, raw, actor, this);
   }
 
-  /** 流して、通ったコンテキストを {@code performed} に足す。成功なら {@code null}、失敗なら、その種類 */
-  private <S extends Scene, D> FailureReason walk(
-      Actor actor,
-      Choreography<S, D> choreography,
-      Usecase usecase,
-      Start<S> start,
-      List<Context<S, D>> performed) {
-    try {
-      if (!actor.isAuthorizedTo(usecase)) {
-        return new FailureReason.NotAuthorized();
-      }
-      int steps = 0;
-      Context<S, D> current;
-      switch (start) {
-        case Start.FromScene<S>(S scene) -> current = Context.just(scene);
-        case Start.FromEntry<S>(String course, String sceneName, RawValues raw) -> {
-          steps++;
-          current = returned(choreography.entry(course, sceneName, raw), "入口");
-        }
-      }
-      performed.add(current);
-      while (!current.isTerminal()) {
-        if (steps >= stepLimit) {
-          return new FailureReason.StepLimitExceeded(stepLimit);
-        }
-        steps++;
-        current = returned(choreography.next(current.scene()), usecase.pathOf(current.scene()));
-        performed.add(current);
-      }
-      return null;
-    } catch (SceneNotFound error) {
-      return new FailureReason.NoSuchScene(error);
-    } catch (ShouldNotRunHere error) {
-      return new FailureReason.NotRunHere(error);
-    } catch (NotImplementedYet error) {
-      return new FailureReason.NotImplementedYet(error);
-    } catch (InterruptedException error) {
-      Thread.currentThread().interrupt();
-      return new FailureReason.BehaviorThrew(error);
-    } catch (Exception error) {
-      return new FailureReason.BehaviorThrew(error);
+  /**
+   * このアクターが、このユースケースを始めてよいか（Robustive-ts の {@code Scenario.authorize}）。委譲があれば、委譲の {@link
+   * ScenarioDelegate#authorize}。無ければ {@code true}（だれでも可）。
+   */
+  public boolean authorize(Actor actor) {
+    ScenarioDelegate<S, D> current = delegate;
+    return current == null || current.authorize(actor, domain, usecase);
+  }
+
+  /**
+   * 1 回の実行の終わり（Robustive-ts の {@code Scenario.complete}）。委譲があれば、委譲の {@link ScenarioDelegate#complete}。無ければ、
+   * 何もしない。
+   */
+  public void complete(InteractResult<S, D> result) {
+    ScenarioDelegate<S, D> current = delegate;
+    if (current != null) {
+      current.complete(result);
     }
   }
 
-  private static <S extends Scene, D> Context<S, D> returned(Context<S, D> next, String where) {
-    if (next == null) {
-      throw new NullPointerException("振る舞いが、コンテキストを返さなかった: " + where);
-    }
-    return next;
+  /** 指示を添えずに、次のシーンへ（Robustive-ts の {@code Scenario.just}） */
+  public final Context<S, D> just(S next) {
+    return Context.just(next);
+  }
+
+  /** 指示を添えて、次のシーンへ。シナリオは、そこで止まる（Robustive-ts の {@code Scenario.withDirective}） */
+  public final Context<S, D> withDirective(S next, D directive) {
+    return Context.withDirective(next, directive);
+  }
+
+  private IllegalStateException noDelegate() {
+    return new IllegalStateException("振る舞い（ScenarioDelegate）が渡されていない: " + domain + "." + usecase);
   }
 }

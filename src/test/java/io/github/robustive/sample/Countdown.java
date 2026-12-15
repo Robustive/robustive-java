@@ -2,12 +2,9 @@
 package io.github.robustive.sample;
 
 import io.github.robustive.Scene;
-import io.github.robustive.Usecase;
 
 /** usecase: 数を数える（試験だけの見本） */
 public sealed interface Countdown extends Scene {
-
-  Usecase USECASE = new Usecase("sample", "countdown");
 
   sealed interface Basics extends Countdown, Scene.Basic {}
 

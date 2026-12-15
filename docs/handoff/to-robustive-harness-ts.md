@@ -1,93 +1,74 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-15（**古い。** 流れと名前を Robustive-ts に揃える、と決まった（SPEC の D-12）。4 節と 5 節は、書き直す前の形。今の形は `docs/specifications/robustive-flow.md`）
+最終更新: 2026-12-15（流れと名前を Robustive-ts に揃えた形（D-12）に、書き直した。公開の前の下書き）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形と、`check` を作るセッション）
-- 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。まだ push していない）
+- 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。まだ push していない。ユーザーの手元では `robustive-java/`）
 - もとの頼み: [from-robustive-harness-ts-runtime.md](./from-robustive-harness-ts-runtime.md) の 5 節
-- 正: このリポジトリの `docs/SPEC.md`。ここは、その写し。食い違ったら SPEC が正
+- 正: このリポジトリの `docs/SPEC.md`。型と動きの詳しい説明は [../specifications/robustive-flow.md](../specifications/robustive-flow.md)。ここは、その写しと、頼みごと
 
-## 1. 状態
+## 1. 先に知らせること: 指示書の前提から、変わった
+
+指示書は「中身は、試作の `java/robustive` を、そのまま移す」だった。そのあと、ユーザーと決めて、**流れと、型の名前を、Robustive-ts 1.2.0 に揃えた**（SPEC の D-12）。生成の道具を直すことも、あり、とユーザーは言っている。**雛形の形が、試作の生成物から変わる。** 2 節と 5 節を読んで、生成の道具の直しを、見積もってほしい。
+
+```java
+// 流し方（Robustive-ts の R.…scene(値).interactedBy(actor) と同じ）
+var R = new R(requirements);
+InteractResult<ListConversations, ResponseDirective> result =
+    R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(accountId).interactedBy(actor);
+```
+
+## 2. 状態
 
 | もの | 状態 |
 | --- | --- |
-| 本体と試験 | 手元で動く（根 56 件、利用側の見本 4 件。人の目は、まだ通っていない） |
+| 本体と試験 | 手元で動く（根 91 件、利用側の見本 9 件。人の目は、まだ通っていない） |
 | 公開（Maven Central） | **まだ**。座標と版は決まった。公開の設定は、これから |
-| 公開の型のシグネチャ | 下の 4 節。初めの公開（`0.1.0`）までは、変わることがある。変えたら、この文書を同じ時に直す |
+| 公開の型のシグネチャ | 仕様の文書の 2 節。初めの公開（`0.1.0`）までは、変わることがある。変えたら、この文書を同じ時に直す |
 
-## 2. 依存の書き方（SPEC の D-4、D-6、D-10）
+## 3. 依存の書き方（SPEC の D-4、D-6、D-7、D-10）
 
 ```kotlin
 implementation("io.github.robustive:robustive-java:0.1.0")
 ```
 
-- グループ `io.github.robustive`、アーティファクト `robustive-java`。Maven Central から配る。
-- 版は、セマンティック バージョニング。0.x のあいだは、壊す変更で 2 桁目を上げる。
-- **公開の前に試すとき**: このリポジトリを手元に置き、利用側の `settings.gradle.kts` に `includeBuild("<このリポジトリへの道>")` を書き、依存を `io.github.robustive:robustive-java:0.1.0-SNAPSHOT` にする（composite build）。手本は `examples/consumer/`。
-- 対象は Java 25 以上（D-7）。本体の依存は、JDK だけ。
+- Maven Central から配る。版は、セマンティック バージョニング（0.x のあいだは、壊す変更で 2 桁目を上げる）。
+- 対象は Java 25 以上。本体の依存は、JDK だけ。
+- **公開の前に試すとき**: このリポジトリを手元に置き、利用側の `settings.gradle.kts` に `includeBuild("<このリポジトリへの道>")` を書き、依存を `io.github.robustive:robustive-java:0.1.0-SNAPSHOT` にする。手本は `examples/consumer/`。
+- パッケージは **`io.github.robustive`**（試作の `robustive` から変えた）。設定の既定を、この名前にしてほしい。
 
-## 3. パッケージの名前（D-6）
+## 4. 試作からの、型の対応
 
-**`io.github.robustive`**（試作の `robustive` から変えた）。雛形の `import` は、`import io.github.robustive.Scene;` の形になる。robustive-harness-ts の設定の既定は、この名前にしてほしい。
-
-## 4. 公開の型
-
-試作から名前を変えたのは、2 つだけ:
-
-| 試作 | ここ |
+| 試作（`robustive.*`） | ここ（`io.github.robustive.*`） |
 | --- | --- |
-| `robustive.NotWritten` | `io.github.robustive.NotImplementedYet` |
-| `robustive.FailureReason.NotWrittenYet` | `io.github.robustive.FailureReason.NotImplementedYet` |
+| `Choreography<S, D>` | `ScenarioDelegate<S, D>`（`next` の引数が変わった。下） |
+| `Scenario`（流す芯。`run`） | 無い。`Usecase#interactedBy(actor)` |
+| `Usecase`（名前の組の record） | 無い。`Usecase<S, D>` は、流せる実体。名前は `domain()`、`name()` |
+| `Result`（`Success`、`Failure`） | `InteractResult`（`Success`、`Failure`） |
+| `Completion` | 無い。`ScenarioDelegate#complete(result)` |
+| `Start` | 無い。`R.…シーン(値)` か、`R.find(…).entry(…)` |
+| `Actor#isAuthorizedTo(Usecase)` | `Actor#isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
+| `NotWritten` | `NotImplementedYet` |
+| `FailureReason.NotWrittenYet` | `FailureReason.NotImplementedYet` |
+| （無い） | `Robustive`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>` |
+| `Scene`、`Course`、`Context`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`@Omittable`、`@Discriminator`、`FailureReason`（ほかの顔ぶれ） | 同じ |
 
-足したのは、`Choreography#interactedBy`（2 つ。5 節）だけ。ほかの型の名前、シグネチャ、動きは、試作（robustive-java-poc の `f201670`）と同じ。
+シグネチャは、仕様の文書の 2 節。
 
-### 4.1 雛形（生成物）が使う所
+## 5. 雛形（生成物）の形
 
-```java
-public interface Scene {
-  interface Basic extends Scene {}
-  interface Alternative extends Scene {}
-  interface Goal extends Scene {}
-  static String nameOf(Scene scene);
-  static Course courseOf(Scene scene);
-}
+手本は、`examples/consumer/src/main/java/example/`（手で書いたもの。生成物の形の案）。仕様の文書の 3 節に、決まりがある。
 
-public enum Course { basics, alternatives, goals;
-  static Optional<Course> fromName(String name);
-}
+| 生成するもの | 手本 | 試作の生成物との違い |
+| --- | --- | --- |
+| シーンの型（sealed interface と record） | `messaging/ListConversations.java` | 定数 `USECASE` を、持たない。ほかは同じ |
+| `R`（`Robustive` を継ぐ）と `Requirements` | `R.java` | **新しい**。全部のドメインとユースケースを、公開の欄で持つ |
+| ユースケースごとのコースの型 | `messaging/ListConversationsCourses.java` | **新しい**。コースの中に、シーンの名前のメソッド（引数は、record の部品。返り値は `Usecase<S, D>`） |
+| 振る舞いの枠（abstract） | `messaging/ListConversationsBehaviorBase.java` | `ScenarioDelegate` を実装する。`next(Context to, Actor actor, Scenario scenario)` を、シーンの型への `switch` で振り分け、**アクターを、シーンごとのメソッドに渡す**（コンストラクタでは、持たない）。`authorize` は `actor.isAuthorizedTo(domain, usecase)` |
+| 手で書く骨組み | `messaging/ListConversationsSkeleton.java` | 中身は `throw new NotImplementedYet("<場所>")`（6 節） |
+| （任意）振る舞いを持つ `Scenario` | `messaging/ListConversationsScenario.java` | **新しい**。`Requirements` に登録する形（HTTP の層から流すユースケースは、こちら。仕様の文書の 3 節） |
 
-public record Usecase(String domain, String name) {
-  String pathOf(Scene scene);                             // ドメイン.ユースケース.コース.シーン
-  String entryPathOf(String course, String sceneName);    // ドメイン.ユースケース.endpoints.コース.シーン
-}
-
-public record Context<S extends Scene, D>(S scene, D directive) {
-  static <S extends Scene, D> Context<S, D> just(S scene);
-  static <S extends Scene, D> Context<S, D> withDirective(S scene, D directive);
-  boolean hasDirective();
-  boolean isTerminal();
-  Course course();
-  String sceneName();
-}
-
-public interface Choreography<S extends Scene, D> {
-  Usecase usecase();
-  Context<S, D> next(S scene) throws Exception;
-  Context<S, D> entry(String course, String sceneName, RawValues raw) throws Exception;
-  default Result<S, D> interactedBy(Actor actor, Start<S> start);
-  default Result<S, D> interactedBy(Actor actor, Start<S> start, String id, Completion completion);
-}
-
-public final class SceneNotFound extends RuntimeException    { SceneNotFound(String where);    String where(); }
-public final class ShouldNotRunHere extends RuntimeException { ShouldNotRunHere(String where); String where(); }
-
-public @interface Omittable {}
-public @interface Discriminator { String value(); }
-```
-
-`RawValues`、`RawValue`（`Absent`、`Null`、`Text`、`Numeric`、`Bool`、`Array`、`Fields`）は、試作と同じ。メソッドの一覧は、ソース（`src/main/java/io/github/robustive/RawValues.java`、`RawValue.java`）を見てほしい。
-
-### 4.2 手で書く骨組みが使う所: `NotImplementedYet`（D-2、D-8）
+## 6. `NotImplementedYet`（SPEC の D-2、D-8）
 
 ```java
 public final class NotImplementedYet extends RuntimeException {
@@ -98,35 +79,20 @@ public final class NotImplementedYet extends RuntimeException {
 ```
 
 - 骨組みの中身は `throw new NotImplementedYet("<場所>");`。`check` は、この構文を数えればよい。
-- **ライブラリは、場所の文字の形を確かめない**（受け取った文字を、そのまま持つ）。
-- 流すと、`FailureReason.NotImplementedYet(NotImplementedYet error)` になる（投げずに、`Result.Failure` で返る）。
+- ライブラリは、場所の文字の形を確かめない。
+- 流すと、`FailureReason.NotImplementedYet` になる（投げずに、`InteractResult.Failure` で返る）。
 
-### 4.3 流す側が使う所
-
-`Actor`（`boolean isAuthorizedTo(Usecase)`）、`Start`（`fromScene(S)`、`fromEntry(course, sceneName, raw)`）、`Result`（`Success`、`Failure`）、`FailureReason`（`NotAuthorized`、`NoSuchScene`、`NotRunHere`、`NotImplementedYet`、`BehaviorThrew`、`StepLimitExceeded`）、`Completion`（`NONE`、`complete(Result<?, ?>)`）、`Scenario`（`run(id, actor, choreography, start, completion)`）。
-
-## 5. 流し方: `interactedBy`（D-11）
-
-```java
-Result<S, D> result = behavior.interactedBy(actor, Start.fromEntry(course, sceneName, raw));
-Result<S, D> result = behavior.interactedBy(actor, Start.fromScene(scene), id, completion);
-```
-
-- Robustive-ts の `usecase.interactedBy(actor)` に当たる呼び方。中で `Scenario#run` を呼ぶ。
-- 短いほうは、id を新しく作り（`UUID`）、完了の受け口は、何もしない。
-- 回数の上限（既定 1,000）と時計を変えるときは、`Scenario#run` を直に使う。
-- **雛形と、その説明は、`interactedBy` を先に書いてほしい。**
-
-## 6. 版が合わないとき
+## 7. 版が合わないとき
 
 雛形の形と、ライブラリの版が合わないと、**利用側のコンパイルの誤り**になる（無い型、無いメソッド、sealed の `switch` の漏れ）。実行時に分かる仕組みは、置いていない。
 
-## 7. そちらで決めてほしいこと、知らせたいこと
+## 8. そちらで決めてほしいこと、知らせてほしいこと
 
-1. **場所の文字の形が、指示書と試作で違う。**
+1. **5 節の形で、生成できるか。** 作りにくい所（`Requirements` の record、コースの型、枠がアクターを `Actor` の型で受けること）があれば、決める前に、知らせてほしい。こちらは、まだ公開していないので、合わせて直せる。
+2. **場所の文字の形が、指示書と、ライブラリで違う。**
    - 指示書の案: `<ドメイン>.<ユースケース>/<シーン>`
-   - 試作の骨組みと、このライブラリの `Usecase#pathOf` ／ `entryPathOf` が作る形: `<ドメイン>.<ユースケース>.<コース>.<シーン>`、入口は `<ドメイン>.<ユースケース>.endpoints.<コース>.<シーン>`
-   - 骨組みは、シーン 1 つにつき、振る舞いと入口の 2 か所で投げる（試作の形）。指示書の形だと、その 2 つが同じ文字になる。
-   - ライブラリは、どちらでも受ける。**雛形でどちらにするかを、決めて、知らせてほしい。** TypeScript の印と文字を揃えるなら、`Usecase#pathOf` の形を変える案もある（公開の型の動きの変更なので、こちらはユーザーに確かめてから）。
-2. このライブラリの試験の見本（`src/test/java/io/github/robustive/sample/`）と、利用側の見本（`examples/consumer/`）は、試作の生成物の形の写し。**`scaffold` が作る本物の雛形ができたら、差し替えたい。** 形が決まったら、知らせてほしい。
-3. 公開の型の名前とシグネチャを変えるときは、決める前に、この文書で知らせる。
+   - ライブラリの `Usecase.pathOf` ／ `entryPathOf` が作る形: `<ドメイン>.<ユースケース>.<コース>.<シーン>`、入口は `<ドメイン>.<ユースケース>.endpoints.<コース>.<シーン>`
+   - 骨組みは、シーン 1 つにつき、振る舞いと入口の 2 か所で投げる。指示書の形だと、その 2 つが、同じ文字になる。
+   - ライブラリは、どちらでも受ける。雛形で、どちらにするかを、決めて、知らせてほしい。
+3. `scaffold` が作る本物の雛形ができたら、このリポジトリの見本（`examples/consumer/` と、`src/test/java/io/github/robustive/sample/`）を、差し替えたい。
+4. 入口の仕組みを、Robustive-ts にも入れる頼みを、別に出す（[to-robustive-ts-entry.md](./to-robustive-ts-entry.md)）。入口の定義の書き方が、そちらで変わると、TypeScript の雛形にも響く。

@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（流れと名前を、Robustive-ts に揃えると決めた。D-12。D-11 を置き換え）
+最終更新: 2026-12-15（D-12 の実装に合わせて、R-4 の型の一覧を直した）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -33,7 +33,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 | R-1 | 試作の `java/robustive` の本体を移す（済み）。そのうえで、型の顔ぶれと名前を、D-12 で揃える | 必須 |
 | R-2 | 試作の試験（`ScenarioTest`、`SceneTest`、`RawValuesTest`、層の守り `LayerRulesTest`、見本 `sample/`）を移す。見本に、プロダクトの名前を入れない | 必須 |
 | R-3 | `NotWritten` を `NotImplementedYet` に、`FailureReason.NotWrittenYet` を `FailureReason.NotImplementedYet` に改める（D-2、D-8） | 必須 |
-| R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
+| R-4 | 別の Gradle のプロジェクトから、依存として読める。生成物の形のコード（`R`、コースの型、振る舞いの枠。使う型は `Robustive`、`Usecase`、`Scenario`、`ScenarioDelegate`、`ScenarioFactory`、`InteractResult`、`Context`、`Scene`、`Course`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`、`@Omittable`、`@Discriminator`）が、コンパイルできる | 必須 |
 | R-5 | Maven Central から配る（D-4、D-6、D-10） | 必須 |
 | R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
 | R-8 | `R.ドメイン.ユースケース.コース.シーン(値).interactedBy(actor)` で流せる。`set(delegate)`、`interactedByAsync`、名前と生の値からの入口（D-12） | 必須 |

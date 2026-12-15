@@ -3,7 +3,7 @@ package io.github.robustive;
 import java.util.Objects;
 
 /**
- * 失敗の種類（{@link Result.Failure} が持つ）。sealed なので、{@code switch} で、漏れなく扱える（{@code default} を書かない）。
+ * 失敗の種類（{@link InteractResult.Failure} が持つ）。sealed なので、{@code switch} で、漏れなく扱える（{@code default} を書かない）。
  *
  * <p>Robustive-ts と、利用側（プロダクト）の TypeScript の側との対応と、利用側（プロダクト）の Usecase API で返す状態の番号の例:
  *
@@ -60,7 +60,7 @@ public sealed interface FailureReason {
 
   /**
    * 振る舞い（入口を含む）が、例外を投げた。もとの例外を、そのまま持つ（包まない）。{@link InterruptedException} のときは、{@link
-   * Scenario#run} が、スレッドの割り込みの印を、立て直してある。
+   * Usecase#interactedBy} が、スレッドの割り込みの印を、立て直してある。
    *
    * @param error 投げられたもの
    */

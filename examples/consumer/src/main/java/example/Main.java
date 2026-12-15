@@ -4,19 +4,20 @@ import example.messaging.AccountId;
 import example.messaging.ConversationSummary;
 import example.messaging.ListConversations;
 import example.messaging.ListConversationsBehavior;
+import example.messaging.ListConversationsBehaviorBase;
+import example.messaging.ListConversationsScenario;
 import example.messaging.ListConversationsSkeleton;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
-import io.github.robustive.Choreography;
 import io.github.robustive.Context;
 import io.github.robustive.FailureReason;
+import io.github.robustive.InteractResult;
 import io.github.robustive.RawValues;
-import io.github.robustive.Result;
-import io.github.robustive.Start;
 import java.util.List;
 
 /**
- * 利用側の見本の入口。書いてある振る舞いで、シナリオを 1 本流し、続けて、骨組みのままで流す。出すのは、返ってきた結果から読んだものだけ。
+ * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 2 通り（{@code set}
+ * で渡す形と、{@code Scenario} を継いだクラスが持つ形）。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
 
@@ -33,26 +34,66 @@ public final class Main {
     // 一覧を引く口は、偽物（決まった 1 件を返す）
     ListConversationsBehavior.ConversationQuery query =
         accountId -> List.of(new ConversationSummary("conversation-1", "はじめての会話"));
+    var written = new ListConversationsBehavior(new ListConversationsBehavior.Deps(query));
+    var skeleton = new ListConversationsSkeleton();
 
+    System.out.println("[書いてある振る舞い] messaging.listConversations");
+    System.out.println("(1) シーン " + COURSE + "." + ENTRY + " から流す。振る舞いは set で渡す");
+    print(fromScene(new R(), actor, written));
     System.out.println(
-        "[書いてある振る舞い] " + ListConversations.USECASE + " を、入口 " + COURSE + "/" + ENTRY + " から流す");
-    print(
-        run(
-            actor,
-            new ListConversationsBehavior(actor, new ListConversationsBehavior.Deps(query))));
+        "(2) 名前と生の値から、入口 " + COURSE + "/" + ENTRY + " から流す。振る舞いは Scenario を継いだクラスが持つ");
+    print(fromEntry(holding(written), actor));
+    System.out.println("(3) (1) と同じシーンから、仮想スレッドで流す（interactedByAsync）。結果を待つ");
+    print(fromSceneAsync(new R(), actor, written));
 
-    System.out.println("[骨組みのまま] 同じ入口から流す");
-    print(run(actor, new ListConversationsSkeleton(actor)));
+    System.out.println("[骨組みのまま] messaging.listConversations");
+    System.out.println("(1) 同じシーンから流す。振る舞いは set で渡す");
+    print(fromScene(new R(), actor, skeleton));
+    System.out.println("(2) 同じ入口から流す。振る舞いは Scenario を継いだクラスが持つ");
+    print(fromEntry(holding(skeleton), actor));
   }
 
-  /** 入口から 1 回流す */
-  static Result<ListConversations, ResponseDirective> run(
-      SampleActor actor, Choreography<ListConversations, ResponseDirective> choreography) {
-    return choreography.interactedBy(actor, Start.fromEntry(COURSE, ENTRY, RawValues.empty()));
+  /** 振る舞いを、Scenario を継いだクラスが持つ形の R */
+  static R holding(ListConversationsBehaviorBase behavior) {
+    return new R(
+        R.Requirements.plain()
+            .withMessaging_listConversations((domain, usecase, id) ->
+                new ListConversationsScenario(domain, usecase, id, behavior)));
   }
 
-  private static void print(Result<ListConversations, ResponseDirective> result) {
-    var performed = result.performed();
+  /** シーンから流す。振る舞いは set で渡す */
+  static InteractResult<ListConversations, ResponseDirective> fromScene(
+      R R, SampleActor.SignedIn actor, ListConversationsBehaviorBase behavior) {
+    return R.messaging
+        .listConversations
+        .basics
+        .システムは参加している会話の一覧を取得する(actor.accountId())
+        .set(behavior)
+        .interactedBy(actor);
+  }
+
+  /** シーンから、仮想スレッドで流し、結果を待つ */
+  static InteractResult<ListConversations, ResponseDirective> fromSceneAsync(
+      R R, SampleActor.SignedIn actor, ListConversationsBehaviorBase behavior) {
+    return R.messaging
+        .listConversations
+        .basics
+        .システムは参加している会話の一覧を取得する(actor.accountId())
+        .set(behavior)
+        .interactedByAsync(actor)
+        .join();
+  }
+
+  /** 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、R を作るときに渡してある */
+  static InteractResult<?, ?> fromEntry(R R, SampleActor actor) {
+    return R.find("messaging", "listConversations")
+        .orElseThrow()
+        .entry(COURSE, ENTRY, RawValues.empty())
+        .interactedBy(actor);
+  }
+
+  private static void print(InteractResult<?, ?> result) {
+    var performed = result.performedScenario();
     if (performed.isEmpty()) {
       System.out.println("  通ったシーン: なし");
     }
@@ -60,9 +101,9 @@ public final class Main {
       System.out.println("  通ったシーン " + (i + 1) + ": " + describe(performed.get(i)));
     }
     switch (result) {
-      case Result.Success<ListConversations, ResponseDirective> success ->
-          System.out.println("  結果: 成功。着いた所 = " + describe(success.last()));
-      case Result.Failure<ListConversations, ResponseDirective> failure -> {
+      case InteractResult.Success<?, ?> success ->
+          System.out.println("  結果: 成功。着いた所 = " + describe(success.lastSceneContext()));
+      case InteractResult.Failure<?, ?> failure -> {
         System.out.println("  結果: 失敗。種類 = " + kindOf(failure.reason()));
         if (failure.reason() instanceof FailureReason.NotImplementedYet(var error)) {
           System.out.println("  getMessage() = " + error.getMessage());
@@ -71,7 +112,7 @@ public final class Main {
     }
   }
 
-  private static String describe(Context<ListConversations, ResponseDirective> context) {
+  private static String describe(Context<?, ?> context) {
     String text = context.course() + "." + context.sceneName();
     if (context.scene() instanceof ListConversations.システムは会話の一覧を表示する(var conversations)) {
       text += "（会話 " + conversations.size() + " 件）";

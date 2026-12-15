@@ -2,13 +2,10 @@
 package io.github.robustive.sample;
 
 import io.github.robustive.Scene;
-import io.github.robustive.Usecase;
 import java.util.List;
 
 /** usecase: 会話の一覧を見る（messaging.listConversations） */
 public sealed interface ListConversations extends Scene {
-
-  Usecase USECASE = new Usecase("messaging", "listConversations");
 
   /** basics のシーン */
   sealed interface Basics extends ListConversations, Scene.Basic {}

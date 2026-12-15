@@ -45,14 +45,13 @@ class SceneTest {
 
   @Test
   void 場所の名前() {
-    var usecase = ListConversations.USECASE;
-
-    assertThat(usecase).hasToString("messaging.listConversations");
-    assertThat(usecase.pathOf(new ListConversations.ユーザは会話の一覧を開く()))
+    assertThat(
+            Usecase.pathOf("messaging", "listConversations", new ListConversations.ユーザは会話の一覧を開く()))
         .isEqualTo("messaging.listConversations.basics.ユーザは会話の一覧を開く");
-    assertThat(usecase.entryPathOf("basics", "x"))
+    assertThat(Usecase.pathOf("sample", "countdown", new Countdown.システムは数え終わったことを伝える()))
+        .isEqualTo("sample.countdown.goals.システムは数え終わったことを伝える");
+    assertThat(Usecase.entryPathOf("messaging", "listConversations", "basics", "x"))
         .isEqualTo("messaging.listConversations.endpoints.basics.x");
-    assertThatThrownBy(() -> new Usecase("", "x")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
