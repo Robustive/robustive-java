@@ -10,6 +10,8 @@ import java.util.Objects;
 /**
  * シナリオを、ゴールか、指示のあるコンテキストまで、順に流す（TypeScript の robustive-ts の {@code UsecaseImple.interactedBy}）。
  *
+ * <p>ふつうは、{@link Choreography#interactedBy} から呼ぶ（回数の上限と時計を変えたいときに、これを直に使う）。
+ *
  * <p>止めて待つ形（同期）。呼んだスレッドで、振る舞いを順に呼び、終わってから返る。スレッドを作らない。状態を持たないので、1 つを、
  * どのスレッドから、同時に使ってもよい（仮想スレッドの前提は、置かない）。
  *

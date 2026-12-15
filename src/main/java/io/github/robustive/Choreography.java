@@ -1,5 +1,7 @@
 package io.github.robustive;
 
+import java.util.UUID;
+
 /**
  * 1 回の実行で、シーンごとの振る舞いを呼ぶ口（TypeScript の {@code IScenarioDelegate.next} と、{@code
  * BackendScenarioDelegate} の、最初の 1 歩を入口（{@code endpoints}）へ振り向ける所に当たる）。
@@ -40,4 +42,35 @@ public interface Choreography<S extends Scene, D> {
    * @param raw 本文の生の値
    */
   Context<S, D> entry(String course, String sceneName, RawValues raw) throws Exception;
+
+  /**
+   * この振る舞いで、シナリオを 1 回流す（Robustive-ts の {@code usecase.interactedBy(actor)}、RobustiveSwift の {@code
+   * scene.interacted(by:)} に当たる）。シーンからも、入口からも、{@code start} で始められる。
+   *
+   * <p>実行の id は、ここで新しく作る（{@link UUID#randomUUID()}）。完了の受け口は、何もしないもの（{@link Completion#NONE}）。id
+   * と受け口を渡すときは {@link #interactedBy(Actor, Start, String, Completion)}、回数の上限と時計を変えるときは {@link
+   * Scenario#run} を、直に使う。
+   *
+   * @param actor 流すアクター（この振る舞いが持つアクターと、同じものを渡す）
+   * @param start 始め方
+   * @return 結果。失敗も、投げずに返す（{@link Scenario#run} と同じ）
+   */
+  default Result<S, D> interactedBy(Actor actor, Start<S> start) {
+    return new Scenario().run(UUID.randomUUID().toString(), actor, this, start, Completion.NONE);
+  }
+
+  /**
+   * この振る舞いで、シナリオを 1 回流す（Robustive-ts の {@code usecase.interactedBy(actor)}、RobustiveSwift の {@code
+   * scene.interacted(by:)} に当たる）。既定の上限と、系の時計の {@link Scenario} で、{@link Scenario#run} を呼び、その結果を、
+   * そのまま返す。回数の上限と時計を変えるときは、{@link Scenario#run} を、直に使う。
+   *
+   * @param actor 流すアクター（この振る舞いが持つアクターと、同じものを渡す）
+   * @param start 始め方
+   * @param id 実行の id（ログで、要求と結び付ける）
+   * @param completion 完了の受け口（ちょうど 1 回、呼ぶ）
+   * @return 結果。失敗も、投げずに返す（{@link Scenario#run} と同じ）
+   */
+  default Result<S, D> interactedBy(Actor actor, Start<S> start, String id, Completion completion) {
+    return new Scenario().run(id, actor, this, start, completion);
+  }
 }

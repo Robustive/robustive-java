@@ -10,8 +10,10 @@
  *       など）を継ぐ。
  *   <li>振る舞いは、{@link io.github.robustive.Choreography} を実装する（生成の抽象クラスを、手書きのクラスが継ぐ。生成の所と、手書きの所が、ファイルで分かれる）。シーンを受けて、
  *       次の {@link io.github.robustive.Context} を返す。
- *   <li>{@link io.github.robustive.Scenario#run} が、権限を確かめてから、ゴールか、指示のあるコンテキストまで流し、{@link
- *       io.github.robustive.Result} を返して、{@link io.github.robustive.Completion} に 1 回だけ渡す。
+ *   <li>振る舞いの {@link io.github.robustive.Choreography#interactedBy} で流す（Robustive-ts の {@code
+ *       usecase.interactedBy(actor)}）。権限を確かめてから、ゴールか、指示のあるコンテキストまで流し、{@link
+ *       io.github.robustive.Result} を返して、{@link io.github.robustive.Completion} に 1 回だけ渡す。中では {@link
+ *       io.github.robustive.Scenario#run} を呼ぶ（回数の上限と時計を変えたいときは、こちらを直に使う）。
  * </ul>
  *
  * <p>止めて待つ形で書く（振る舞いが、非同期の型に染まらないように）。非同期の型を、口に出さない。どのスレッドから呼んでもよい（仕組みは、スレッドを作らず、状態を持たない）。

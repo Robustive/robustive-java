@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（`interactedBy` を、振る舞いから呼ぶ形で足すと決めた。D-11）
+最終更新: 2026-12-15（3.5 節に、`interactedBy` の実装の形を書いた）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -68,7 +68,7 @@ D-2、D-8 のとおり。
 
 ### 3.5 流し方（`interactedBy`）
 
-D-11 のとおり。
+D-11 のとおり。`behavior.interactedBy(actor, start)`（id は `UUID` で作り、完了の受け口は `Completion.NONE`）と、`behavior.interactedBy(actor, start, id, completion)`。どちらも、毎回、既定の `Scenario`（上限 1,000 回、系の時計）で `Scenario#run` を呼ぶ。結果は、時刻とかかった時間のほかは、`Scenario#run` と同じ（`ChoreographyInteractedByTest` が比べる）。見本（3.4）は、短いほうで流す。
 
 ## 4. 決定記録
 

@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-15（T-1.3、T-1.4、T-1.6 を実装した。T-1.7 を足した）
+最終更新: 2026-12-15（T-1.7 を実装した）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -13,7 +13,7 @@
 
 ## 現在のフォーカス
 
-**T-1.7** — `interactedBy` を足す（サブエージェントが作業中）。そのあと T-1.5（人が触る回）
+**T-1.8** — 注釈の残りを直す（サブエージェントが作業中）。そのあと T-1.5（人が触る回）
 
 ## マイルストーン 0: 土台
 
@@ -29,7 +29,7 @@
 - [~] **T-1.3** `NotWritten` → `NotImplementedYet`、`FailureReason.NotWrittenYet` → `FailureReason.NotImplementedYet`。文字と、流したときの種類を、2 通り壊して落ちた → SPEC 2.1 R-3、D-2、D-8
 - [~] **T-1.4** 利用側の見本 `examples/consumer/`。座標で依存を書き、composite build で読む。試験 3 件。公開の範囲で足りない所は、無かった → SPEC 3.4、R-4、D-9
 - [~] **T-1.6** 注釈の、試作の文書の節と番号への言及を直した。残り: 「TypeScript の」と書いてあるが、実は試作の中身を指す言葉（`SystemErrorCode.*`、`BackendScenarioDelegate`、`notImplemented` の口、「Usecase API」）と、`FailureReason` の表の「（無い。型の検査で止まる）」 → T-1.8
-- [ ] **T-1.7** `Choreography#interactedBy` を足し、見本と試験を、それで流す形にする → SPEC 3.5、R-8、D-11
+- [~] **T-1.7** `Choreography#interactedBy` を 2 つ足した。見本は、短いほうで流す。根 56 件、見本 4 件、失敗 0。受け口、id、始め方を、4 通り壊して落ちた → SPEC 3.5、R-8、D-11
 - [ ] **T-1.8** 注釈の残り（上）を直す。Robustive-ts 1.2.0 のソースで、名前が本当にあるかを確かめてから
 - [ ] **T-1.5** 人が触る回: ユーザーが、利用側の見本を手元で流し、依存の書き方、`interactedBy` の書き味、`NotImplementedYet` の出方を見る
 

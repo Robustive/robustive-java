@@ -8,12 +8,10 @@ import example.messaging.ListConversationsSkeleton;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
 import io.github.robustive.Choreography;
-import io.github.robustive.Completion;
 import io.github.robustive.Context;
 import io.github.robustive.FailureReason;
 import io.github.robustive.RawValues;
 import io.github.robustive.Result;
-import io.github.robustive.Scenario;
 import io.github.robustive.Start;
 import java.util.List;
 
@@ -50,13 +48,7 @@ public final class Main {
   /** 入口から 1 回流す */
   static Result<ListConversations, ResponseDirective> run(
       SampleActor actor, Choreography<ListConversations, ResponseDirective> choreography) {
-    return new Scenario()
-        .run(
-            "example-run",
-            actor,
-            choreography,
-            Start.fromEntry(COURSE, ENTRY, RawValues.empty()),
-            Completion.NONE);
+    return choreography.interactedBy(actor, Start.fromEntry(COURSE, ENTRY, RawValues.empty()));
   }
 
   private static void print(Result<ListConversations, ResponseDirective> result) {
