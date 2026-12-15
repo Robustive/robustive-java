@@ -1,4 +1,4 @@
-// 試験の見本（生成物の形に揃えて、手で書いたもの）。定義: src/domain/usecases/messaging/listConversations.ts
+// 試験の見本（生成物の形に揃えて、手で書いたもの）
 package io.github.robustive.sample;
 
 import io.github.robustive.Choreography;

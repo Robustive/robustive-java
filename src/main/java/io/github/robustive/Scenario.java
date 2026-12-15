@@ -24,7 +24,7 @@ import java.util.Objects;
  * </ol>
  *
  * <p>振る舞いが投げた {@link Exception} は、種類に分けて {@link Result.Failure} にする（{@link SceneNotFound}、{@link
- * ShouldNotRunHere}、{@link NotWritten} は、それぞれの種類。ほかは {@link FailureReason.BehaviorThrew}。もとの例外を持つ）。{@link
+ * ShouldNotRunHere}、{@link NotImplementedYet} は、それぞれの種類。ほかは {@link FailureReason.BehaviorThrew}。もとの例外を持つ）。{@link
  * InterruptedException} は、スレッドの割り込みの印を立て直してから、{@link FailureReason.BehaviorThrew} にする。{@link Error}
  * （メモリが尽きた、など）は、捕まえない（そのまま出る。完了の受け口は、呼ばない）。
  */
@@ -130,8 +130,8 @@ public final class Scenario {
       return new FailureReason.NoSuchScene(error);
     } catch (ShouldNotRunHere error) {
       return new FailureReason.NotRunHere(error);
-    } catch (NotWritten error) {
-      return new FailureReason.NotWrittenYet(error);
+    } catch (NotImplementedYet error) {
+      return new FailureReason.NotImplementedYet(error);
     } catch (InterruptedException error) {
       Thread.currentThread().interrupt();
       return new FailureReason.BehaviorThrew(error);

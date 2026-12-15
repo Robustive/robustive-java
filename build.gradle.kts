@@ -1,5 +1,5 @@
 // 実行の仕組み（Robustive の Java 版）。本体は JDK だけを読む。Spring、DB、HTTP を読まない（層の守りは LayerRulesTest）。
-// 版（version）と、公開（publish、署名）の設定は、まだ置かない。
+// 公開（publish、署名）の設定は、まだ置かない。
 
 plugins {
   `java-library`
@@ -7,6 +7,9 @@ plugins {
 }
 
 group = "io.github.robustive"
+
+// 公開の前のビルドの版は、次に出す版に -SNAPSHOT を付ける（docs/SPEC.md の D-10）
+version = "0.1.0-SNAPSHOT"
 
 java {
   // JDK は、Gradle を動かす JDK（JAVA_HOME）か、手元に入っているものから探す。取りには行かない（gradle.properties）

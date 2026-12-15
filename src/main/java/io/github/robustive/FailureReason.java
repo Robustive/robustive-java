@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * 失敗の種類（{@link Result.Failure} が持つ）。sealed なので、{@code switch} で、漏れなく扱える（{@code default} を書かない）。
  *
- * <p>TypeScript の側との対応と、Usecase API での状態の番号（TypeScript の {@code usecaseApiHandler.ts} の扱い）:
+ * <p>TypeScript の側との対応と、利用側（プロダクト）の Usecase API で返す状態の番号の例:
  *
  * <table>
  *   <caption>失敗の種類</caption>
@@ -13,7 +13,7 @@ import java.util.Objects;
  *   <tr><td>{@link NotAuthorized}</td><td>{@code ActorNotAuthorizedToInteractIn}（reject）</td><td>401</td></tr>
  *   <tr><td>{@link NoSuchScene}</td><td>{@code SystemErrorCode.sceneNotFound}</td><td>404</td></tr>
  *   <tr><td>{@link NotRunHere}</td><td>{@code SystemErrorCode.scenesThatShouldNotRunInThisEnvironment}</td><td>500</td></tr>
- *   <tr><td>{@link NotWrittenYet}</td><td>（無い。型の検査で止まる）</td><td>500</td></tr>
+ *   <tr><td>{@link NotImplementedYet}</td><td>（無い。型の検査で止まる）</td><td>500</td></tr>
  *   <tr><td>{@link BehaviorThrew}</td><td>behavior の Promise の reject</td><td>500</td></tr>
  *   <tr><td>{@link StepLimitExceeded}</td><td>（無い）</td><td>500</td></tr>
  * </table>
@@ -52,8 +52,8 @@ public sealed interface FailureReason {
    *
    * @param error 骨組みが投げたもの
    */
-  record NotWrittenYet(NotWritten error) implements FailureReason {
-    public NotWrittenYet {
+  record NotImplementedYet(io.github.robustive.NotImplementedYet error) implements FailureReason {
+    public NotImplementedYet {
       Objects.requireNonNull(error, "error");
     }
   }

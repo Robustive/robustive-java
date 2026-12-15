@@ -1,8 +1,8 @@
 package io.github.robustive;
 
 /**
- * 実行の完了を受け取る口（TypeScript の robustive-ts の {@code IScenarioDelegate.complete} に当たる。このリポジトリでは、{@code
- * BackendScenarioDelegate.complete} が、値を含まない要約を、1 行のログに出す）。
+ * 実行の完了を受け取る口（TypeScript の robustive-ts の {@code IScenarioDelegate.complete} に当たる。利用側（プロダクト）では、
+ * たとえば、値を含まない要約を、1 行のログに出す）。
  *
  * <p>{@link Scenario#run} は、成功でも失敗でも（権限で断ったときも）、結果を返す前に、ちょうど 1 回、呼ぶ。ユースケースに依らない
  * 1 つの受け口で、全部のユースケースを受けられるように、型の引数を持たない。

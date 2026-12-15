@@ -10,7 +10,7 @@ import java.util.Objects;
  * {@code null}。
  *
  * @param <S> ユースケースのシーンの型（生成の sealed interface）
- * @param <D> 指示の型（生成の sealed interface。題材では {@code ResponseDirective}）
+ * @param <D> 指示の型（生成の sealed interface。見本では {@code ResponseDirective}）
  * @param scene シーン（null にできない）
  * @param directive 添えた指示。無ければ {@code null}
  */

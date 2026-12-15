@@ -257,8 +257,8 @@ class ScenarioTest {
             "run-6", actor, new ListConversationsSkeleton(actor), entry("basics", ENTRY), record);
 
     var reason = reasonOf(result);
-    assertThat(reason).isInstanceOf(FailureReason.NotWrittenYet.class);
-    assertThat(((FailureReason.NotWrittenYet) reason).error().where()).contains("endpoints");
+    assertThat(reason).isInstanceOf(FailureReason.NotImplementedYet.class);
+    assertThat(((FailureReason.NotImplementedYet) reason).error().where()).contains("endpoints");
   }
 
   @Test
@@ -445,7 +445,7 @@ class ScenarioTest {
             FailureReason.NotAuthorized.class,
             FailureReason.NoSuchScene.class,
             FailureReason.NotRunHere.class,
-            FailureReason.NotWrittenYet.class,
+            FailureReason.NotImplementedYet.class,
             FailureReason.BehaviorThrew.class,
             FailureReason.StepLimitExceeded.class);
   }
@@ -521,7 +521,7 @@ class ScenarioTest {
     assertThat(statusOf(result)).isEqualTo(401);
   }
 
-  /** Usecase API の状態の番号の対応（TypeScript の usecaseApiHandler.ts）を、default なしの switch で書いた見本 */
+  /** 利用側（プロダクト）の Usecase API での状態の番号の対応（FailureReason の表）を、default なしの switch で書いた見本 */
   private static int statusOf(Result<ListConversations, ResponseDirective> result) {
     return switch (result) {
       case Result.Success<ListConversations, ResponseDirective> success ->
@@ -533,7 +533,7 @@ class ScenarioTest {
             case FailureReason.NotAuthorized r -> 401;
             case FailureReason.NoSuchScene r -> 404;
             case FailureReason.NotRunHere r -> 500;
-            case FailureReason.NotWrittenYet r -> 500;
+            case FailureReason.NotImplementedYet r -> 500;
             case FailureReason.BehaviorThrew r -> 500;
             case FailureReason.StepLimitExceeded r -> 500;
           };

@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（版の付け方を決めた。D-10。未決事項は無くなった）
+最終更新: 2026-12-15（`interactedBy` を、振る舞いから呼ぶ形で足すと決めた。D-11）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -36,6 +36,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 | R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
 | R-5 | Maven Central から配る（D-4、D-6、D-10） | 必須 |
 | R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
+| R-8 | 振る舞いから `interactedBy` で流せる（D-11） | 必須 |
 | R-7 | jar から「どのビルドか」が分かる（マニフェストにコミットとビルドの時刻）。ビルドし直すと、値が変わる | 任意 |
 
 移す型（試作の 2026-12-15、コミット `f201670` の時点）: `Actor`、`Choreography`、`Completion`、`Context`、`Course`、`Discriminator`、`FailureReason`、`NotWritten`（→ `NotImplementedYet`）、`Omittable`、`RawValue`、`RawValues`、`Result`、`Scenario`、`Scene`、`SceneNotFound`、`ShouldNotRunHere`、`Start`、`Usecase`。
@@ -61,6 +62,14 @@ TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to
 
 D-2、D-8 のとおり。
 
+### 3.4 利用側の見本
+
+`examples/consumer/`（独り立ちした Gradle のプロジェクト。D-9）。`settings.gradle.kts` の `includeBuild("../..")` で、このライブラリをソースから読み、依存は座標（`io.github.robustive:robustive-java:0.1.0-SNAPSHOT`）で書く。公開したあとは、`includeBuild` の 1 行を消すと、Maven Central から読む形になる。パッケージは `example`（`io.github.robustive` の外。公開の範囲が足りることを、コンパイルで確かめる）。流し方は `CLAUDE.md` のコマンド。
+
+### 3.5 流し方（`interactedBy`）
+
+D-11 のとおり。
+
 ## 4. 決定記録
 
 ### D-1: Java の実行の仕組みは、別のリポジトリが配る
@@ -79,7 +88,7 @@ D-2、D-8 のとおり。
 - 決定: 試作の `NotWritten` を、`NotImplementedYet` に改める。
 - 理由: TypeScript の側の印（`NotImplementedYet`）と、言葉を揃える。
 - 却下した案: `NotWritten` のまま — TypeScript と名前が違い、robustive-harness-ts の `check` が、言語ごとに別の言葉を数えることになる。
-- 代償: 試作が、このライブラリに切り替えるとき、`NotWritten` を書き換える要がある。`FailureReason.NotWrittenYet` の名前をどうするかは、未決（5 節の 5）。
+- 代償: 試作が、このライブラリに切り替えるとき、`NotWritten` を書き換える要がある。失敗の種類の名前は、D-8。
 - **測っていないもの**: なし
 - 覆す条件: なし
 
@@ -162,6 +171,16 @@ D-2、D-8 のとおり。
 - 代償: 0.x のあいだ、利用側は、2 桁目の上がりを「壊れるかもしれない」と読む要がある。
 - **測っていないもの**: なし
 - 覆す条件: なし
+
+### D-11: `interactedBy` を、振る舞い（`Choreography`）から呼ぶ形で足す
+
+- 日付: 2026-12-15（ユーザー。細かい形は裁量。T-1.5 で見せる）
+- 決定: `Choreography` に、`default` のメソッドを 2 つ足す。`interactedBy(Actor actor, Start<S> start)` と、`interactedBy(Actor actor, Start<S> start, String id, Completion completion)`。どちらも、中で `Scenario#run` を呼び、`Result` を返す（流す芯、`Result`、失敗の種類は、変えない）。短いほうは、id を新しく作り（`UUID`）、完了の受け口は、何もしないものを渡す。回数の上限と時計を変えたいときは、今までどおり `Scenario#run` を直に使う（残す）。
+- 理由: 呼び方が、Robustive-ts（`usecase.interactedBy(actor)`）、RobustiveSwift（`scene.interacted(by:)`）と揃う。シーンからも、入口からも、同じ 1 つの呼び方で始められる。足すだけなので、今ある型と試験は変わらない。
+- 却下した案: シーンから呼ぶ（Swift の形。`scene.interactedBy(actor, choreography)`） — 入口（生の値）から始めるときは、シーンがまだ無く、別の呼び方が残る。両方を置く — 書き方が 2 つになる。モデルごと Swift に揃える（指示、入口、`Result`、完了の受け口を外す） — Robustive-ts 1.2.0 と揃わなくなる。
+- 代償: 流す入口が 2 つ（`interactedBy` と `Scenario#run`）になる。雛形と、利用側の説明は、`interactedBy` を先に書く。
+- **測っていないもの**: 雛形（robustive-harness-ts）と、試作の入口の層が、この形で書きやすいか（T-1.5 で、見本を人が見る。返事の文書で知らせる）
+- 覆す条件: T-1.5 で、書き味が合わないと分かったとき（公開の前なので、変えられる）。
 
 ## 5. 未決事項
 

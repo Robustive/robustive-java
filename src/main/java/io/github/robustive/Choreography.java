@@ -1,12 +1,12 @@
 package io.github.robustive;
 
 /**
- * 1 回の実行で、シーンごとの振る舞いを呼ぶ口（TypeScript の {@code ScenarioDelegate.next} と、{@code
+ * 1 回の実行で、シーンごとの振る舞いを呼ぶ口（TypeScript の {@code IScenarioDelegate.next} と、{@code
  * BackendScenarioDelegate} の、最初の 1 歩を入口（{@code endpoints}）へ振り向ける所に当たる）。
  *
  * <p>ふつうは、生成の抽象クラス（{@code <Usecase>BehaviorBase}）が実装し、{@link #next} と {@link #entry} を {@code final} の
  * 振り分け（シーンの型への {@code switch}。{@code default} を書かない）にする。手書きのクラスが、それを継いで、シーンごとの abstract
- * のメソッドを書く（D-36）。1 回の実行ごとに、アクターと口を持って作る（TypeScript の {@code (actor, scenario) => behavior}）。
+ * のメソッドを書く（生成の所と、手書きの所が、ファイルで分かれ、定義にシーンを足すと、手書きのクラスが、コンパイルで落ちる）。1 回の実行ごとに、アクターと口を持って作る（TypeScript の {@code (actor, scenario) => behavior}）。
  *
  * <p>振る舞いは、止めて待つ形で書く。どの検査される例外を投げてもよい（{@link Scenario#run} が、{@link
  * FailureReason.BehaviorThrew} にする。握りつぶさない）。決まった失敗は、次の例外で表す:
@@ -14,7 +14,7 @@ package io.github.robustive;
  * <ul>
  *   <li>{@link SceneNotFound}: 入口に無い名前（ゴール、フロントのシーン、知らない名前を含む）
  *   <li>{@link ShouldNotRunHere}: この実行環境では動かないシーン（バックエンドでの、フロントのシーン）
- *   <li>{@link NotWritten}: 骨組みのまま、まだ書いていない振る舞い
+ *   <li>{@link NotImplementedYet}: 骨組みのまま、まだ書いていない振る舞い
  * </ul>
  *
  * @param <S> ユースケースのシーンの型

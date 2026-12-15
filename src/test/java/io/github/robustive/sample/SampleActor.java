@@ -3,7 +3,7 @@ package io.github.robustive.sample;
 import io.github.robustive.Actor;
 import io.github.robustive.Usecase;
 
-/** 試験の見本: 題材のアクター（だれでもない人と、サインインした人）。権限の表は、試験の中の決め打ち */
+/** 試験の見本: 見本のアクター（だれでもない人と、サインインした人）。権限の表は、試験の中の決め打ち */
 public sealed interface SampleActor extends Actor {
 
   /** サインインしていない人。どのユースケースも、始められない */

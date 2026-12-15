@@ -41,12 +41,12 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 ビルドは Gradle（Kotlin DSL）。JDK 25 を `JAVA_HOME` で指して流す（手元では `JAVA_HOME=/opt/homebrew/opt/openjdk@25`）。
 
 ```bash
-./gradlew check           # 試験 + 整形の検査（Spotless）
-./gradlew test            # 試験だけ
-./gradlew spotlessApply   # 整形を直す
+./gradlew check                         # 試験 + 整形の検査（Spotless）
+./gradlew spotlessApply                 # 整形を直す
+./gradlew -p examples/consumer check    # 利用側の見本の試験（run で、流れを出力）
 ```
 
-作業完了を報告する前に、少なくとも `./gradlew check` を通すこと。
+作業完了を報告する前に、根と見本の `check` を、`--no-watch-fs` を付けて通す（付けないと、シェルからの書き換えを取りこぼして、古いクラスで流れることがある）。
 
 ## このプロジェクト固有の注意
 
