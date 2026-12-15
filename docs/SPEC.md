@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（配り方を Maven Central に、置き場を Robustive/robustive-java に決めた。D-4、D-5）
+最終更新: 2026-12-15（座標とパッケージの名前を決めた。D-6）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -113,13 +113,23 @@ TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to
 - **測っていないもの**: なし
 - 覆す条件: なし
 
+### D-6: 座標は `io.github.robustive:robustive-java`、パッケージは `io.github.robustive`
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: グループは `io.github.robustive`、アーティファクトは `robustive-java`。Java のパッケージは、グループと同じ `io.github.robustive`（試作の `robustive` から変える）。
+- 理由: グループは、GitHub の組織 Robustive で証明でき、ドメインの用意と維持が要らない。パッケージをグループに揃えると、ほかのライブラリと名前がぶつからない。アーティファクトは、TypeScript 版（`@robustive/robustive-ts`）、リポジトリの名前と揃う。
+- 却下した案: 自分のドメイン（`dev.robustive`、`com.jibunstyle`） — ドメインを持ち続ける要がある。パッケージを `robustive` のまま — 1 語のパッケージは、ぶつからない保証が無い。アーティファクトを `robustive`、`robustive-runtime` — TypeScript 版と名前が揃わない。
+- 代償: 雛形と、試作の `import` の行が変わる（robustive-harness-ts は、パッケージの名前を設定で受け取る。返事の文書で知らせる）。グループは、公開したあとは、実質変えられない。
+- **測っていないもの**: 組織の名前（個人のアカウントでない）の `io.github.*` を、今の Maven Central で証明する手順（M2 の初めに確かめる）
+- 覆す条件: 初めの公開の前に、証明が通らないと分かったとき。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
 
 - [x] 1. リモートのリポジトリ → D-5。
-- [ ] 2. 配り方は Maven Central（D-4）。残り: グループとアーティファクトの名前、版の付け方。
-- [ ] 3. パッケージの名前: 今の `robustive` のままか、逆さのドメインの形（`dev.robustive` など）か。
+- [ ] 2. 版の付け方（座標は D-6）。
+- [x] 3. パッケージの名前 → D-6。
 - [ ] 4. 対象の Java の版（試作は 25）。
 - [ ] 5. `NotImplementedYet` の形: 指示書の案は、`new NotImplementedYet("<ドメイン>.<ユースケース>/<シーン>")` で、`getMessage()` が `NotImplementedYet: <ドメイン>.<ユースケース>/<シーン>` を返す。合わせて、`FailureReason.NotWrittenYet` と、`where()` の名前を、どうするか。
 - [ ] 6. 試作（robustive-java-poc）を、このライブラリに依る形へ、いつ切り替えるか（このリポジトリからは、直さない。頼むだけ）。
