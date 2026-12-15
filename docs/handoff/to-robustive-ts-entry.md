@@ -1,6 +1,6 @@
 # 指示書: 外からの入口（生の値で始める仕組み）を、Robustive-ts に入れる
 
-最終更新: 2026-12-15（初めて書いた）
+最終更新: 2026-12-16（Java の側の改名に合わせて、口の名前を `scenarioFrom`、`usecaseFrom` にした）
 
 - 宛先: Robustive-ts（`@robustive/robustive-ts`。`Robustive/Robustive-ts`）のリポジトリで作業するエージェント
 - 出した所: robustive-java のセッション（Java 版の流れと名前を、Robustive-ts に揃える設計の途中で出た話）
@@ -57,7 +57,7 @@ robustive-java の `docs/specifications/robustive-flow.md`（2.2〜2.4 節、2.8
 default Context<S, D> entry(String course, String sceneName, RawValues raw, Actor actor, Scenario<S, D> scenario) throws Exception;
 
 // 名前と、生の値から、ユースケースを作る（HTTP の層が使う）
-Usecase<?, ?> usecase = R.find(domain, usecaseName).orElseThrow(...).entry(course, sceneName, raw);
+Usecase<?, ?> usecase = R.scenarioFrom(domain, usecaseName).orElseThrow(...).usecaseFrom(course, sceneName, raw);
 InteractResult<?, ?> result = usecase.interactedBy(actor);
 ```
 
@@ -96,13 +96,13 @@ export interface IScenarioDelegate<Z extends Scenes, Directive = null> {
 
 ```ts
 // 名前と、生の値から作る。コースとシーンの名前は、外から来た文字のまま渡せる
-const usecase = R.messaging.listConversations.entry(course, scene, raw, id?);
+const usecase = R.messaging.listConversations.usecaseFrom(course, scene, raw, id?);
 usecase.set(delegate);
 const result = await usecase.interactedBy(actor);
 ```
 
 - 返すのは、今と同じ `Usecase`。違いは、最初の 1 歩が `scenario.entry(...)` になること。
-- ドメインとユースケースの名前も、外から来る。今は、利用側が `R[domain]` を、型を外して引いている。名前から引く口（例: `R.find(domain, usecase)`。無ければ `undefined`）を足すかは、決める点。
+- ドメインとユースケースの名前も、外から来る。今は、利用側が `R[domain]` を、型を外して引いている。名前から引く口（例: `R.scenarioFrom(domain, usecase)`。無ければ `undefined`）を足すかは、決める点。
 - `usecase.course` と `usecase.scene` は、外から来た名前のまま持つ（確かめる前なので、型は `string`）。入口から始めたことが分かる印（例: `usecase.startsFromEntry`）を持つ。
 
 ### 3.4 `interactedBy` と `progress`（案）
@@ -124,7 +124,7 @@ const result = await usecase.interactedBy(actor);
 
 1. **入れるか、入れる範囲**: 3 節の全部か、委譲の口（3.2）と始め方（3.3）だけか。
 2. **言葉**: `entry` か、利用側の今の言葉 `endpoints` か。Java 版は `entry`（メソッド）と、場所の文字の `endpoints`（`ドメイン.ユースケース.endpoints.コース.シーン`）を、両方使っている。揃え方を決める。
-3. **始め方の形**: `R.<domain>.<usecase>.entry(course, scene, raw, id?)` でよいか。名前から引く口（`R.find`）を足すか。
+3. **始め方の形**: `R.<domain>.<usecase>.usecaseFrom(course, scene, raw, id?)` でよいか。名前から引く口（`R.scenarioFrom`）を足すか。
 4. **入口の関数の置き場**: 委譲の `entry` 1 つ（中で、名前で振り分けるのは、利用側）か、シーンの名前ごとの表（今の利用側の `endpoints` の形）を、ライブラリが型で持つか。後者は、「入口のあるシーン」が型に出るので、2026-11-17 の提案の、案 A（入口の宣言）と案 B（渡せるシーンを、型で入口に限る）に、つながる。
 5. **結果の形**: 3.5 の `entry` の載せ方。入口が断ったときの `failedSceneContext`。
 6. **誤りの型**: 3.6。`UnknownScene` と分けるか、1 つにするか。

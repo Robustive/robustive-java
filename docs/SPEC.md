@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（D-12 の実装に合わせて、R-4 の型の一覧を直した）
+最終更新: 2026-12-16（名前から引く口を `scenarioFrom`、入口から始める口を `usecaseFrom` に改名した）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -175,7 +175,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-12: 流れと名前を、Robustive-ts に揃える（`R.…シーン(値).interactedBy(actor)`）
 
 - 日付: 2026-12-15（ユーザー）
-- 決定: 公開の型の顔ぶれと名前を、Robustive-ts 1.2.0 に揃える。生成物の `R`（`Robustive` を継ぐ）から、`R.ドメイン.ユースケース.コース.シーン(値)` で `Usecase` を作り、`interactedBy(actor)` で流す。振る舞いは、`Scenario` が持つ形と、`usecase.set(delegate)` で渡す形の、両方。同期。加えて、仮想スレッドで流す `interactedByAsync(actor)`。入口（`entry`、`RawValues`）は、ライブラリに残す。権限が無いときは、失敗の結果を返す。`Choreography`、`Result`、`Completion`、`Start`、名前の組の `Usecase`、流す芯の `Scenario`、`Choreography#interactedBy`（もとの D-11）は、無くなる。
+- 決定: 公開の型の顔ぶれと名前を、Robustive-ts 1.2.0 に揃える。生成物の `R`（`Robustive` を継ぐ）から、`R.ドメイン.ユースケース.コース.シーン(値)` で `Usecase` を作り、`interactedBy(actor)` で流す。振る舞いは、`Scenario` が持つ形と、`usecase.set(delegate)` で渡す形の、両方。同期。加えて、仮想スレッドで流す `interactedByAsync(actor)`。入口（`entry`、`RawValues`）は、ライブラリに残す。名前から引く口は `R.scenarioFrom(domain, usecase)`、入口から `Usecase` を作る口は `usecaseFrom(course, sceneName, raw)`（ユーザーが名前を決めた。2026-12-16。振る舞いの側の `Scenario#entry`、`ScenarioDelegate#entry` は、そのまま）。権限が無いときは、失敗の結果を返す。`Choreography`、`Result`、`Completion`、`Start`、名前の組の `Usecase`、流す芯の `Scenario`、`Choreography#interactedBy`（もとの D-11）は、無くなる。
 - 理由: 2 つの言語で、同じ言葉、同じ流れで話せる。`R` からの補完で、ユースケースとシーンを探せる。
 - 却下した案: 振る舞いから呼ぶ（もとの D-11。`behavior.interactedBy(actor, start)`） — `R` からの補完が無い。全部を `CompletableFuture` にする — 振る舞いが、非同期の型に染まる。権限で投げる（Robustive-ts と同じ） — 失敗の道が 2 本になる。
 - 代償: 指示書の「試作を、そのまま移す」から外れ、試作が切り替えるときの書き換えが増える。雛形の形が変わり、robustive-harness-ts の生成の道具を直す要がある。

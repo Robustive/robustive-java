@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-15（流れと名前を Robustive-ts に揃えた形（D-12）に、書き直した。公開の前の下書き）
+最終更新: 2026-12-16（名前から引く口を `scenarioFrom`、入口から始める口を `usecaseFrom` に改名した。公開の前の下書き）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。まだ push していない。ユーザーの手元では `robustive-java/`）
@@ -46,7 +46,7 @@ implementation("io.github.robustive:robustive-java:0.1.0")
 | `Usecase`（名前の組の record） | 無い。`Usecase<S, D>` は、流せる実体。名前は `domain()`、`name()` |
 | `Result`（`Success`、`Failure`） | `InteractResult`（`Success`、`Failure`） |
 | `Completion` | 無い。`ScenarioDelegate#complete(result)` |
-| `Start` | 無い。`R.…シーン(値)` か、`R.find(…).entry(…)` |
+| `Start` | 無い。`R.…シーン(値)` か、`R.scenarioFrom(…).usecaseFrom(…)` |
 | `Actor#isAuthorizedTo(Usecase)` | `Actor#isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
 | `NotWritten` | `NotImplementedYet` |
 | `FailureReason.NotWrittenYet` | `FailureReason.NotImplementedYet` |

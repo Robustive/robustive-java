@@ -20,14 +20,14 @@ import java.util.Set;
  * R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(delegate).interactedBy(actor);
  *
  * // 名前と生の値から（HTTP の層）
- * R.find("messaging", "listConversations")
- *     .map(registration -> registration.entry(course, sceneName, raw).interactedBy(actor));
+ * R.scenarioFrom("messaging", "listConversations")
+ *     .map(registration -> registration.usecaseFrom(course, sceneName, raw).interactedBy(actor));
  * }</pre>
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、{@code Proxy}（実行時）で {@code R.ドメイン.ユースケース.コース.シーン}
  * を作る。Java には、同じ仕組みが無いので、生成物（型とメソッド）が持つ。登録するのは、{@code Scenario} のコンストラクタでなく、作り方
  * （{@link ScenarioFactory}）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前と生の値からの入口（{@link
- * Registration#entry}）を足した。Robustive-ts の {@code keys} と {@code typeGuards} は、置いていない（名前は {@link #domains()} と
+ * Registration#usecaseFrom}）を足した。Robustive-ts の {@code keys} と {@code typeGuards} は、置いていない（名前は {@link #domains()} と
  * {@link #usecasesOf}）。
  */
 public abstract class Robustive {
@@ -93,7 +93,7 @@ public abstract class Robustive {
    * @param domain ドメインの名前（外から来たまま）
    * @param usecase ユースケースの名前（外から来たまま）
    */
-  public final Optional<Registration<?, ?>> find(String domain, String usecase) {
+  public final Optional<Registration<?, ?>> scenarioFrom(String domain, String usecase) {
     synchronized (registrations) {
       Map<String, Registration<?, ?>> usecases = registrations.get(domain);
       return usecases == null ? Optional.empty() : Optional.ofNullable(usecases.get(usecase));
@@ -167,7 +167,7 @@ public abstract class Robustive {
      * 入口から始める {@link Usecase} を作る（Robustive-ts には無い）。外から来た、コースとシーンの名前と、本文の生の値。名前は、ここでは
      * 確かめない（入口の無い名前は、流すと {@link FailureReason.NoSuchScene}）。呼ぶたびに、新しい id と、新しい {@link Scenario}。
      */
-    public Usecase<S, D> entry(String course, String sceneName, RawValues raw) {
+    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw) {
       return Usecase.fromEntry(this, course, sceneName, raw);
     }
 

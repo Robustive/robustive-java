@@ -86,9 +86,9 @@ public final class Main {
 
   /** 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、R を作るときに渡してある */
   static InteractResult<?, ?> fromEntry(R R, SampleActor actor) {
-    return R.find("messaging", "listConversations")
+    return R.scenarioFrom("messaging", "listConversations")
         .orElseThrow()
-        .entry(COURSE, ENTRY, RawValues.empty())
+        .usecaseFrom(COURSE, ENTRY, RawValues.empty())
         .interactedBy(actor);
   }
 

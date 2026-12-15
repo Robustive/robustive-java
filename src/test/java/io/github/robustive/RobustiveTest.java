@@ -29,7 +29,7 @@ class RobustiveTest {
 
   @Test
   void 名前から引いて_入口から流す() {
-    var registration = R.find("messaging", "listConversations");
+    var registration = R.scenarioFrom("messaging", "listConversations");
 
     assertThat(registration).isPresent();
     assertThat(registration.get().domain()).isEqualTo("messaging");
@@ -38,7 +38,7 @@ class RobustiveTest {
     @SuppressWarnings("unchecked")
     var usecase =
         (Usecase<ListConversations, ResponseDirective>)
-            registration.get().entry("basics", ENTRY, RawValues.empty());
+            registration.get().usecaseFrom("basics", ENTRY, RawValues.empty());
     var result = usecase.set(listing()).interactedBy(new SampleActor.SignedIn(ME));
 
     assertThat(result).isInstanceOf(InteractResult.Success.class);
@@ -52,9 +52,9 @@ class RobustiveTest {
   @Test
   void 型を付けずに_名前から流せる() {
     InteractResult<?, ?> result =
-        R.find("sample", "countdown")
+        R.scenarioFrom("sample", "countdown")
             .orElseThrow()
-            .entry("basics", "知らない", RawValues.empty())
+            .usecaseFrom("basics", "知らない", RawValues.empty())
             .interactedBy(new SampleActor.SignedIn(ME));
 
     // 委譲が無い。入口は IllegalStateException
@@ -67,9 +67,9 @@ class RobustiveTest {
     @SuppressWarnings("unchecked")
     var usecase =
         (Usecase<ListConversations, ResponseDirective>)
-            R.find("messaging", "listConversations")
+            R.scenarioFrom("messaging", "listConversations")
                 .orElseThrow()
-                .entry("basics", "知らない", RawValues.empty());
+                .usecaseFrom("basics", "知らない", RawValues.empty());
 
     var result = usecase.set(listing()).interactedBy(new SampleActor.SignedIn(ME));
 
@@ -79,9 +79,9 @@ class RobustiveTest {
 
   @Test
   void 知らないドメインとユースケースは_空() {
-    assertThat(R.find("知らない", "listConversations")).isEmpty();
-    assertThat(R.find("messaging", "知らない")).isEmpty();
-    assertThat(R.find("messaging", "countdown")).isEmpty();
+    assertThat(R.scenarioFrom("知らない", "listConversations")).isEmpty();
+    assertThat(R.scenarioFrom("messaging", "知らない")).isEmpty();
+    assertThat(R.scenarioFrom("messaging", "countdown")).isEmpty();
   }
 
   @Test
@@ -117,8 +117,8 @@ class RobustiveTest {
           }
         };
 
-    assertThat(robustive.find("a", "b")).isPresent();
-    assertThat(robustive.find("c", "b")).isPresent();
+    assertThat(robustive.scenarioFrom("a", "b")).isPresent();
+    assertThat(robustive.scenarioFrom("c", "b")).isPresent();
   }
 
   @Test
@@ -147,9 +147,9 @@ class RobustiveTest {
             register("a", "b", (domain, usecase, id) -> null);
           }
         };
-    var registration = robustive.find("a", "b").orElseThrow();
+    var registration = robustive.scenarioFrom("a", "b").orElseThrow();
 
-    assertThatThrownBy(() -> registration.entry("basics", "x", RawValues.empty()))
+    assertThatThrownBy(() -> registration.usecaseFrom("basics", "x", RawValues.empty()))
         .isInstanceOf(NullPointerException.class);
   }
 }

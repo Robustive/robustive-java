@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-15（実装に合わせて、`withId`、`register`、`endAt`、生成物の形を書き足した）
+最終更新: 2026-12-16（名前から引く口を `scenarioFrom`、入口から始める口を `usecaseFrom` に改名した）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -195,7 +195,7 @@ public abstract class Robustive {
   protected final <S extends Scene, D> Registration<S, D> register(String domain, String usecase, ScenarioFactory<S, D> factory);
 
   // 名前から引く（HTTP の層が使う）
-  public final Optional<Registration<?, ?>> find(String domain, String usecase);
+  public final Optional<Registration<?, ?>> scenarioFrom(String domain, String usecase);
   public final Set<String> domains();
   public final Set<String> usecasesOf(String domain);
 
@@ -203,7 +203,7 @@ public abstract class Robustive {
     public String domain();
     public String usecase();
     public Usecase<S, D> startingWith(S scene);                                   // シーンから
-    public Usecase<S, D> entry(String course, String sceneName, RawValues raw);   // 入口から（生の値）
+    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);   // 入口から（生の値）
   }
 }
 ```
@@ -248,7 +248,7 @@ public final class ListConversationsCourses {
 - コースの型（`<Usecase>Courses`）は、`Registration` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。プロダクトのアクターの型で受ける形は、決めていない。7 節）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
-- **名前から引いた `Usecase<?, ?>`（`R.find(…)…entry(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。
+- **名前から引いた `Usecase<?, ?>`（`R.scenarioFrom(…)…usecaseFrom(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。
 - 手本: `examples/consumer/src/main/java/example/`（`R.java`、`messaging/ListConversationsCourses.java`、`ListConversationsBehaviorBase.java`、`ListConversationsScenario.java`、`Main.java`）。
 
 ## 4. 守ること

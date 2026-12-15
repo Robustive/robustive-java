@@ -8,8 +8,8 @@
  *   <li>生成物の {@code R}（{@link io.github.robustive.Robustive} を継ぐ）を、配線のときに作る。ユースケースごとに、{@link
  *       io.github.robustive.Scenario} の作り方（{@link io.github.robustive.ScenarioFactory}）を登録する。
  *   <li>{@code R.ドメイン.ユースケース.コース.シーン(値)} で、{@link io.github.robustive.Usecase} を得る（呼ぶたびに、新しい id と、新しい
- *       {@link io.github.robustive.Scenario}）。外から来た名前と生の値からは、{@link io.github.robustive.Robustive#find} と {@link
- *       io.github.robustive.Robustive.Registration#entry}（入口）。
+ *       {@link io.github.robustive.Scenario}）。外から来た名前と生の値からは、{@link io.github.robustive.Robustive#scenarioFrom} と {@link
+ *       io.github.robustive.Robustive.Registration#usecaseFrom}（入口）。
  *   <li>振る舞い（{@link io.github.robustive.ScenarioDelegate}）は、{@link io.github.robustive.Scenario} を継いだクラスが持つか、流す前に
  *       {@link io.github.robustive.Usecase#set} で渡す。
  *   <li>{@link io.github.robustive.Usecase#interactedBy} で流す。権限を確かめてから、ゴールか、指示のあるコンテキストまで流し、{@link

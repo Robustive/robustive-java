@@ -80,9 +80,9 @@ class UsecaseTest {
       Robustive robustive, String course, String scene) {
     return (Usecase<ListConversations, ResponseDirective>)
         robustive
-            .find("messaging", "listConversations")
+            .scenarioFrom("messaging", "listConversations")
             .orElseThrow()
-            .entry(course, scene, RawValues.empty());
+            .usecaseFrom(course, scene, RawValues.empty());
   }
 
   @SuppressWarnings("unchecked")
@@ -90,9 +90,9 @@ class UsecaseTest {
       Robustive robustive, long count) {
     return (Usecase<Countdown, ResponseDirective>)
         robustive
-            .find("sample", "countdown")
+            .scenarioFrom("sample", "countdown")
             .orElseThrow()
-            .entry("basics", "システムは数を減らす", RawValues.of(Map.of("count", count)));
+            .usecaseFrom("basics", "システムは数を減らす", RawValues.of(Map.of("count", count)));
   }
 
   /** 入口から、書いてある振る舞いで流す */
