@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-15（初めて書いた。指示書から、決まっていることと、未決事項を起こした）
+最終更新: 2026-12-15（配り方を Maven Central に、置き場を Robustive/robustive-java に決めた。D-4、D-5）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -34,7 +34,7 @@ Robustive の Java の実行の仕組みは、今、試作（robustive-java-poc 
 | R-2 | 試作の試験（`ScenarioTest`、`SceneTest`、`RawValuesTest`、層の守り `LayerRulesTest`、見本 `sample/`）を移す。見本に、プロダクトの名前を入れない | 必須 |
 | R-3 | `NotWritten` を `NotImplementedYet` に改める（D-2。文字の形は未決） | 必須 |
 | R-4 | 別の Gradle のプロジェクトから、依存として読める。雛形が読み込む型（`Usecase`、`Choreography`、`ShouldNotRunHere`、`SceneNotFound`、`Scene`、`RawValues`、`Context`、`RawValue`、`Course`、`@Omittable`、`@Discriminator`）で書いたコードが、コンパイルできる | 必須 |
-| R-5 | 配る（配り方は未決。5 節） | 必須 |
+| R-5 | Maven Central から配る（D-4。座標と版の付け方は未決。5 節） | 必須 |
 | R-6 | robustive-harness-ts 向けの返事を `docs/handoff/to-robustive-harness-ts.md` に置く（依存の 1 行、パッケージの名前、公開の型の一覧、シグネチャ、`NotImplementedYet` の形、版が合わないときの分かり方） | 必須 |
 | R-7 | jar から「どのビルドか」が分かる（マニフェストにコミットとビルドの時刻）。ビルドし直すと、値が変わる | 任意 |
 
@@ -93,12 +93,32 @@ TBD（T-1.2 で移したあと、型ごとのシグネチャを `docs/handoff/to
 - **測っていないもの**: 試作と違う版の JUnit／AssertJ で、移した試験が、そのまま通るか（T-1.2 で確かめる）
 - 覆す条件: なし
 
+### D-4: Maven Central から配る
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: 最後は、Maven Central から配る。M1 は、composite build（ソースを指す形）で通し、公開の設定は M2 で入れる。
+- 理由: 利用側が、依存の 1 行だけで読める。社外にも配れる。
+- 却下した案: GitHub Packages — 利用側に、読むためのトークンが要る。composite build のまま — 利用側が、ソースを手元に置く要がある。
+- 代償: 持ち主を証明できるグループ名と、署名が要る。公開した版は、取り消せない（公開は、毎回、ユーザーに確認してから行う）。
+- **測っていないもの**: グループ名の持ち主の証明が、通るか（M2 で確かめる）
+- 覆す条件: 証明か署名の手間が、利用側の数に見合わないと分かったとき。
+
+### D-5: リモートのリポジトリは `Robustive/robustive-java`
+
+- 日付: 2026-12-15（ユーザー）
+- 決定: `git@github.com:Robustive/robustive-java.git`。
+- 理由: Robustive の組織に置く（ユーザーの指定）。
+- 却下した案: `JIBUNSTYLE/robustive-java`（試作と同じ組織） — ユーザーが、Robustive の組織を指定した。
+- 代償: なし
+- **測っていないもの**: なし
+- 覆す条件: なし
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
 
-- [ ] 1. リモートのリポジトリの名前と、置き場（組織）。手元のフォルダは `robustive-java`。
-- [ ] 2. 配り方: Maven Central、GitHub Packages、当面は、ソースを指す形（Gradle の composite build）のどれか。グループとアーティファクトの名前、版の付け方。
+- [x] 1. リモートのリポジトリ → D-5。
+- [ ] 2. 配り方は Maven Central（D-4）。残り: グループとアーティファクトの名前、版の付け方。
 - [ ] 3. パッケージの名前: 今の `robustive` のままか、逆さのドメインの形（`dev.robustive` など）か。
 - [ ] 4. 対象の Java の版（試作は 25）。
 - [ ] 5. `NotImplementedYet` の形: 指示書の案は、`new NotImplementedYet("<ドメイン>.<ユースケース>/<シーン>")` で、`getMessage()` が `NotImplementedYet: <ドメイン>.<ユースケース>/<シーン>` を返す。合わせて、`FailureReason.NotWrittenYet` と、`where()` の名前を、どうするか。
