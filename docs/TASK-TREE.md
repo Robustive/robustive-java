@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-16（T-1.11 を実装した。次は、人が触る回）
+最終更新: 2026-12-16（T-2.4: 試作向けの指示書を書いた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -41,7 +41,7 @@
 - [ ] **T-2.1** Maven Central に配る設定（署名、publish）。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
 - [ ] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れ、ビルドし直すと変わることを試験する → SPEC 2.1 R-7
 - [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（D-12 の形に書き直した。公開の前の下書き。まだ、先方には渡していない） → SPEC 2.1 R-6
-- [ ] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md` → D-9
+- [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。まだ、先方には渡していない） → D-9
 - [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。まだ、先方には渡していない（渡すのは、ユーザー）
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
