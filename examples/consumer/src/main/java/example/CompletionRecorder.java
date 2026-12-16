@@ -1,6 +1,5 @@
 package example;
 
-import io.github.robustive.DelegateProvider;
 import io.github.robustive.InteractResult;
 import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.ScenarioDelegateWrapper;
@@ -32,22 +31,12 @@ public final class CompletionRecorder {
     }
   }
 
-  /** 1 つの委譲を包む（型の引数つき。シーンと指示の型は、包む前のまま） */
+  /**
+   * 1 つの委譲を包む（型の引数つき。シーンと指示の型は、包む前のまま）。生成物の {@code R.Delegates} の {@code Supplier} の中で呼ぶ
+   * （{@code () -> wrap(new 振る舞い(), onComplete)}）
+   */
   public static <S extends Scene, D> ScenarioDelegate<S, D> wrap(
       ScenarioDelegate<S, D> inner, Consumer<? super InteractResult<?, ?>> onComplete) {
     return new Wrapper<>(inner, onComplete);
-  }
-
-  /**
-   * {@link DelegateProvider}（生成物の {@code R.Delegates} など）が作る、全部の委譲を包む。
-   *
-   * @param provider 包む前の委譲を作るもの
-   * @param onComplete 1 回の実行が終わるたびに、中の {@code complete} のあとで、1 回呼ばれる
-   */
-  public static DelegateProvider wrapping(
-      DelegateProvider provider, Consumer<? super InteractResult<?, ?>> onComplete) {
-    Objects.requireNonNull(provider, "provider");
-    Objects.requireNonNull(onComplete, "onComplete");
-    return (domain, usecase) -> wrap(provider.delegateFor(domain, usecase), onComplete);
   }
 }

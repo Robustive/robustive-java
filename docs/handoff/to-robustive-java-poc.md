@@ -1,6 +1,6 @@
 # 指示書: `java/robustive` を、手元の robustive-java に切り替える（robustive-java-poc 向け）
 
-最終更新: 2026-12-16（`Delegates` の例を、ドメインごとに入れ子の形に直した。D-15。試作からの答えは `from-robustive-java-poc-proposals.md`）
+最終更新: 2026-12-16（雛形の `R` が、型の付いた `usecaseFrom` を持ち、`R.Delegates` が `DelegateProvider` でなくなったのに合わせた。D-19）
 
 - 宛先: robustive-java-poc のリポジトリで作業するエージェント
 - 出した所: robustive-java のセッション（`git@github.com:Robustive/robustive-java.git`。まだ push も公開もしていない。ユーザーの手元では `robustive-java-poc` の隣の `robustive-java/`）
@@ -105,7 +105,7 @@ switch (result) {
 | `Scenario<S, D>` | 振る舞いを持つ側。素のものは、委譲に回す。継いで、`next`、`entry`、`authorize`、`complete` を書いてもよい |
 | `ScenarioDelegate<S, D>` | 委譲（振る舞い）。`next(to, actor, scenario)`、`entry(course, sceneName, raw, actor, scenario)`（既定は、どの名前も `SceneNotFound`）、`authorize(actor, domain, usecase)`（既定は `true`）、`complete(result)` |
 | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`）。素のものでよければ `Scenario::new` |
-| `DelegateProvider` | `usecaseFrom` に渡す、委譲を作るもの（`delegateFor(domain, usecase)`）。ふつうは、生成物の `R.Delegates` を渡す |
+| `DelegateProvider` | ライブラリの `usecaseFrom` に渡す、委譲を作るもの（`delegateFor(domain, usecase)`）。型を確かめない口。**生成物の `R.Delegates` は、これを実装しない**（`R` の、型の付いた `usecaseFrom` に渡す。D-19） |
 | `InteractResult<S, D>` | 結果（sealed。`Success`、`Failure`）。`id()`、`domain()`、`usecase()`、`actor()`、`performedScenario()`、`startAt()`、`endAt()`、`elapsed()` |
 | `Context<S, D>` | シーンと、指示。`Context.just(scene)`、`Context.withDirective(scene, directive)` |
 | `Actor` | `isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
@@ -130,7 +130,7 @@ switch (result) {
 振る舞いの持たせ方は、3 通りある（`Main.java` に、全部の流し方がある）。
 
 1. `usecase.set(delegate)`（コードから流すとき）
-2. `R.usecaseFrom(…, new R.Delegates(…))`（HTTP の層。要求のたびに、委譲を作る。**試作の Usecase API に合うのは、これ**）
+2. `R.usecaseFrom(…, new R.Delegates(…))`（生成物の `R` が持つ、型の付いた口。`Optional<Usecase<?, ResponseDirective>>` が返る。HTTP の層。要求のたびに、委譲を作る。**試作の Usecase API に合うのは、これ**）
 3. `new R(requirements)` で、振る舞いを持つ `Scenario` の作り方を、配線のときに登録する
 
 ## 4. 試作の型からの対応

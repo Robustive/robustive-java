@@ -1,6 +1,8 @@
 # 頼み: `R` に、型の付いた `usecaseFrom` を生成する（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（初めて書いた）
+最終更新: 2026-12-16（返事を受けた。頭に、結果を書いた）
+
+> **済み。** 先方が作った（返事の写し: [from-robustive-harness-ts-typed-usecase-from.md](./from-robustive-harness-ts-typed-usecase-from.md)）。名前は `usecaseFrom`。**7 節の 3 は、こちらの案と違い、`R.Delegates` から `delegateFor` を外した**（`DelegateProvider` を実装しない）。6 節の 3 つめの例（`(DelegateProvider) delegates`）は、コンパイルの誤りになる。下は、出した時点の頼みの記録。こちらの決定は、SPEC の D-19。
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形を作るセッション）
 - 出どころ: robustive-java（ユーザーの手元では、隣の `robustive-java/`。**まだ push も公開もしていない**）

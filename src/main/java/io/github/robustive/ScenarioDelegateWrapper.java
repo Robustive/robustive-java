@@ -26,12 +26,16 @@ import java.util.Objects;
  *   }
  * }
  *
- * // 全部のユースケースの委譲を、包む（R.Delegates を、そのまま包める）
  * static <S extends Scene, D> ScenarioDelegate<S, D> wrap(ScenarioDelegate<S, D> inner) {
  *   return new CompletionRecorder<>(inner);
  * }
  *
- * DelegateProvider wrapped = (domain, usecase) -> wrap(delegates.delegateFor(domain, usecase));
+ * // 生成物の R の、型の付いた usecaseFrom に渡すとき: R.Delegates の Supplier を、ユースケースごとに包む
+ * var delegates = new R.Delegates(
+ *     new R.Delegates.Messaging(() -> wrap(new ListConversationsBehavior(deps))));
+ *
+ * // 名前だけで流すとき（DelegateProvider の口）: 手で書いた DelegateProvider を、1 か所で包む
+ * DelegateProvider wrapped = (domain, usecase) -> wrap(provider.delegateFor(domain, usecase));
  * }</pre>
  *
  * @param <S> ユースケースのシーンの型

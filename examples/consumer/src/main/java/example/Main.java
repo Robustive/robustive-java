@@ -22,8 +22,8 @@ import java.util.function.Supplier;
 
 /**
  * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 3 通り（{@code set}
- * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前から作るときに {@code R.Delegates} で渡す形）。{@code R.Delegates} を
- * {@link CompletionRecorder} で包んで、全部のユースケースに後始末を付ける形も、1 つ置く。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
+ * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前から作るときに、{@code R} の型の付いた {@code usecaseFrom} に {@code
+ * R.Delegates} で渡す形）。{@code R.Delegates} の {@code Supplier} を {@link CompletionRecorder} で包んで、後始末を付ける形も、1 つ置く。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
 
@@ -52,14 +52,18 @@ public final class Main {
     System.out.println("(3) (1) と同じシーンから、仮想スレッドで流す（interactedByAsync）。結果を待つ");
     print(fromSceneAsync(new R(), actor, written));
     System.out.println(
-        "(4) 名前と生の値から、入口 " + COURSE + "/" + ENTRY + " から流す。振る舞いは Delegates で、その場で渡す");
+        "(4) 名前と生の値から、入口 "
+            + COURSE
+            + "/"
+            + ENTRY
+            + " から流す。振る舞いは Delegates で、その場で渡す（R の型の付いた usecaseFrom）");
     print(
         fromEntryWith(
             new R(),
             actor,
             () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
     System.out.println(
-        "(5) (4) と同じ。Delegates を CompletionRecorder で包み、完了したときに 1 行出す（全部のユースケースに付く後始末）");
+        "(5) (4) と同じ。Delegates の Supplier を CompletionRecorder で包み、完了したときに 1 行出す（ユースケースごとに包む後始末）");
     print(
         fromEntryWithCompletion(
             new R(),
@@ -118,12 +122,15 @@ public final class Main {
     return usecase.get().interactedBy(actor);
   }
 
-  /** 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、生成物の Delegates で、その場で渡す */
-  static InteractResult<?, ?> fromEntryWith(
+  /**
+   * 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、生成物の Delegates で、その場で渡す（{@code R} の型の付いた {@code
+   * usecaseFrom}。指示の型が付いたまま返る）
+   */
+  static InteractResult<?, ResponseDirective> fromEntryWith(
       R R,
       SampleActor actor,
       Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> behavior) {
-    Optional<Usecase<?, ?>> usecase =
+    Optional<Usecase<?, ResponseDirective>> usecase =
         R.usecaseFrom(
             "messaging",
             "listConversations",
@@ -138,22 +145,25 @@ public final class Main {
   }
 
   /**
-   * 名前と生の値から、入口で流す。振る舞いは、生成物の Delegates を {@link CompletionRecorder} で包んで渡す（完了するたびに、後始末を 1 回呼ぶ）
+   * 名前と生の値から、入口で流す。振る舞いは、生成物の Delegates の {@code Supplier} が作る委譲を、{@link CompletionRecorder}
+   * で包んで渡す（完了するたびに、後始末を 1 回呼ぶ）。{@code R.Delegates} は {@code DelegateProvider} でないので、ユースケースごとの
+   * {@code Supplier} を、1 つずつ包む
    */
-  static InteractResult<?, ?> fromEntryWithCompletion(
+  static InteractResult<?, ResponseDirective> fromEntryWithCompletion(
       R R,
       SampleActor actor,
       Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> behavior,
       Consumer<? super InteractResult<?, ?>> onComplete) {
-    Optional<Usecase<?, ?>> usecase =
+    Optional<Usecase<?, ResponseDirective>> usecase =
         R.usecaseFrom(
             "messaging",
             "listConversations",
             COURSE,
             ENTRY,
             RawValues.empty(),
-            CompletionRecorder.wrapping(
-                new R.Delegates(new R.Delegates.Messaging(behavior)), onComplete));
+            new R.Delegates(
+                new R.Delegates.Messaging(
+                    () -> CompletionRecorder.wrap(behavior.get(), onComplete))));
     if (usecase.isEmpty()) {
       throw new IllegalStateException("登録に無い: messaging.listConversations");
     }

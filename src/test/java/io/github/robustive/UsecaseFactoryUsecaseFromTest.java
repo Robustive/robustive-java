@@ -8,12 +8,10 @@ import io.github.robustive.sample.Countdown;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.ListConversations;
 import io.github.robustive.sample.ListConversationsBehavior;
-import io.github.robustive.sample.R;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,7 +30,10 @@ class UsecaseFactoryUsecaseFromTest {
     return new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
   }
 
-  /** 2 つのユースケースを登録し、{@link Robustive.UsecaseFactory} を、型の付いたまま持つ（生成物の {@code R} の振り分けの形を試す） */
+  /**
+   * 2 つのユースケースを登録し、{@link Robustive.UsecaseFactory} を、型の付いたまま持つ。生成物の形の {@code R} の、型の付いた振り分け
+   * （{@code usecaseFrom(…, R.Delegates)}）は、{@code RTypedUsecaseFromTest} で確かめる
+   */
   private static final class Typed extends Robustive {
 
     final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
@@ -40,43 +41,6 @@ class UsecaseFactoryUsecaseFromTest {
 
     final UsecaseFactory<Countdown, ResponseDirective> countdown =
         register("sample", "countdown", Scenario::new);
-
-    /** ドメインとユースケースの名前で振り分ける。未検査のキャストを使わない */
-    Optional<Usecase<?, ResponseDirective>> typedUsecaseFrom(
-        String domain,
-        String usecase,
-        String course,
-        String sceneName,
-        RawValues raw,
-        R.Delegates delegates) {
-      return switch (domain) {
-        case "messaging" ->
-            switch (usecase) {
-              case "listConversations" ->
-                  Optional.of(
-                      listConversations
-                          .usecaseFrom(course, sceneName, raw)
-                          .set(delegates.messaging().listConversations().get()));
-              default -> Optional.empty();
-            };
-        case "sample" ->
-            switch (usecase) {
-              case "countdown" ->
-                  Optional.of(
-                      countdown
-                          .usecaseFrom(course, sceneName, raw)
-                          .set(delegates.sample().countdown().get()));
-              default -> Optional.empty();
-            };
-        default -> Optional.empty();
-      };
-    }
-  }
-
-  private static R.Delegates delegates() {
-    return new R.Delegates(
-        new R.Delegates.Messaging(UsecaseFactoryUsecaseFromTest::listing),
-        new R.Delegates.Sample(CountdownBehavior::new));
   }
 
   @Test
@@ -144,7 +108,7 @@ class UsecaseFactoryUsecaseFromTest {
                 "basics",
                 "システムは数を減らす",
                 RawValues.of(Map.of("count", 13)),
-                delegates())
+                (domain, usecase) -> new CountdownBehavior())
             .orElseThrow()
             .interactedBy(actor);
 
@@ -172,51 +136,5 @@ class UsecaseFactoryUsecaseFromTest {
           .isInstanceOf(FailureReason.NoSuchScene.class);
       assertThat(result.performedScenario()).isEmpty();
     }
-  }
-
-  @Test
-  void 型の付いた振り分けで_指示を指示の型のまま読める() {
-    var typed = new Typed();
-
-    Optional<Usecase<?, ResponseDirective>> listing =
-        typed.typedUsecaseFrom(
-            "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), delegates());
-    // サインインしていない人は、401 の指示で止まる
-    InteractResult<?, ResponseDirective> refused =
-        listing.orElseThrow().interactedBy(new SampleActor.Guest());
-    ResponseDirective unauthorized = refused.performedScenario().getLast().directive();
-    assertThat(unauthorized).isEqualTo(new ResponseDirective.responseWith(401));
-
-    InteractResult<?, ResponseDirective> stopped =
-        typed
-            .typedUsecaseFrom(
-                "sample",
-                "countdown",
-                "basics",
-                "システムは数を減らす",
-                RawValues.of(Map.of("count", 13)),
-                delegates())
-            .orElseThrow()
-            .interactedBy(actor);
-    ResponseDirective conflict = stopped.performedScenario().getLast().directive();
-    assertThat(conflict).isEqualTo(new ResponseDirective.responseWith(409));
-  }
-
-  @Test
-  void 型の付いた振り分けで_登録に無い名前は空() {
-    var typed = new Typed();
-
-    assertThat(
-            typed.typedUsecaseFrom(
-                "messaging", "countdown", "basics", ENTRY, RawValues.empty(), delegates()))
-        .isEmpty();
-    assertThat(
-            typed.typedUsecaseFrom(
-                "sample", "listConversations", "basics", ENTRY, RawValues.empty(), delegates()))
-        .isEmpty();
-    assertThat(
-            typed.typedUsecaseFrom(
-                "知らない", "listConversations", "basics", ENTRY, RawValues.empty(), delegates()))
-        .isEmpty();
   }
 }

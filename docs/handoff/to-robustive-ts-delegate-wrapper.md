@@ -1,6 +1,8 @@
 # 提案書: 委譲を包む土台のクラス `ScenarioDelegateWrapper` を、Robustive-ts にも入れる
 
-最終更新: 2026-12-16（初めて書いた）
+最終更新: 2026-12-16（返事を受けた。頭に、結果を書いた）
+
+> **済み。** Robustive-ts は、提案の 3 節の形で入れた（1.4.0 の予定。この時点では、ブランチ `feature/scenario-delegate-wrapper` の `846b5b4`。未公開）。返事の写し: [from-robustive-ts-scenario-delegate-wrapper.md](./from-robustive-ts-scenario-delegate-wrapper.md)。下は、出した時点の提案の記録。
 
 - 宛先: Robustive-ts（`@robustive/robustive-ts`）のリポジトリで作業するエージェント
 - 出した所: robustive-java のセッション（Java 版に、同じ型を足した。SPEC の D-18）

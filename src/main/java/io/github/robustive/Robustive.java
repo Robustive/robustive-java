@@ -24,16 +24,21 @@ import java.util.Set;
  * if (usecase.isEmpty()) return notFound();
  * usecase.get().interactedBy(actor);
  *
- * // 名前と生の値から。振る舞いは、その場で、生成物の Delegates で渡す
- * R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
+ * // 名前と生の値から。振る舞いは、その場で、生成物の Delegates で渡す（生成物の R が持つ、型の付いた usecaseFrom。指示の型が付いたまま）
+ * Optional<Usecase<?, ResponseDirective>> typed = R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
  *     new R.Delegates(new R.Delegates.Messaging(() -> new ListConversationsBehavior(deps))));
+ *
+ * // 名前と生の値から。生成物を通さずに、名前だけで流す（この型の口。委譲の型を確かめない）
+ * R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
+ *     (d, u) -> new ListConversationsBehavior(deps));
  * }</pre>
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、{@code Proxy}（実行時）で {@code R.ドメイン.ユースケース.コース.シーン}
  * を作る。Java には、同じ仕組みが無いので、生成物（型とメソッド）が持つ。登録するのは、{@code Scenario} のコンストラクタでなく、作り方
  * （{@link ScenarioFactory}）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前と生の値からの口（{@link #usecaseFrom}）は、
  * 入口から始める（{@link #usecaseFrom} の説明）。{@code delegateProvider}（{@link DelegateProvider}）が返す委譲の型は、名前が
- * {@code String} なので、コンパイラが確かめない（型を守るのは、生成物の {@code R.Delegates}）。Robustive-ts の {@code keys} と {@code
+ * {@code String} なので、コンパイラが確かめない（型を守るのは、生成物の {@code R} が持つ、型の付いた {@code usecaseFrom(…,
+ * R.Delegates)}）。Robustive-ts の {@code keys} と {@code
  * typeGuards} は、置いていない（名前は {@link #domains()} と {@link #usecasesOf}）。
  */
 public abstract class Robustive {
@@ -138,7 +143,9 @@ public abstract class Robustive {
    * その委譲の振る舞いが、そのまま呼ばれる。委譲の入口が、その入口の名前を知らなければ、振る舞いの {@link ScenarioDelegate#entry} が {@link
    * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる（通ったコンテキストは無い）。知っていれば、その委譲のシーンで
    * 最後まで流れ、結果に、そのユースケースの型でないシーンが入る（投げない。結果のシーンを、そのユースケースの型として読んだ所で、{@link
-   * ClassCastException}）。型を守りたいときは、生成物の {@code R.Delegates}（ユースケースごとに、型の決まったフィールドを持つ）を渡す。
+   * ClassCastException}）。この口は、生成物を通さずに、名前だけで流すときに使う（ラムダか、手で書いた {@link DelegateProvider} を渡す）。
+   * 型を守りたいときは、生成物の {@code R} が持つ、型の付いた {@code usecaseFrom(…, R.Delegates)} を使う（{@code R.Delegates} は、
+   * ユースケースごとに、型の決まったフィールドを持ち、{@link DelegateProvider} を実装しない）。
    *
    * @param domain ドメインの名前（外から来たまま）
    * @param usecase ユースケースの名前（外から来たまま）

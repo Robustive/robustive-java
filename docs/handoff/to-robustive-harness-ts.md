@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（10.3 節: `ScenarioDelegateWrapper` を足した知らせ。D-18）
+最終更新: 2026-12-16（先方の 2 つめの返事を受けて、5.1 節と 10.2 節を直した。`R` が型の付いた `usecaseFrom` を持ち、`R.Delegates` は `DelegateProvider` でない。D-19）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
@@ -107,7 +107,7 @@ public interface ScenarioFactory<S extends Scene, D> {       // Scenario の作�
 }
 
 @FunctionalInterface
-public interface DelegateProvider {                          // usecaseFrom に渡す。Delegates が実装する
+public interface DelegateProvider {                          // ライブラリの usecaseFrom に渡す（型を確かめない口）。生成物の Delegates は、実装しない（D-19）
   ScenarioDelegate<?, ?> delegateFor(String domain, String usecase);
 }
 
@@ -156,7 +156,7 @@ public record Context<S extends Scene, D>(S scene, D directive) {
 | シーンの型（sealed interface と record） | `messaging/ListConversations.java` | 定数 `USECASE` を、持たない。ほかは同じ |
 | `R`（`Robustive` を継ぐ） | `R.java` | **新しい** |
 | `R.Requirements`（record） | `R.java` | **新しい** |
-| `R.Delegates`（record。`DelegateProvider` を実装する） | `R.java` | **新しい** |
+| `R.Delegates`（record。`DelegateProvider` は、実装しない）と、`R` の、型の付いた `usecaseFrom` | `R.java` | **新しい** |
 | ユースケースごとのコースの型 | `messaging/ListConversationsCourses.java` | **新しい** |
 | 振る舞いの枠（abstract） | `messaging/ListConversationsBehaviorBase.java` | 形が変わる（下） |
 | 手で書く骨組み | `messaging/ListConversationsSkeleton.java` | 印の名前（6 節） |
@@ -186,29 +186,37 @@ public final class R extends Robustive {
     }
   }
 
-  // ユースケースごとの、委譲の作り方（ドメインごとに入れ子）。usecaseFrom に渡す。フィールドの型で、取り違えを、コンパイルで止める
-  public record Delegates(Messaging messaging) implements DelegateProvider {
+  // ユースケースごとの、委譲の作り方（ドメインごとに入れ子）。R の usecaseFrom に渡す。DelegateProvider は、実装しない
+  public record Delegates(Messaging messaging) {
     public record Messaging(Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> listConversations) {}
+  }
 
-    @Override
-    public ScenarioDelegate<?, ?> delegateFor(String domain, String usecase) {
-      return switch (domain) {
-        case "messaging" ->
-            switch (usecase) {
-              case "listConversations" -> this.messaging.listConversations().get();     // その 1 つだけを呼ぶ
-              default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
-            };
-        default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
-      };
-    }
+  // 名前と生の値から、型の付いたまま。フィールドの型と、枝ごとの UsecaseFactory の型で、取り違えを、コンパイルで止める
+  public Optional<Usecase<?, ResponseDirective>> usecaseFrom(
+      String domain, String usecase, String course, String sceneName, RawValues raw, Delegates delegates) {
+    Objects.requireNonNull(delegates, "delegates");
+    return switch (domain) {
+      case "messaging" ->
+          switch (usecase) {
+            case "listConversations" ->
+                Optional.of(
+                    this.messaging.listConversationsFactory
+                        .usecaseFrom(course, sceneName, raw)
+                        .set(delegates.messaging().listConversations().get()));     // その 1 つだけを呼ぶ
+            case null, default -> Optional.empty();
+          };
+      case null, default -> Optional.empty();
+    };
   }
 
   public final class Messaging {
     public final ListConversationsCourses listConversations;  // ユースケースごとに、フィールド
 
+    private final UsecaseFactory<ListConversations, ResponseDirective> listConversationsFactory;   // R の usecaseFrom も使う
+
     private Messaging(Requirements.Messaging requirements) {
-      this.listConversations = new ListConversationsCourses(
-          register("messaging", "listConversations", requirements.listConversations()));
+      this.listConversationsFactory = register("messaging", "listConversations", requirements.listConversations());
+      this.listConversations = new ListConversationsCourses(this.listConversationsFactory);
     }
   }
 }
@@ -219,7 +227,7 @@ public final class R extends Robustive {
 振る舞いの持たせ方は、3 通り（手本の `Main.java` に、全部の流し方がある）。
 
 1. `usecase.set(delegate)`（コードから流すとき）
-2. `R.usecaseFrom(…, new R.Delegates(…))`（HTTP の層。要求のたびに、委譲を作る）
+2. `R.usecaseFrom(…, new R.Delegates(…))`（生成物の `R` が持つ、型の付いた口。HTTP の層。要求のたびに、委譲を作る）
 3. `new R(requirements)` で、振る舞いを持つ `Scenario` の作り方を、配線のときに登録する
 
 ### 5.2 コースの型
@@ -363,6 +371,6 @@ public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw)
 
 **足しただけ。雛形は、使わない。** 委譲を包む土台のクラス（`next`、`entry`、`authorize`、`complete` を、中へ回す）。プロダクトが、全部のユースケースに、同じ処理（完了のログなど）を足すときに、継ぐ。雛形が、`ScenarioDelegate` を実装する枠を作る形は、変わらない。
 
-### 10.2 頼み: `R` に、型の付いた `usecaseFrom` を生成する
+### 10.2 `R` に、型の付いた `usecaseFrom` を生成する（済み）
 
-ユーザーが、足すと決めた。頼みの中身（生成する形、動きの決まり、確かめたこと、決めてほしいこと）は、別の文書に書いた: [to-robustive-harness-ts-typed-usecase-from.md](./to-robustive-harness-ts-typed-usecase-from.md)。
+こちらが頼み（[to-robustive-harness-ts-typed-usecase-from.md](./to-robustive-harness-ts-typed-usecase-from.md)）、先方が作った（返事の写し: [from-robustive-harness-ts-typed-usecase-from.md](./from-robustive-harness-ts-typed-usecase-from.md)）。`R.Delegates` は、`DelegateProvider` を実装しなくなった。5.1 節は、その形に直してある。こちらの決定は、SPEC の D-19。

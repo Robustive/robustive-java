@@ -11,7 +11,6 @@ import io.github.robustive.sample.ListConversations;
 import io.github.robustive.sample.ListConversationsBehavior;
 import io.github.robustive.sample.ListConversationsSkeleton;
 import io.github.robustive.sample.R;
-import io.github.robustive.sample.R.Delegates;
 import io.github.robustive.sample.R.Requirements;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
@@ -23,8 +22,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@link Robustive#usecaseFrom(String, String, String, String, RawValues, DelegateProvider)}: 名前から作った {@link
- * Usecase} に、{@link DelegateProvider} が作った委譲を渡す（Robustive-ts 1.3.0 の {@code delegateProvider}）。生成物の形の
- * {@code R.Delegates} も、ここで確かめる
+ * Usecase} に、{@link DelegateProvider} が作った委譲を渡す（Robustive-ts 1.3.0 の {@code delegateProvider}）。渡すのは、試験の中で
+ * 手で書いた {@code DelegateProvider}（ラムダか、小さなクラス）。生成物の形の {@code R} の、型の付いた {@code usecaseFrom} は、{@code
+ * RTypedUsecaseFromTest} で確かめる
  */
 class UsecaseFromDelegateProviderTest {
 
@@ -136,11 +136,17 @@ class UsecaseFromDelegateProviderTest {
   void delegateProviderがnullなら_名前に関わらず_NullPointerException() {
     assertThatThrownBy(() ->
             R.usecaseFrom(
-                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), null))
+                "messaging",
+                "listConversations",
+                "basics",
+                ENTRY,
+                RawValues.empty(),
+                (DelegateProvider) null))
         .isInstanceOf(NullPointerException.class)
         .hasMessageContaining("delegateProvider");
-    assertThatThrownBy(
-            () -> R.usecaseFrom("知らない", "知らない", "basics", ENTRY, RawValues.empty(), null))
+    assertThatThrownBy(() ->
+            R.usecaseFrom(
+                "知らない", "知らない", "basics", ENTRY, RawValues.empty(), (DelegateProvider) null))
         .isInstanceOf(NullPointerException.class)
         .hasMessageContaining("delegateProvider");
   }
@@ -244,29 +250,39 @@ class UsecaseFromDelegateProviderTest {
     assertThat(provider.calls).hasSize(1);
   }
 
+  /** 名前で振り分ける、手で書いた DelegateProvider（ユースケースごとに、作った回数を数える） */
+  private static final class ByName implements DelegateProvider {
+    final AtomicInteger listingCalls = new AtomicInteger();
+    final AtomicInteger countdownCalls = new AtomicInteger();
+
+    @Override
+    public ScenarioDelegate<?, ?> delegateFor(String domain, String usecase) {
+      return switch (domain + "." + usecase) {
+        case "messaging.listConversations" -> {
+          listingCalls.incrementAndGet();
+          yield listing();
+        }
+        case "sample.countdown" -> {
+          countdownCalls.incrementAndGet();
+          yield new CountdownBehavior();
+        }
+        default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
+      };
+    }
+  }
+
   @Test
-  void Delegatesは_名前が見つかったユースケースのSupplierだけを_1回呼ぶ() {
-    var listingCalls = new AtomicInteger();
-    var countdownCalls = new AtomicInteger();
-    var delegates =
-        new Delegates(
-            new Delegates.Messaging(() -> {
-              listingCalls.incrementAndGet();
-              return listing();
-            }),
-            new Delegates.Sample(() -> {
-              countdownCalls.incrementAndGet();
-              return new CountdownBehavior();
-            }));
+  void 名前で振り分けるproviderは_名前が見つかったユースケースの分だけを_1回作る() {
+    var provider = new ByName();
 
     var listed =
         R.usecaseFrom(
-                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), delegates)
+                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), provider)
             .orElseThrow()
             .interactedBy(actor);
     assertReachedList(listed);
-    assertThat(listingCalls).hasValue(1);
-    assertThat(countdownCalls).hasValue(0);
+    assertThat(provider.listingCalls).hasValue(1);
+    assertThat(provider.countdownCalls).hasValue(0);
 
     var counted =
         R.usecaseFrom(
@@ -275,56 +291,19 @@ class UsecaseFromDelegateProviderTest {
                 "basics",
                 "システムは数を減らす",
                 RawValues.of(Map.of("count", 2)),
-                delegates)
+                provider)
             .orElseThrow()
             .interactedBy(actor);
     assertThat(counted).isInstanceOf(InteractResult.Success.class);
     assertThat(counted.performedScenario().getLast().scene())
         .isEqualTo(new Countdown.システムは数え終わったことを伝える());
-    assertThat(listingCalls).hasValue(1);
-    assertThat(countdownCalls).hasValue(1);
+    assertThat(provider.listingCalls).hasValue(1);
+    assertThat(provider.countdownCalls).hasValue(1);
 
-    assertThat(R.usecaseFrom("知らない", "知らない", "basics", ENTRY, RawValues.empty(), delegates))
+    // 登録に無い名前では、provider を呼ばない（呼べば、IllegalStateException）
+    assertThat(R.usecaseFrom("知らない", "知らない", "basics", ENTRY, RawValues.empty(), provider))
         .isEmpty();
-    assertThat(listingCalls).hasValue(1);
-    assertThat(countdownCalls).hasValue(1);
-  }
-
-  @Test
-  void Delegatesに_登録に無い名前で直にdelegateForを呼ぶと_IllegalStateException() {
-    var delegates = delegates();
-
-    assertThatThrownBy(() -> delegates.delegateFor("知らない", "listConversations"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("知らない.listConversations");
-    assertThatThrownBy(() -> delegates.delegateFor("messaging", "知らない"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("messaging.知らない");
-    assertThatThrownBy(() -> delegates.delegateFor("sample", "知らない"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("sample.知らない");
-  }
-
-  @Test
-  void Delegatesは_nullのフィールドを断る() {
-    assertThatThrownBy(() -> new Delegates(null, new Delegates.Sample(CountdownBehavior::new)))
-        .isInstanceOf(NullPointerException.class)
-        .hasMessageContaining("messaging");
-    assertThatThrownBy(() ->
-            new Delegates(new Delegates.Messaging(UsecaseFromDelegateProviderTest::listing), null))
-        .isInstanceOf(NullPointerException.class)
-        .hasMessageContaining("sample");
-    assertThatThrownBy(() -> new Delegates.Messaging(null))
-        .isInstanceOf(NullPointerException.class)
-        .hasMessageContaining("listConversations");
-    assertThatThrownBy(() -> new Delegates.Sample(null))
-        .isInstanceOf(NullPointerException.class)
-        .hasMessageContaining("countdown");
-  }
-
-  private static Delegates delegates() {
-    return new Delegates(
-        new Delegates.Messaging(UsecaseFromDelegateProviderTest::listing),
-        new Delegates.Sample(CountdownBehavior::new));
+    assertThat(provider.listingCalls).hasValue(1);
+    assertThat(provider.countdownCalls).hasValue(1);
   }
 }

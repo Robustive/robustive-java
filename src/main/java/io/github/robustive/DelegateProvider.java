@@ -5,11 +5,13 @@ package io.github.robustive;
  * Robustive#usecaseFrom(String, String, String, String, RawValues, DelegateProvider)} に渡す。ドメインとユースケースの名前が
  * 登録にあるときだけ、その名前で、ちょうど 1 回呼ばれる。
  *
- * <p>ふつうは、生成物の {@code R.Delegates}（ユースケースごとに、型の決まったフィールドを持つ）を渡す。
+ * <p>生成物を通さずに、名前だけで流すときの口。ラムダか、手で書いたクラスで渡す。生成物の {@code R.Delegates} は、これを実装しない
+ * （{@code R.Delegates} は、生成物の {@code R} が持つ、型の付いた {@code usecaseFrom(…, R.Delegates)} に渡す）。
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、ドメインとユースケースの名前が型なので、返す委譲の型を、コンパイラが確かめる。
  * こちらは、名前が {@code String} なので、返す委譲の型（シーンと指示の型）を、確かめられない（{@link ScenarioDelegate}{@code <?, ?>}
- * を返す）。型を守りたいときは、生成物の {@code R.Delegates} を渡す。
+ * を返す）。型を守りたいときは、生成物の {@code R} が持つ、型の付いた {@code usecaseFrom(…, R.Delegates)} を使う（ユースケースごとに、
+ * 型の決まったフィールドを持つ {@code R.Delegates} を受け、指示の型が付いたまま返す）。
  */
 @FunctionalInterface
 public interface DelegateProvider {

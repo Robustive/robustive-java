@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（D-18: 委譲を包む土台のクラス `ScenarioDelegateWrapper` を足す）
+最終更新: 2026-12-16（D-19: 雛形の `R` が、型の付いた `usecaseFrom` を持ち、`R.Delegates` は `DelegateProvider` でなくなった）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -236,12 +236,22 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-18: 委譲を包む土台のクラス `ScenarioDelegateWrapper` を足す（試作からの提案 3）
 
 - 日付: 2026-12-16
-- 決定: 公開の `abstract class ScenarioDelegateWrapper<S extends Scene, D> implements ScenarioDelegate<S, D>` を足す。コンストラクタ（`protected`）で、中の委譲を受け（null は断る）、`next`、`entry`、`authorize`、`complete` の 4 つを、そのまま中へ回す。利用側は、継いで、足したい所だけ上書きする（`super.…` を呼んでから、足す）。`ScenarioDelegate` にメソッドを足すときは、同じコミットで、このクラスにも、中へ回す実装を足す（試験で、漏れを落とす）。見本（`examples/consumer`）に、全部のユースケースに同じ後始末を付ける書き方（`DelegateProvider` を包む）を、1 つ置く。
+- 決定: 公開の `abstract class ScenarioDelegateWrapper<S extends Scene, D> implements ScenarioDelegate<S, D>` を足す。コンストラクタ（`protected`）で、中の委譲を受け（null は断る）、`next`、`entry`、`authorize`、`complete` の 4 つを、そのまま中へ回す。利用側は、継いで、足したい所だけ上書きする（`super.…` を呼んでから、足す）。`ScenarioDelegate` にメソッドを足すときは、同じコミットで、このクラスにも、中へ回す実装を足す（試験で、漏れを落とす）。見本（`examples/consumer`）に、後始末を付ける書き方を、1 つ置く（D-19 のあとは、`R.Delegates` の `Supplier` を、ユースケースごとに包む形。`DelegateProvider` を包む形は、ライブラリの口に、手で書いた `DelegateProvider` を渡すときだけ）。
 - 理由: `ScenarioDelegate` の `entry`、`authorize`、`complete` には、既定の実装がある。包む委譲を手で書いて、回し忘れても、コンパイルが通り、既定の動きにすり替わる（`authorize` を忘れると、権限の確かめが、いつも「よい」になる）。あとで、ライブラリが既定のメソッドを足したときも、利用側の包む委譲は、回し忘れた形になる。土台をライブラリが持てば、どちらも起きない。名前は、ユーザーが決めた。
 - 却下した案: 名前を `ForwardingScenarioDelegate`（Java の慣習の呼び名だが、Robustive-ts では通じにくい）。見本だけ置く（回し忘れの穴は、残る）。見送る。
-- 代償: 公開の型が 1 つ増える。Robustive-ts には、まだ無い（同じものを頼む文書を書く: [handoff/to-robustive-ts-delegate-wrapper.md](./handoff/to-robustive-ts-delegate-wrapper.md)）。
+- 代償: 公開の型が 1 つ増える。Robustive-ts にも、同じ名前の型が入った（提案: [handoff/to-robustive-ts-delegate-wrapper.md](./handoff/to-robustive-ts-delegate-wrapper.md)、返事: [handoff/from-robustive-ts-scenario-delegate-wrapper.md](./handoff/from-robustive-ts-scenario-delegate-wrapper.md)。1.4.0 の予定で、この時点では未公開。回すメソッドは、`entry` が無いので 3 つ）。
 - **測っていないもの**: なし。
 - 覆す条件: なし（足すだけ）。
+
+### D-19: 雛形の `R` が、型の付いた `usecaseFrom` を持つ。`R.Delegates` は、`DelegateProvider` を実装しない
+
+- 日付: 2026-12-16
+- 決定: robustive-harness-ts の返事（[handoff/from-robustive-harness-ts-typed-usecase-from.md](./handoff/from-robustive-harness-ts-typed-usecase-from.md)）のとおり。(1) 生成物の `R` が、`usecaseFrom(domain, usecase, course, sceneName, raw, R.Delegates)` を持つ（`Optional<Usecase<?, ResponseDirective>>` を返す。中は、ドメイン → ユースケースの `switch` で、`UsecaseFactory#usecaseFrom` を呼び、型の付いたまま `set` する）。(2) `R.Delegates` は、ただの record で、`DelegateProvider` を実装しない（`delegateFor` は無い）。こちらの見本を、この形に揃える。ライブラリの公開の型は、変わらない。`Robustive#usecaseFrom(…, DelegateProvider)` は、生成物を通さずに、名前だけで流すときの口として、残す（D-14 の「型の守りは、生成物の `Delegates` が受け持つ」は、「生成物の `R` の `usecaseFrom` が受け持つ」に変わる）。
+- 理由: (1) は、こちらが頼み（D-17）、(2) は、robustive-harness-ts の側で、ユーザーが決めた（残すと、`delegateFor` が呼ばれるのは、型をわざと広げたときだけになり、黙って型の無い口が選ばれる道が残る。振り分けの表も 2 つになる）。
+- 却下した案: `R.Delegates` が `DelegateProvider` も実装する（こちらの案だった。どちらの口でも使えるが、上の理由で、先方が外した）。
+- 代償: 生成物の `R.Delegates` を、`DelegateProvider` を受ける所（ライブラリの口、`DelegateProvider` を包む書き方）に、渡せない。全部のユースケースの委譲を、1 か所で包むには、`Supplier` を 1 つずつ包むか、手で書いた `DelegateProvider` と、ライブラリの口（型の無い道）を使う。
+- **測っていないもの**: 試作の完了のログ（`DelegateProvider` を包んでいる）を、この形で、どう書くのがよいか。
+- 覆す条件: robustive-harness-ts が、雛形の形を変えたとき。
 
 ## 5. 未決事項
 

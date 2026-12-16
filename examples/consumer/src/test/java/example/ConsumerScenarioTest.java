@@ -95,7 +95,7 @@ class ConsumerScenarioTest {
             .orElseThrow();
     assertReachedList(plain.interactedBy(actor));
 
-    var overridden =
+    InteractResult<?, ResponseDirective> overridden =
         Main.holding(written())
             .usecaseFrom(
                 "messaging",
@@ -106,8 +106,44 @@ class ConsumerScenarioTest {
                 new R.Delegates(new R.Delegates.Messaging(ListConversationsSkeleton::new)))
             .orElseThrow()
             .interactedBy(actor);
-    assertThat(((InteractResult.Failure<?, ?>) overridden).reason())
+    assertThat(((InteractResult.Failure<?, ResponseDirective>) overridden).reason())
         .isInstanceOf(FailureReason.NotImplementedYet.class);
+  }
+
+  @Test
+  void Rの型の付いたusecaseFromは_指示をResponseDirectiveのまま読める_知らない名前は空() {
+    // 返り値を、指示の型の付いた型で受ける（キャストも @SuppressWarnings も無し）
+    InteractResult<?, ResponseDirective> refused =
+        Main.fromEntryWith(new R(), new SampleActor.Guest(), ConsumerScenarioTest::written);
+
+    ResponseDirective directive = refused.performedScenario().getLast().directive();
+    assertThat(directive).isEqualTo(new ResponseDirective.responseWith(401));
+
+    var delegates = new R.Delegates(new R.Delegates.Messaging(ConsumerScenarioTest::written));
+    assertThat(
+            new R().usecaseFrom("messaging", "知らない", "basics", ENTRY, RawValues.empty(), delegates))
+        .isEmpty();
+    assertThat(new R().usecaseFrom(null, null, "basics", ENTRY, RawValues.empty(), delegates))
+        .isEmpty();
+  }
+
+  @Test
+  void ライブラリの口にラムダで渡しても_Rの型の付いたusecaseFromと同じ結果() {
+    var typed = Main.fromEntryWith(new R(), actor, ConsumerScenarioTest::written);
+    InteractResult<?, ?> untyped =
+        new R()
+            .usecaseFrom(
+                "messaging",
+                "listConversations",
+                "basics",
+                ENTRY,
+                RawValues.empty(),
+                (domain, usecase) -> written())
+            .orElseThrow()
+            .interactedBy(actor);
+
+    assertReachedList(untyped);
+    assertThat(untyped.performedScenario()).isEqualTo(List.copyOf(typed.performedScenario()));
   }
 
   @Test
@@ -205,7 +241,7 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void Delegatesを後始末で包んでも_結果は同じで_後始末は1回_返したのと同じ結果で呼ばれる() {
+  void DelegatesのSupplierを後始末で包んでも_結果は同じで_後始末は1回_返したのと同じ結果で呼ばれる() {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
 
     var plain = Main.fromEntryWith(new R(), actor, ConsumerScenarioTest::written);
@@ -219,7 +255,7 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void Delegatesを後始末で包んでも_権限の確かめは外れない() {
+  void DelegatesのSupplierを後始末で包んでも_権限の確かめは外れない() {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
 
     var refused =
@@ -234,7 +270,7 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void Delegatesを後始末で包んでも_骨組みのままならNotImplementedYetで止まる() {
+  void DelegatesのSupplierを後始末で包んでも_骨組みのままならNotImplementedYetで止まる() {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
 
     var result =

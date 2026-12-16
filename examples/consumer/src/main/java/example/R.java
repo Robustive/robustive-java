@@ -4,16 +4,21 @@ package example;
 import example.messaging.ListConversations;
 import example.messaging.ListConversationsCourses;
 import example.messaging.ResponseDirective;
-import io.github.robustive.DelegateProvider;
+import io.github.robustive.RawValues;
 import io.github.robustive.Robustive;
 import io.github.robustive.Scenario;
 import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.ScenarioFactory;
+import io.github.robustive.Usecase;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
-/** 利用側の見本の {@code R}。ドメインは messaging */
+/**
+ * 利用側の見本の {@code R}。ドメインは messaging。{@code R.<ドメイン>.<ユースケース>.<コース>.<シーン>(値)} で、流せる {@code Usecase}
+ * を作る。名前と生の値からは {@code usecaseFrom}（振る舞いは {@link Delegates} で渡す。返る {@code Usecase} は、指示の型が付いたまま）
+ */
 public final class R extends Robustive {
 
   /** ドメイン messaging */
@@ -70,10 +75,11 @@ public final class R extends Robustive {
   }
 
   /**
-   * ユースケースごとの、委譲の作り方（ドメインごとに入れ子）。{@code usecaseFrom} に渡す。フィールドごとに型が決まっているので、取り違えるとコンパイルの誤り。
-   * 名前が見つかったユースケースの {@link Supplier} だけが、1 回呼ばれる
+   * ユースケースごとの、振る舞いの作り方（ドメインごとに入れ子）。{@code R} の {@code usecaseFrom} に渡す。フィールドごとに型が決まっているので、
+   * 取り違えるとコンパイルの誤り。名前が見つかったユースケースの {@link Supplier} だけが、1 回呼ばれる。実行の仕組みの {@code
+   * DelegateProvider} は、実装しない（型の無い口には、渡せない）
    */
-  public record Delegates(Messaging messaging) implements DelegateProvider {
+  public record Delegates(Messaging messaging) {
 
     public Delegates {
       Objects.requireNonNull(messaging, "messaging");
@@ -86,28 +92,49 @@ public final class R extends Robustive {
         Objects.requireNonNull(listConversations, "listConversations");
       }
     }
+  }
 
-    @Override
-    public ScenarioDelegate<?, ?> delegateFor(String domain, String usecase) {
-      return switch (domain) {
-        case "messaging" ->
-            switch (usecase) {
-              case "listConversations" -> this.messaging.listConversations().get();
-              default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
-            };
-        default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
-      };
-    }
+  /**
+   * 名前と生の値から、入口から始める {@link Usecase} を作り、そのユースケースの振る舞いを {@code delegates} から渡す（実行の仕組みの口と同じ動き。
+   * 指示の型が付いたまま返る）。ドメインかユースケースの名前が null か、登録に無ければ、空（{@link Supplier} は呼ばない）。見つかれば、
+   * そのユースケースの {@link Supplier} だけを、1 回呼ぶ
+   */
+  public Optional<Usecase<?, ResponseDirective>> usecaseFrom(
+      String domain,
+      String usecase,
+      String course,
+      String sceneName,
+      RawValues raw,
+      Delegates delegates) {
+    Objects.requireNonNull(delegates, "delegates");
+    return switch (domain) {
+      case "messaging" ->
+          switch (usecase) {
+            case "listConversations" ->
+                Optional.of(
+                    this.messaging
+                        .listConversationsFactory
+                        .usecaseFrom(course, sceneName, raw)
+                        .set(delegates.messaging().listConversations().get()));
+            case null, default -> Optional.empty();
+          };
+      case null, default -> Optional.empty();
+    };
   }
 
   /** ドメイン messaging */
   public final class Messaging {
+
+    /** 会話の一覧を見る（messaging.listConversations） */
     public final ListConversationsCourses listConversations;
 
+    /** messaging.listConversations の {@code register} の結果（コースの型と、{@code usecaseFrom} が使う） */
+    private final UsecaseFactory<ListConversations, ResponseDirective> listConversationsFactory;
+
     private Messaging(Requirements.Messaging requirements) {
-      this.listConversations =
-          new ListConversationsCourses(
-              register("messaging", "listConversations", requirements.listConversations()));
+      this.listConversationsFactory =
+          register("messaging", "listConversations", requirements.listConversations());
+      this.listConversations = new ListConversationsCourses(this.listConversationsFactory);
     }
   }
 }

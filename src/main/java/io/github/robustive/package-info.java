@@ -13,9 +13,10 @@
  *       の結果を持つ所）では、{@link io.github.robustive.Robustive.UsecaseFactory#usecaseFrom}（コースとシーンの名前と生の値から。入口から。
  *       型の付いた {@code Usecase<S, D>} が返り、型の付いた委譲を {@link io.github.robustive.Usecase#set} できる）。
  *   <li>振る舞い（{@link io.github.robustive.ScenarioDelegate}）は、{@link io.github.robustive.Scenario} を継いだクラスが持つか、流す前に
- *       {@link io.github.robustive.Usecase#set} で渡す。名前から作るときは、{@link io.github.robustive.DelegateProvider}（生成物の
- *       {@code R.Delegates}）を {@code usecaseFrom} に渡してもよい（Robustive-ts 1.3.0 の {@code delegateProvider}。こちらは、名前が
- *       {@code String} なので、委譲の型を、ライブラリでは確かめない。型を守るのは {@code R.Delegates}）。全部のユースケースに同じ処理を
+ *       {@link io.github.robustive.Usecase#set} で渡す。名前から作るときは、生成物の {@code R} が持つ、型の付いた {@code
+ *       usecaseFrom(…, R.Delegates)} で渡す（委譲の型を、コンパイラが確かめ、指示の型が付いたまま返る）。生成物を通さずに、名前だけで流すときは、
+ *       {@link io.github.robustive.DelegateProvider}（ラムダか、手で書いたもの）を、この型の {@code usecaseFrom} に渡す
+ *       （Robustive-ts 1.3.0 の {@code delegateProvider}。こちらは、名前が {@code String} なので、委譲の型を確かめない）。全部のユースケースに同じ処理を
  *       足すときは、委譲を {@link io.github.robustive.ScenarioDelegateWrapper} で包む。
  *   <li>{@link io.github.robustive.Usecase#interactedBy} で流す。権限を確かめてから、ゴールか、指示のあるコンテキストまで流し、{@link
  *       io.github.robustive.InteractResult} を返す。その前に、{@link io.github.robustive.Scenario#complete} を 1 回だけ呼ぶ。
