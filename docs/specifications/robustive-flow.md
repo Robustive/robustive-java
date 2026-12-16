@@ -54,7 +54,7 @@ InteractResult<?, ResponseDirective> result = usecase.get().interactedBy(actor);
 | （無い） | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`） |
 | `CourseSelector`、中の `ScenarioFactory` | `Robustive.UsecaseFactory<S, D>` | 1 つのユースケースの `Usecase` を作るもの（`register` の返り値。生成物が使う） |
 | `usecaseFrom`、`DelegateProvider`（1.3.0） | （ライブラリには無い） | 名前から引く口は、生成物の `R` の `usecaseFrom(…, R.Delegates)` が受け持つ（3 節、5 節。D-20） |
-| `ScenarioDelegateWrapper`（1.4.0 の予定。未公開） | `ScenarioDelegateWrapper<S, D>` | 委譲を包む土台。`next`、`entry`、`authorize`、`complete` を、そのまま中へ回す。継いで、足したい所だけ上書きする（D-18）。Robustive-ts は、`entry` が無いので 3 つ。権限が無いとき、Robustive-ts は `complete` を呼ばない（5 節の「権限が無い」の行と同じ違い） |
+| `ScenarioDelegateWrapper`（1.4.0） | `ScenarioDelegateWrapper<S, D>` | 委譲を包む土台。`next`、`entry`、`authorize`、`complete` を、そのまま中へ回す。継いで、足したい所だけ上書きする（D-18）。Robustive-ts は、`entry` が無いので 3 つ。権限が無いとき、Robustive-ts は `complete` を呼ばない（5 節の「権限が無い」の行と同じ違い） |
 | （無い） | `FailureReason`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`、`@Omittable`、`@Discriminator` | Java に固有（今のまま） |
 
 無くなる名前: `Choreography`（→ `ScenarioDelegate`）、`Result`（→ `InteractResult`）、`Completion`（→ `ScenarioDelegate#complete`）、`Start`（→ `Usecase` の中に畳む。公開しない）、今の `Usecase`（名前の組の record。→ 新しい `Usecase` の `domain()` と `name()`）、今の `Scenario`（流す芯。→ `Usecase#interactedBy` の中に畳む）。

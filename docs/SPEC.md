@@ -239,7 +239,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 決定: 公開の `abstract class ScenarioDelegateWrapper<S extends Scene, D> implements ScenarioDelegate<S, D>` を足す。コンストラクタ（`protected`）で、中の委譲を受け（null は断る）、`next`、`entry`、`authorize`、`complete` の 4 つを、そのまま中へ回す。利用側は、継いで、足したい所だけ上書きする（`super.…` を呼んでから、足す）。`ScenarioDelegate` にメソッドを足すときは、同じコミットで、このクラスにも、中へ回す実装を足す（試験で、漏れを落とす）。見本（`examples/consumer`）に、後始末を付ける書き方を、1 つ置く（D-19 のあとは、`R.Delegates` の `Supplier` を、ユースケースごとに包む形。`DelegateProvider` を包む形は、ライブラリの口に、手で書いた `DelegateProvider` を渡すときだけ）。
 - 理由: `ScenarioDelegate` の `entry`、`authorize`、`complete` には、既定の実装がある。包む委譲を手で書いて、回し忘れても、コンパイルが通り、既定の動きにすり替わる（`authorize` を忘れると、権限の確かめが、いつも「よい」になる）。あとで、ライブラリが既定のメソッドを足したときも、利用側の包む委譲は、回し忘れた形になる。土台をライブラリが持てば、どちらも起きない。名前は、ユーザーが決めた。
 - 却下した案: 名前を `ForwardingScenarioDelegate`（Java の慣習の呼び名だが、Robustive-ts では通じにくい）。見本だけ置く（回し忘れの穴は、残る）。見送る。
-- 代償: 公開の型が 1 つ増える。Robustive-ts にも、同じ名前の型が入った（提案: [handoff/to-robustive-ts-delegate-wrapper.md](./handoff/to-robustive-ts-delegate-wrapper.md)、返事: [handoff/from-robustive-ts-scenario-delegate-wrapper.md](./handoff/from-robustive-ts-scenario-delegate-wrapper.md)。1.4.0 の予定で、この時点では未公開。回すメソッドは、`entry` が無いので 3 つ）。
+- 代償: 公開の型が 1 つ増える。Robustive-ts にも、同じ名前の型が入った（提案: [handoff/to-robustive-ts-delegate-wrapper.md](./handoff/to-robustive-ts-delegate-wrapper.md)、返事: [handoff/from-robustive-ts-scenario-delegate-wrapper.md](./handoff/from-robustive-ts-scenario-delegate-wrapper.md)。1.4.0 で公開した。回すメソッドは、`entry` が無いので 3 つ）。
 - **測っていないもの**: なし。
 - 覆す条件: なし（足すだけ）。
 

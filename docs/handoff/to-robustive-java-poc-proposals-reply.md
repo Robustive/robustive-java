@@ -83,7 +83,7 @@ private static final class Logging<S extends Scene, D> extends ScenarioDelegateW
 ```
 
 - ライブラリが持つ理由: `entry`、`authorize`、`complete` には、既定の実装がある。手で包んで、回し忘れても、コンパイルが通る（`authorize` を忘れると、権限の確かめが、いつも通る）。ライブラリが、`ScenarioDelegate` にメソッドを足すときは、このクラスも、同じコミットで直す。
-- Robustive-ts にも、同じ名前の型が入った（1.4.0 の予定。未公開）。
+- Robustive-ts にも、同じ名前の型が入った（1.4.0。npm に公開済み）。
 
 **気をつける所: 全部のユースケースを、1 か所で包む書き方が、無くなった。** 試作の今の形（`DelegateProvider` を包む `CompletionLog#around`）は、`DelegateProvider` を消したので、書けない。書ける形は、2 つ。
 
