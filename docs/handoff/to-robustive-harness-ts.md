@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（10.2 節: `R` に型の付いた `usecaseFrom` を生成する頼みを、別の文書に書いた）
+最終更新: 2026-12-16（10.3 節: `ScenarioDelegateWrapper` を足した知らせ。D-18）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
@@ -358,6 +358,10 @@ public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw)
 
 - 動きは、`Robustive#usecaseFrom(domain, usecase, course, sceneName, raw)` で作った `Usecase` と同じ（最初の 1 歩で、委譲の `entry` が呼ばれる。コースとシーンの名前は、流したときに確かめる）。
 - 違いは、ユースケースが型で決まっているので、`Usecase<S, D>` が返り、型の付いた委譲を `set` できること。
+
+### 10.3 `ScenarioDelegateWrapper` を足した（SPEC の D-18）
+
+**足しただけ。雛形は、使わない。** 委譲を包む土台のクラス（`next`、`entry`、`authorize`、`complete` を、中へ回す）。プロダクトが、全部のユースケースに、同じ処理（完了のログなど）を足すときに、継ぐ。雛形が、`ScenarioDelegate` を実装する枠を作る形は、変わらない。
 
 ### 10.2 頼み: `R` に、型の付いた `usecaseFrom` を生成する
 

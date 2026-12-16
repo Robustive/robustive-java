@@ -205,6 +205,48 @@ class ConsumerScenarioTest {
   }
 
   @Test
+  void Delegatesを後始末で包んでも_結果は同じで_後始末は1回_返したのと同じ結果で呼ばれる() {
+    List<InteractResult<?, ?>> completed = new ArrayList<>();
+
+    var plain = Main.fromEntryWith(new R(), actor, ConsumerScenarioTest::written);
+    var wrapped =
+        Main.fromEntryWithCompletion(new R(), actor, ConsumerScenarioTest::written, completed::add);
+
+    assertReachedList(wrapped);
+    assertThat(wrapped.performedScenario()).isEqualTo(plain.performedScenario());
+    assertThat(completed).hasSize(1);
+    assertThat(completed.getFirst()).isSameAs(wrapped);
+  }
+
+  @Test
+  void Delegatesを後始末で包んでも_権限の確かめは外れない() {
+    List<InteractResult<?, ?>> completed = new ArrayList<>();
+
+    var refused =
+        Main.fromEntryWithCompletion(
+            new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written, completed::add);
+
+    assertThat(((InteractResult.Failure<?, ?>) refused).reason())
+        .isInstanceOf(FailureReason.NotAuthorized.class);
+    assertThat(refused.performedScenario()).isEmpty();
+    assertThat(completed).hasSize(1);
+    assertThat(completed.getFirst()).isSameAs(refused);
+  }
+
+  @Test
+  void Delegatesを後始末で包んでも_骨組みのままならNotImplementedYetで止まる() {
+    List<InteractResult<?, ?>> completed = new ArrayList<>();
+
+    var result =
+        Main.fromEntryWithCompletion(
+            new R(), actor, ListConversationsSkeleton::new, completed::add);
+
+    assertThat(((InteractResult.Failure<?, ?>) result).reason())
+        .isInstanceOf(FailureReason.NotImplementedYet.class);
+    assertThat(completed).containsExactly(result);
+  }
+
+  @Test
   void 仮想スレッドで流しても_同じ結果() {
     var result = Main.fromSceneAsync(new R(), actor, written());
 

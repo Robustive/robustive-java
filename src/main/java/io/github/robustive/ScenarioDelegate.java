@@ -27,6 +27,9 @@ package io.github.robustive;
  *   <li>{@link NotImplementedYet}: 骨組みのまま、まだ書いていない振る舞い
  * </ul>
  *
+ * <p>全部のユースケースに同じ処理を足すために、委譲を包むときは、{@link ScenarioDelegateWrapper} を継ぐ。このインタフェースにメソッドを足すときは、
+ * {@link ScenarioDelegateWrapper} にも、中へ回す実装を足す。
+ *
  * @param <S> ユースケースのシーンの型
  * @param <D> 指示の型
  */

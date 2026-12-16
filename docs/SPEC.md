@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（D-17: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にする）
+最終更新: 2026-12-16（D-18: 委譲を包む土台のクラス `ScenarioDelegateWrapper` を足す）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -231,6 +231,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 却下した案: 名前を `startingFromEntry`（`startingWith` と対になるが、`usecaseFrom` と揃わない）。`Robustive#usecaseFrom` に、型の引数を付ける（呼ぶ側が型を言い張るだけで、守りが増えない）。`Class` の印を渡して、実行時に確かめる（`register` のシグネチャが変わる）。見送る。
 - 代償: 公開のメソッドが 1 つ増える。今の雛形のコースの型は、`UsecaseFactory` を `private` で持つので、`R.ドメイン.ユースケース` からは、呼べない（雛形の側の直しが要る）。
 - **測っていないもの**: 生成物の `R` に、型の付いた振り分けを作る形が、robustive-harness-ts の道具で、作りやすいか。（ユーザーが、生成すると決めて、頼んだ: [handoff/to-robustive-harness-ts-typed-usecase-from.md](./handoff/to-robustive-harness-ts-typed-usecase-from.md)）
+- 覆す条件: なし（足すだけ）。
+
+### D-18: 委譲を包む土台のクラス `ScenarioDelegateWrapper` を足す（試作からの提案 3）
+
+- 日付: 2026-12-16
+- 決定: 公開の `abstract class ScenarioDelegateWrapper<S extends Scene, D> implements ScenarioDelegate<S, D>` を足す。コンストラクタ（`protected`）で、中の委譲を受け（null は断る）、`next`、`entry`、`authorize`、`complete` の 4 つを、そのまま中へ回す。利用側は、継いで、足したい所だけ上書きする（`super.…` を呼んでから、足す）。`ScenarioDelegate` にメソッドを足すときは、同じコミットで、このクラスにも、中へ回す実装を足す（試験で、漏れを落とす）。見本（`examples/consumer`）に、全部のユースケースに同じ後始末を付ける書き方（`DelegateProvider` を包む）を、1 つ置く。
+- 理由: `ScenarioDelegate` の `entry`、`authorize`、`complete` には、既定の実装がある。包む委譲を手で書いて、回し忘れても、コンパイルが通り、既定の動きにすり替わる（`authorize` を忘れると、権限の確かめが、いつも「よい」になる）。あとで、ライブラリが既定のメソッドを足したときも、利用側の包む委譲は、回し忘れた形になる。土台をライブラリが持てば、どちらも起きない。名前は、ユーザーが決めた。
+- 却下した案: 名前を `ForwardingScenarioDelegate`（Java の慣習の呼び名だが、Robustive-ts では通じにくい）。見本だけ置く（回し忘れの穴は、残る）。見送る。
+- 代償: 公開の型が 1 つ増える。Robustive-ts には、まだ無い（同じものを頼む文書を書く: [handoff/to-robustive-ts-delegate-wrapper.md](./handoff/to-robustive-ts-delegate-wrapper.md)）。
+- **測っていないもの**: なし。
 - 覆す条件: なし（足すだけ）。
 
 ## 5. 未決事項

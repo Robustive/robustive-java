@@ -15,7 +15,8 @@
  *   <li>振る舞い（{@link io.github.robustive.ScenarioDelegate}）は、{@link io.github.robustive.Scenario} を継いだクラスが持つか、流す前に
  *       {@link io.github.robustive.Usecase#set} で渡す。名前から作るときは、{@link io.github.robustive.DelegateProvider}（生成物の
  *       {@code R.Delegates}）を {@code usecaseFrom} に渡してもよい（Robustive-ts 1.3.0 の {@code delegateProvider}。こちらは、名前が
- *       {@code String} なので、委譲の型を、ライブラリでは確かめない。型を守るのは {@code R.Delegates}）。
+ *       {@code String} なので、委譲の型を、ライブラリでは確かめない。型を守るのは {@code R.Delegates}）。全部のユースケースに同じ処理を
+ *       足すときは、委譲を {@link io.github.robustive.ScenarioDelegateWrapper} で包む。
  *   <li>{@link io.github.robustive.Usecase#interactedBy} で流す。権限を確かめてから、ゴールか、指示のあるコンテキストまで流し、{@link
  *       io.github.robustive.InteractResult} を返す。その前に、{@link io.github.robustive.Scenario#complete} を 1 回だけ呼ぶ。
  * </ol>

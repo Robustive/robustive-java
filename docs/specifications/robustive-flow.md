@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（2.8 節: `UsecaseFactory#usecaseFrom` を足した。D-17）
+最終更新: 2026-12-16（2 節の型の表と 4 節に、`ScenarioDelegateWrapper` を足した。D-18）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -53,6 +53,7 @@ InteractResult<?, ?> result = usecase.get().interactedBy(actor);
 | （無い） | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`） |
 | `CourseSelector`、中の `ScenarioFactory` | `Robustive.UsecaseFactory<S, D>` | 1 つのユースケースの `Usecase` を作るもの（`register` の返り値。生成物が使う） |
 | `DelegateProvider`（1.3.0） | `DelegateProvider` | 名前から作った `Usecase` の、委譲を作るもの（2.9 節） |
+| （無い） | `ScenarioDelegateWrapper<S, D>` | 委譲を包む土台。`next`、`entry`、`authorize`、`complete` を、そのまま中へ回す。継いで、足したい所だけ上書きする（D-18。Robustive-ts には、提案を出した） |
 | （無い） | `FailureReason`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`、`@Omittable`、`@Discriminator` | Java に固有（今のまま） |
 
 無くなる名前: `Choreography`（→ `ScenarioDelegate`）、`Result`（→ `InteractResult`）、`Completion`（→ `ScenarioDelegate#complete`）、`Start`（→ `Usecase` の中に畳む。公開しない）、今の `Usecase`（名前の組の record。→ 新しい `Usecase` の `domain()` と `name()`）、今の `Scenario`（流す芯。→ `Usecase#interactedBy` の中に畳む）。
@@ -314,6 +315,7 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 - `complete` は、成功でも失敗でも、ちょうど 1 回（`Error` のときを除く）。
 - 失敗は、投げずに、結果で返す（`Error` と、`complete` が投げたときを除く）。
 - 振る舞いを呼ぶ回数は、上限を超えない。
+- `ScenarioDelegate` にメソッドを足すときは、同じコミットで、`ScenarioDelegateWrapper` にも、中へ回す実装を足す（試験が、漏れを落とす）。
 - `R.…シーン(値)` を呼ぶたびに、新しい `Scenario`。1 回の実行の状態を、ほかの実行に持ち越さない。
 
 ## 5. Robustive-ts と変えている所

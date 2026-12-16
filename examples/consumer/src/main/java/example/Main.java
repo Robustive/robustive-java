@@ -17,11 +17,13 @@ import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.Usecase;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
  * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 3 通り（{@code set}
- * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前から作るときに {@code R.Delegates} で渡す形）。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
+ * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前から作るときに {@code R.Delegates} で渡す形）。{@code R.Delegates} を
+ * {@link CompletionRecorder} で包んで、全部のユースケースに後始末を付ける形も、1 つ置く。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
 
@@ -56,6 +58,14 @@ public final class Main {
             new R(),
             actor,
             () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
+    System.out.println(
+        "(5) (4) と同じ。Delegates を CompletionRecorder で包み、完了したときに 1 行出す（全部のユースケースに付く後始末）");
+    print(
+        fromEntryWithCompletion(
+            new R(),
+            actor,
+            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query)),
+            Main::printCompletion));
 
     System.out.println("[骨組みのまま] messaging.listConversations");
     System.out.println("(1) 同じシーンから流す。振る舞いは set で渡す");
@@ -125,6 +135,39 @@ public final class Main {
       throw new IllegalStateException("登録に無い: messaging.listConversations");
     }
     return usecase.get().interactedBy(actor);
+  }
+
+  /**
+   * 名前と生の値から、入口で流す。振る舞いは、生成物の Delegates を {@link CompletionRecorder} で包んで渡す（完了するたびに、後始末を 1 回呼ぶ）
+   */
+  static InteractResult<?, ?> fromEntryWithCompletion(
+      R R,
+      SampleActor actor,
+      Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> behavior,
+      Consumer<? super InteractResult<?, ?>> onComplete) {
+    Optional<Usecase<?, ?>> usecase =
+        R.usecaseFrom(
+            "messaging",
+            "listConversations",
+            COURSE,
+            ENTRY,
+            RawValues.empty(),
+            CompletionRecorder.wrapping(
+                new R.Delegates(new R.Delegates.Messaging(behavior)), onComplete));
+    if (usecase.isEmpty()) {
+      throw new IllegalStateException("登録に無い: messaging.listConversations");
+    }
+    return usecase.get().interactedBy(actor);
+  }
+
+  /** 後始末の見本: 終えたユースケースと、結果の種類だけを出す（id と時刻は、毎回変わるので出さない） */
+  private static void printCompletion(InteractResult<?, ?> result) {
+    String outcome =
+        switch (result) {
+          case InteractResult.Success<?, ?> success -> "成功";
+          case InteractResult.Failure<?, ?> failure -> "失敗（" + kindOf(failure.reason()) + "）";
+        };
+    System.out.println("  後始末: " + result.domain() + "." + result.usecase() + " を終えた。" + outcome);
   }
 
   private static void print(InteractResult<?, ?> result) {
