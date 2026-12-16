@@ -5,7 +5,7 @@
 - 宛先: robustive-java-poc のリポジトリで作業する人、エージェント
 - 出どころ: robustive-java（**まだ push も公開もしていない**）
 - もとの文書: 試作の `docs/handoff/to-robustive-java.md`（写しは [from-robustive-java-poc-proposals.md](./from-robustive-java-poc-proposals.md)）
-- この文書の中身は、`79acd3b` より後ろの、`ScenarioDelegateWrapper` を入れたコミットに合わせてある（`git log` で確かめる）
+- この文書の中身は、`33e690a`（`ScenarioDelegateWrapper` を入れたコミット）の時点のコードに合わせてある
 - 正: このリポジトリの `docs/SPEC.md`（D-15〜D-18）
 
 ## 1. 答え
