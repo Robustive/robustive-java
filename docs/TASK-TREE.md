@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-16（T-2.7: 提案 1 は見送り、提案 2 は入れた。残りは提案 3）
+最終更新: 2026-12-16（T-2.8: robustive-harness-ts への頼みを書いた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -45,6 +45,7 @@
 - [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。先方に渡り、試作は切り替えを済ませて、答えが来た: `docs/handoff/from-robustive-java-poc-proposals.md`） → D-9
 - [ ] **T-2.7** 試作からの提案の採否を、ユーザーに確かめて、採るものを入れる。提案 1（アクターの型引数）は見送り → D-16。提案 2 は採った: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にした（`[~]`。根 114 件、見本 11 件、失敗 0。2 通り壊して落ちた（壊したのは、サブエージェント）） → D-17。残り: 提案 3（包む委譲の土台と見本）、`.dockerignore`（ユーザー待ち）。採否が出そろったら、試作への返事を書く
 - [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。まだ、先方には渡していない（渡すのは、ユーザー）
+- [~] **T-2.8** robustive-harness-ts への頼み: `R` に、型の付いた `usecaseFrom` を生成する `docs/handoff/to-robustive-harness-ts-typed-usecase-from.md`（ユーザーが決めた。まだ、先方には渡していない。返事が来たら、見本と、試作向けの文書を合わせる） → D-17
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
 ## 完了済み

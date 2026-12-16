@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（4.2 節と 10 節: `UsecaseFactory#usecaseFrom` を足した知らせと、`R` に型の付いた振り分けを作る案の申し送り。D-17）
+最終更新: 2026-12-16（10.2 節: `R` に型の付いた `usecaseFrom` を生成する頼みを、別の文書に書いた）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
@@ -359,31 +359,6 @@ public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw)
 - 動きは、`Robustive#usecaseFrom(domain, usecase, course, sceneName, raw)` で作った `Usecase` と同じ（最初の 1 歩で、委譲の `entry` が呼ばれる。コースとシーンの名前は、流したときに確かめる）。
 - 違いは、ユースケースが型で決まっているので、`Usecase<S, D>` が返り、型の付いた委譲を `set` できること。
 
-### 10.2 申し送り: `R` に、型の付いた振り分けを作る案（決めるのは、そちらとユーザー）
+### 10.2 頼み: `R` に、型の付いた `usecaseFrom` を生成する
 
-今の `R.usecaseFrom(…, delegates)`（ライブラリの口）は、`Usecase<?, ?>` を返す。HTTP の層は、指示を `instanceof` で確かめることになる（試作が、そうしている）。ライブラリの中にも、未検査のキャストが 1 つある（名前から引いた委譲を `set` する所）。
-
-`R`（生成物）は、`register` の結果を、型の付いたまま持っている。`R` の中で、名前で振り分ければ、どちらも無くせる。
-
-```java
-// R に足す案。Delegates.delegateFor と、同じ形の switch
-public Optional<Usecase<?, ResponseDirective>> usecaseFrom(
-    String domain, String usecase, String course, String sceneName, RawValues raw, Delegates delegates) {
-  return switch (domain) {
-    case "lending" ->
-        switch (usecase) {
-          case "borrowBook" ->
-              Optional.of(borrowBookFactory.usecaseFrom(course, sceneName, raw).set(delegates.lending().borrowBook().get()));
-          case "returnBook" ->
-              Optional.of(returnBookFactory.usecaseFrom(course, sceneName, raw).set(delegates.lending().returnBook().get()));
-          default -> Optional.empty();
-        };
-    default -> Optional.empty();
-  };
-}
-```
-
-- 指示の型が、全部のユースケースで同じなら、返り値に残る（`InteractResult<?, ResponseDirective>`）。
-- 確かめたこと: この形が、未検査のキャストも `@SuppressWarnings` も無しで、コンパイルでき、流れる（こちらの試験 `UsecaseFactoryUsecaseFromTest`。`Robustive` を継いだ試験用のクラスに、手で書いた。`-Xlint:unchecked` の警告は 0、とサブエージェントが見た）。
-- 確かめていないこと: 道具で作りやすいか。`Robustive#usecaseFrom`（6 引数）と、引数の型（`Delegates` と `DelegateProvider`）で重ね定義になるので、名前を変える要があるか。`R` が、`register` の結果を、コースの型に渡すだけでなく、自分でも持つ形にする要がある。
-- 急がない。今の形（`Robustive#usecaseFrom` に `Delegates` を渡す）でも、振る舞いの取り違えは、`Delegates` のフィールドの型で止まる。
+ユーザーが、足すと決めた。頼みの中身（生成する形、動きの決まり、確かめたこと、決めてほしいこと）は、別の文書に書いた: [to-robustive-harness-ts-typed-usecase-from.md](./to-robustive-harness-ts-typed-usecase-from.md)。
