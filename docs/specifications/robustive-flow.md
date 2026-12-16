@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（`usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡す口を足した。D-14）
+最終更新: 2026-12-16（2 節の型の表に、`UsecaseFactory` と `DelegateProvider` を足した）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -51,6 +51,8 @@ InteractResult<?, ?> result = usecase.get().interactedBy(actor);
 | `Courses` | `Course` | 今のまま |
 | `IActor` | `Actor` | アクター |
 | （無い） | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`） |
+| `CourseSelector`、中の `ScenarioFactory` | `Robustive.UsecaseFactory<S, D>` | 1 つのユースケースの `Usecase` を作るもの（`register` の返り値。生成物が使う） |
+| `DelegateProvider`（1.3.0） | `DelegateProvider` | 名前から作った `Usecase` の、委譲を作るもの（2.9 節） |
 | （無い） | `FailureReason`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`、`@Omittable`、`@Discriminator` | Java に固有（今のまま） |
 
 無くなる名前: `Choreography`（→ `ScenarioDelegate`）、`Result`（→ `InteractResult`）、`Completion`（→ `ScenarioDelegate#complete`）、`Start`（→ `Usecase` の中に畳む。公開しない）、今の `Usecase`（名前の組の record。→ 新しい `Usecase` の `domain()` と `name()`）、今の `Scenario`（流す芯。→ `Usecase#interactedBy` の中に畳む）。
