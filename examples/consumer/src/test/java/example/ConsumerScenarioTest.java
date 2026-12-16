@@ -91,7 +91,7 @@ class ConsumerScenarioTest {
                 "basics",
                 ENTRY,
                 RawValues.empty(),
-                new R.Delegates(ConsumerScenarioTest::written))
+                new R.Delegates(new R.Delegates.Messaging(ConsumerScenarioTest::written)))
             .orElseThrow();
     assertReachedList(plain.interactedBy(actor));
 
@@ -103,7 +103,7 @@ class ConsumerScenarioTest {
                 "basics",
                 ENTRY,
                 RawValues.empty(),
-                new R.Delegates(ListConversationsSkeleton::new))
+                new R.Delegates(new R.Delegates.Messaging(ListConversationsSkeleton::new)))
             .orElseThrow()
             .interactedBy(actor);
     assertThat(((InteractResult.Failure<?, ?>) overridden).reason())
@@ -169,15 +169,16 @@ class ConsumerScenarioTest {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
     R.Requirements requirements =
         R.Requirements.plain()
-            .withMessaging_listConversations((domain, usecase, id) ->
-                new Scenario<>(domain, usecase, id) {
-                  @Override
-                  public void complete(
-                      InteractResult<ListConversations, ResponseDirective> result) {
-                    completed.add(result);
-                    super.complete(result);
-                  }
-                });
+            .withMessaging(messaging ->
+                messaging.withListConversations((domain, usecase, id) ->
+                    new Scenario<>(domain, usecase, id) {
+                      @Override
+                      public void complete(
+                          InteractResult<ListConversations, ResponseDirective> result) {
+                        completed.add(result);
+                        super.complete(result);
+                      }
+                    }));
     var R = new R(requirements);
 
     var success =

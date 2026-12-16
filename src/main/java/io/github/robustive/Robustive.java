@@ -26,7 +26,7 @@ import java.util.Set;
  *
  * // 名前と生の値から。振る舞いは、その場で、生成物の Delegates で渡す
  * R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
- *     new R.Delegates(() -> new ListConversationsBehavior(deps)));
+ *     new R.Delegates(new R.Delegates.Messaging(() -> new ListConversationsBehavior(deps))));
  * }</pre>
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、{@code Proxy}（実行時）で {@code R.ドメイン.ユースケース.コース.シーン}
@@ -138,7 +138,7 @@ public abstract class Robustive {
    * その委譲の振る舞いが、そのまま呼ばれる。委譲の入口が、その入口の名前を知らなければ、振る舞いの {@link ScenarioDelegate#entry} が {@link
    * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる（通ったコンテキストは無い）。知っていれば、その委譲のシーンで
    * 最後まで流れ、結果に、そのユースケースの型でないシーンが入る（投げない。結果のシーンを、そのユースケースの型として読んだ所で、{@link
-   * ClassCastException}）。型を守りたいときは、生成物の {@code R.Delegates}（ユースケースごとに、型の決まった欄を持つ）を渡す。
+   * ClassCastException}）。型を守りたいときは、生成物の {@code R.Delegates}（ユースケースごとに、型の決まったフィールドを持つ）を渡す。
    *
    * @param domain ドメインの名前（外から来たまま）
    * @param usecase ユースケースの名前（外から来たまま）

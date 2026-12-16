@@ -105,13 +105,14 @@ class UsecaseFromDelegateProviderTest {
     var holding =
         new R(
             Requirements.plain()
-                .withMessaging_listConversations((domain, usecase, id) -> {
-                  var scenario =
-                      new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
-                  scenario.setDelegate(skeleton);
-                  created.add(scenario);
-                  return scenario;
-                }));
+                .withMessaging(messaging ->
+                    messaging.withListConversations((domain, usecase, id) -> {
+                      var scenario =
+                          new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
+                      scenario.setDelegate(skeleton);
+                      created.add(scenario);
+                      return scenario;
+                    })));
     var provided = listing();
 
     var result =
@@ -249,14 +250,14 @@ class UsecaseFromDelegateProviderTest {
     var countdownCalls = new AtomicInteger();
     var delegates =
         new Delegates(
-            () -> {
+            new Delegates.Messaging(() -> {
               listingCalls.incrementAndGet();
               return listing();
-            },
-            () -> {
+            }),
+            new Delegates.Sample(() -> {
               countdownCalls.incrementAndGet();
               return new CountdownBehavior();
-            });
+            }));
 
     var listed =
         R.usecaseFrom(
@@ -291,18 +292,39 @@ class UsecaseFromDelegateProviderTest {
 
   @Test
   void Delegatesに_登録に無い名前で直にdelegateForを呼ぶと_IllegalStateException() {
-    var delegates = new Delegates(UsecaseFromDelegateProviderTest::listing, CountdownBehavior::new);
+    var delegates = delegates();
 
+    assertThatThrownBy(() -> delegates.delegateFor("知らない", "listConversations"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("知らない.listConversations");
     assertThatThrownBy(() -> delegates.delegateFor("messaging", "知らない"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("messaging.知らない");
+    assertThatThrownBy(() -> delegates.delegateFor("sample", "知らない"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("sample.知らない");
   }
 
   @Test
-  void Delegatesは_nullの欄を断る() {
-    assertThatThrownBy(() -> new Delegates(null, CountdownBehavior::new))
-        .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> new Delegates(UsecaseFromDelegateProviderTest::listing, null))
-        .isInstanceOf(NullPointerException.class);
+  void Delegatesは_nullのフィールドを断る() {
+    assertThatThrownBy(() -> new Delegates(null, new Delegates.Sample(CountdownBehavior::new)))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("messaging");
+    assertThatThrownBy(() ->
+            new Delegates(new Delegates.Messaging(UsecaseFromDelegateProviderTest::listing), null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("sample");
+    assertThatThrownBy(() -> new Delegates.Messaging(null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("listConversations");
+    assertThatThrownBy(() -> new Delegates.Sample(null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("countdown");
+  }
+
+  private static Delegates delegates() {
+    return new Delegates(
+        new Delegates.Messaging(UsecaseFromDelegateProviderTest::listing),
+        new Delegates.Sample(CountdownBehavior::new));
   }
 }

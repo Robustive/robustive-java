@@ -118,7 +118,7 @@ class LayerRulesTest {
   }
 
   @Test
-  void Usecaseの欄は_非同期の型を持たない() {
+  void Usecaseのフィールドは_非同期の型を持たない() {
     var usecase = MAIN.get(Usecase.class);
     for (JavaField field : usecase.getFields()) {
       if (isAsync(field.getRawType())) {

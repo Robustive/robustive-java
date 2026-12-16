@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（ここまでの決定（D-12、D-13、D-14 と、型の改名）を入れて、全部を書き直した。公開の前）
+最終更新: 2026-12-16（先方の返事を受けて、5.1 節を、ドメインごとに入れ子の形に直し、9 節に、決まったことを書いた。D-15）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
@@ -22,7 +22,7 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw, new R.Delegates(() ->
     .map(usecase -> usecase.interactedBy(actor));
 ```
 
-決める前に、**5 節の形で生成できるか**を、見てほしい（9 節）。こちらは、まだ公開していないので、合わせて直せる。
+**5 節の形で生成できる、と先方から返事が来た**（9 節）。
 
 ## 2. 状態
 
@@ -161,6 +161,8 @@ public record Context<S extends Scene, D>(S scene, D directive) {
 
 ### 5.1 `R`、`Requirements`、`Delegates`
 
+`Requirements` と `Delegates` は、ドメインごとに入れ子（先方の返事で決まった形。正は、そちらの `docs/specifications/scaffold-java.md` と、雛形の実物 `examples/app-java/java/`）。
+
 ```java
 public final class R extends Robustive {
   public final Messaging messaging;                          // ドメインごとに、フィールド
@@ -168,27 +170,32 @@ public final class R extends Robustive {
   public R() { this(Requirements.plain()); }
   public R(Requirements requirements) {
     super();
-    this.messaging = new Messaging(requirements);
+    this.messaging = new Messaging(requirements.messaging());
   }
 
-  // ユースケースごとの、Scenario の作り方。フィールドの名前は <ドメイン>_<ユースケース>
-  public record Requirements(
-      ScenarioFactory<ListConversations, ResponseDirective> messaging_listConversations) {
-    public Requirements { /* どのフィールドも null を断る */ }
-    public static Requirements plain() { return new Requirements(Scenario::new); }      // 全部、素の Scenario
-    public Requirements withMessaging_listConversations(ScenarioFactory<ListConversations, ResponseDirective> scenarioFactory) { … }
+  // ユースケースごとの、Scenario の作り方（ドメインごとに入れ子）
+  public record Requirements(Messaging messaging) {
+    public static Requirements plain() { return new Requirements(Messaging.plain()); }  // 全部、素の Scenario
+    public Requirements withMessaging(UnaryOperator<Messaging> change) { … }
+
+    public record Messaging(ScenarioFactory<ListConversations, ResponseDirective> listConversations) {
+      public static Messaging plain() { return new Messaging(Scenario::new); }
+      public Messaging withListConversations(ScenarioFactory<ListConversations, ResponseDirective> scenarioFactory) { … }
+    }
   }
 
-  // ユースケースごとの、委譲の作り方。usecaseFrom に渡す。フィールドの型で、取り違えを、コンパイルで止める
-  public record Delegates(
-      Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> messaging_listConversations)
-      implements DelegateProvider {
-    public Delegates { /* どのフィールドも null を断る */ }
+  // ユースケースごとの、委譲の作り方（ドメインごとに入れ子）。usecaseFrom に渡す。フィールドの型で、取り違えを、コンパイルで止める
+  public record Delegates(Messaging messaging) implements DelegateProvider {
+    public record Messaging(Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> listConversations) {}
 
     @Override
     public ScenarioDelegate<?, ?> delegateFor(String domain, String usecase) {
-      return switch (domain + "." + usecase) {
-        case "messaging.listConversations" -> messaging_listConversations.get();        // その 1 つだけを呼ぶ
+      return switch (domain) {
+        case "messaging" ->
+            switch (usecase) {
+              case "listConversations" -> this.messaging.listConversations().get();     // その 1 つだけを呼ぶ
+              default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
+            };
         default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
       };
     }
@@ -197,13 +204,15 @@ public final class R extends Robustive {
   public final class Messaging {
     public final ListConversationsCourses listConversations;  // ユースケースごとに、フィールド
 
-    private Messaging(Requirements requirements) {
+    private Messaging(Requirements.Messaging requirements) {
       this.listConversations = new ListConversationsCourses(
-          register("messaging", "listConversations", requirements.messaging_listConversations()));
+          register("messaging", "listConversations", requirements.listConversations()));
     }
   }
 }
 ```
+
+どの record も、フィールドの null を断る。
 
 振る舞いの持たせ方は、3 通り（手本の `Main.java` に、全部の流し方がある）。
 
@@ -316,17 +325,20 @@ public final class NotImplementedYet extends RuntimeException {
 - 完了のログの形（委譲の `complete(result)` で受けて、プロダクトが書く）
 - 外へ出す JSON の形（`@Omittable`、`@Discriminator` は、印を配るだけ。読むのは、プロダクト）
 
-## 9. そちらで決めてほしいこと、知らせてほしいこと
+## 9. 決まったこと（先方の返事）
 
-1. **5 節の形で、生成できるか。** 作りにくい所があれば、知らせてほしい。特に:
-   - `Requirements` と `Delegates` は、全部のユースケースを、1 つの record に、平らに並べる（フィールドの名前は `<ドメイン>_<ユースケース>`）。ユースケースが多いと、引数が長く並ぶ。ドメインごとに入れ子にする形（`.messaging(m -> m.listConversations(…))`）のほうが作りやすい、書きやすい、なら、そちらに合わせる。これは生成物だけの話で、ライブラリは変わらない。
-   - 枠が、アクターを、ライブラリの `Actor` の型で受ける（プロダクトのアクターの型を、型の引数にしていない）。
-   - Java のフィールドとメソッドの名前に、ドメイン、ユースケース、シーンの名前を、そのまま使う（日本語の名前、`_` でのつなぎ）。使えない字が出るときの決まり。
-2. **場所の文字の形が、指示書と、ライブラリで違う。**
-   - 指示書の案: `<ドメイン>.<ユースケース>/<シーン>`
-   - ライブラリの `Usecase.pathOf` ／ `entryPathOf` が作る形: `<ドメイン>.<ユースケース>.<コース>.<シーン>`、入口は `<ドメイン>.<ユースケース>.endpoints.<コース>.<シーン>`
-   - 骨組みは、シーン 1 つにつき、振る舞いと入口の 2 か所で投げる。指示書の形だと、その 2 つが、同じ文字になる。
-   - ライブラリは、どちらでも受ける（確かめない）。雛形で、どちらにするかを、決めて、知らせてほしい。
-3. **本物の雛形ができたら、知らせてほしい。** このリポジトリの見本（`examples/consumer/` と、`src/test/java/io/github/robustive/sample/`）を、それに差し替える。
-4. **試作（robustive-java-poc）の生成の道具との関係。** 試作は、自分の道具（`tools/scene-contract`）で、Java の生成物を作っている。試作の切り替え（[to-robustive-java-poc.md](./to-robustive-java-poc.md)）で、`R`、コースの型、`Delegates` を、試作の道具で作るか、`scaffold` を待つかは、まだ決まっていない。`scaffold` の Java の雛形が、いつごろ使えるかが分かると、決めやすい。
-5. **Robustive-ts の側**: `usecaseFrom` と `delegateProvider` は、1.3.0 に入っている（Robustive-ts の `docs/SPEC.md` の D-18 と、`src/usecase.ts`。同じリポジトリの `docs/handoff/usecase-from.md` は、`delegateProvider` が入る前の版の説明）。TypeScript の雛形で、HTTP の層の書き方が変わるなら、そちらも見てほしい。
+前の版の、この節の問いには、先方の返事（写しは [from-robustive-harness-ts-scaffold-shape.md](./from-robustive-harness-ts-scaffold-shape.md)）で、答えが出た。こちらの決定は、SPEC の D-15。
+
+| 問い | 決まったこと |
+| --- | --- |
+| `Requirements` と `Delegates` の並べ方 | ドメインごとに入れ子（5.1 節） |
+| 枠が受けるアクターの型 | ライブラリの `Actor` のまま（型の引数にしない） |
+| 場所の文字の形 | ライブラリの形（`Usecase.pathOf`／`entryPathOf` の出力） |
+| 本物の雛形 | できた（先方の `examples/app-java/java/`）。こちらの見本は、その形に揃えて、手で書いたもの |
+| 試作の生成の道具との関係 | 試作の切り替えは、`scaffold` を使える |
+
+残っていること:
+
+1. 公開の型のシグネチャ（4.2 節）を変えるときは、この文書を直して、知らせる。
+2. Maven Central に出たら、知らせる。
+3. 先方が確かめていないこと（Gradle でのビルド、座標での依存、`includeBuild`。雛形の印の文字と `Usecase.pathOf` の出力を、1 つずつ照らすこと）は、こちらでも、まだ確かめていない。

@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（D-9: 試作の切り替えを、公開の前に、手元のソースから読む形で頼む、に変えた）
+最終更新: 2026-12-16（D-15: 雛形の形が、robustive-harness-ts の返事で決まった。`Requirements` と `Delegates` は、ドメインごとに入れ子）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -202,6 +202,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: ライブラリの口は、型を確かめない（生成物を通さずに、ラムダで渡すと、取り違えは実行時に分かる）。生成の道具が作るものが、1 つ増える。
 - **測っていないもの**: robustive-harness-ts が `Delegates` を作りやすいか。ユースケースが多いとき（数十）に、`new R.Delegates(…)` の引数の並びが、書きやすいか。
 - 覆す条件: 要求ごとの委譲が要らないと分かったとき（`Requirements` だけで足りる）。
+
+### D-15: 雛形の `Requirements` と `Delegates` は、ドメインごとに入れ子。場所の文字は、ライブラリの形
+
+- 日付: 2026-12-16
+- 決定: robustive-harness-ts の返事（[handoff/from-robustive-harness-ts-scaffold-shape.md](./handoff/from-robustive-harness-ts-scaffold-shape.md)）のとおり。(1) 生成物の `R.Requirements` と `R.Delegates` は、ドメインごとに入れ子の record（`new R.Delegates(new R.Delegates.Messaging(() -> …))`、`R.Requirements.plain().withMessaging(m -> m.withListConversations(…))`）。`delegateFor` は、ドメイン → ユースケースの、入れ子の `switch`。(2) 「まだ書いていない」の印の場所の文字は、ライブラリの形（`Usecase.pathOf`／`entryPathOf` の出力）。(3) 枠は、アクターを、ライブラリの `Actor` で受ける（型の引数にしない）。こちらの見本（`examples/consumer`、試験の `sample/`）を、この形に揃える。ライブラリの公開の型は、変わらない。
+- 理由: (1) と (2) は、robustive-harness-ts の側で、ユーザーが決めた。`R` の呼び方、Robustive-ts の `requirements` と、同じ並びになる。(3) は、先方の案で、今のライブラリの形のまま。
+- 却下した案: 平らな record（フィールドの名前が `<ドメイン>_<ユースケース>`。ユースケースが多いと、引数が長く並ぶ）。指示書の場所の文字の形（`ドメイン.ユースケース/シーン`。ライブラリが作る形と、2 つになる）。
+- 代償: `new R.Delegates(…)` の書き方が、1 段、深くなる。
+- **測っていないもの**: 先方は、`javac` を直に流して確かめた（Gradle、座標での依存、`includeBuild` は、試していない）。`Usecase.pathOf` の出力と、雛形の印の文字を、1 つずつ照らすことは、していない。こちらの見本は、本物の雛形に揃えて手で書いたもので、道具の出力そのものではない。
+- 覆す条件: robustive-harness-ts が、雛形の形を変えたとき。
 
 ## 5. 未決事項
 

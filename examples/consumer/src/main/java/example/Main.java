@@ -70,8 +70,9 @@ public final class Main {
   static R holding(ListConversationsBehaviorBase behavior) {
     return new R(
         R.Requirements.plain()
-            .withMessaging_listConversations((domain, usecase, id) ->
-                new ListConversationsScenario(domain, usecase, id, behavior)));
+            .withMessaging(messaging ->
+                messaging.withListConversations((domain, usecase, id) ->
+                    new ListConversationsScenario(domain, usecase, id, behavior))));
   }
 
   /** シーンから流す。振る舞いは set で渡す */
@@ -119,7 +120,7 @@ public final class Main {
             COURSE,
             ENTRY,
             RawValues.empty(),
-            new R.Delegates(behavior));
+            new R.Delegates(new R.Delegates.Messaging(behavior)));
     if (usecase.isEmpty()) {
       throw new IllegalStateException("登録に無い: messaging.listConversations");
     }

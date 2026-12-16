@@ -30,12 +30,13 @@ class RobustiveTest {
   private final R holding =
       new R(
           Requirements.plain()
-              .withMessaging_listConversations((domain, usecase, id) -> {
-                var scenario =
-                    new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
-                scenario.setDelegate(listing());
-                return scenario;
-              }));
+              .withMessaging(messaging ->
+                  messaging.withListConversations((domain, usecase, id) -> {
+                    var scenario =
+                        new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
+                    scenario.setDelegate(listing());
+                    return scenario;
+                  })));
 
   private static ListConversationsBehavior listing() {
     return new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
@@ -76,12 +77,13 @@ class RobustiveTest {
     var robustive =
         new R(
             Requirements.plain()
-                .withMessaging_listConversations((domain, usecase, id) -> {
-                  var scenario =
-                      new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
-                  created.add(scenario);
-                  return scenario;
-                }));
+                .withMessaging(messaging ->
+                    messaging.withListConversations((domain, usecase, id) -> {
+                      var scenario =
+                          new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
+                      created.add(scenario);
+                      return scenario;
+                    })));
 
     var first =
         robustive

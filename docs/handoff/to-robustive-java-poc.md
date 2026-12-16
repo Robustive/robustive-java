@@ -1,6 +1,6 @@
 # 指示書: `java/robustive` を、手元の robustive-java に切り替える（robustive-java-poc 向け）
 
-最終更新: 2026-12-16（初めて書いた。Maven Central に出す前に、手元のソースから読む形）
+最終更新: 2026-12-16（`Delegates` の例を、ドメインごとに入れ子の形に直した。D-15。試作からの答えは `from-robustive-java-poc-proposals.md`）
 
 - 宛先: robustive-java-poc のリポジトリで作業するエージェント
 - 出した所: robustive-java のセッション（`git@github.com:Robustive/robustive-java.git`。まだ push も公開もしていない。ユーザーの手元では `robustive-java-poc` の隣の `robustive-java/`）
@@ -79,7 +79,7 @@ InteractResult<ListConversations, ResponseDirective> result =
 // 2b. HTTP の層から: 文字の名前と、生の値から
 Optional<Usecase<?, ?>> usecase =
     R.usecaseFrom(domain, usecaseName, course, sceneName, RawValues.of(body),
-        new R.Delegates(() -> new ListConversationsBehavior(db, session)));
+        new R.Delegates(new R.Delegates.Messaging(() -> new ListConversationsBehavior(db, session))));
 if (usecase.isEmpty()) return notFound();          // ドメインかユースケースの名前が、登録に無い
 InteractResult<?, ?> result = usecase.get().interactedBy(actor);
 

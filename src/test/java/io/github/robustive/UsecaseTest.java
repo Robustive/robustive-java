@@ -55,7 +55,8 @@ class UsecaseTest {
   }
 
   private Requirements recordingRequirements() {
-    return new Requirements(recording(), recording());
+    return new Requirements(
+        new Requirements.Messaging(recording()), new Requirements.Sample(recording()));
   }
 
   /** countdown を、Scenario を継いだクラスが持つ形で、complete を記録する作り方 */
@@ -181,7 +182,10 @@ class UsecaseTest {
   @Test
   void basicsのシーンから_ゴールまで流れる_Scenarioを継いだクラスが振る舞いを持つ形() {
     var behavior = new CountdownBehavior();
-    var R = new R(Requirements.plain().withSample_countdown(recordingCountdown(behavior)));
+    var R =
+        new R(
+            Requirements.plain()
+                .withSample(sample -> sample.withCountdown(recordingCountdown(behavior))));
 
     var result = R.sample.countdown.basics.システムは数を減らす(3).interactedBy(new SampleActor.SignedIn(ME));
 
@@ -614,7 +618,10 @@ class UsecaseTest {
   void Scenarioを継いだクラスの振る舞いより_あとからsetしたものが勝つ() {
     var held = new CountdownBehavior();
     var given = new CountdownBehavior();
-    var R = new R(Requirements.plain().withSample_countdown(recordingCountdown(held)));
+    var R =
+        new R(
+            Requirements.plain()
+                .withSample(sample -> sample.withCountdown(recordingCountdown(held))));
 
     var result =
         R.sample
@@ -649,16 +656,54 @@ class UsecaseTest {
   // ---- 呼ぶたびに、新しい Scenario と id
 
   @Test
+  void Requirementsで1つのドメインの作り方を変えても_ほかのドメインのユースケースは変わらない() {
+    List<String> madeBy = new ArrayList<>();
+    ScenarioFactory<ListConversations, ResponseDirective> listing =
+        (domain, usecase, id) -> {
+          madeBy.add("listing");
+          return new Scenario<>(domain, usecase, id);
+        };
+    ScenarioFactory<Countdown, ResponseDirective> before =
+        (domain, usecase, id) -> {
+          madeBy.add("before");
+          return new Scenario<>(domain, usecase, id);
+        };
+    ScenarioFactory<Countdown, ResponseDirective> after =
+        (domain, usecase, id) -> {
+          madeBy.add("after");
+          return new Scenario<>(domain, usecase, id);
+        };
+    var base =
+        Requirements.plain()
+            .withMessaging(messaging -> messaging.withListConversations(listing))
+            .withSample(sample -> sample.withCountdown(before));
+
+    var changed = base.withSample(sample -> sample.withCountdown(after));
+
+    assertThat(changed.messaging()).isSameAs(base.messaging());
+    assertThat(changed.messaging().listConversations()).isSameAs(listing);
+    assertThat(changed.sample().countdown()).isSameAs(after);
+    assertThat(base.sample().countdown()).isSameAs(before);
+
+    var R = new R(changed);
+    R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME);
+    R.sample.countdown.basics.システムは数を減らす(1);
+    assertThat(madeBy).containsExactly("listing", "after");
+  }
+
+  @Test
   void シーンを呼ぶたびに_新しいScenarioを作る() {
     List<Scenario<Countdown, ResponseDirective>> made = new ArrayList<>();
     var R =
         new R(
             Requirements.plain()
-                .withSample_countdown((domain, usecase, id) -> {
-                  var scenario = new Scenario<Countdown, ResponseDirective>(domain, usecase, id);
-                  made.add(scenario);
-                  return scenario;
-                }));
+                .withSample(sample ->
+                    sample.withCountdown((domain, usecase, id) -> {
+                      var scenario =
+                          new Scenario<Countdown, ResponseDirective>(domain, usecase, id);
+                      made.add(scenario);
+                      return scenario;
+                    })));
 
     var first = R.sample.countdown.basics.システムは数を減らす(1);
     var second = R.sample.countdown.basics.システムは数を減らす(1);
@@ -724,10 +769,11 @@ class UsecaseTest {
     var R =
         new R(
             Requirements.plain()
-                .withSample_countdown((domain, usecase, id) -> {
-                  ids.add(id);
-                  return new Scenario<>(domain, usecase, id);
-                }));
+                .withSample(sample ->
+                    sample.withCountdown((domain, usecase, id) -> {
+                      ids.add(id);
+                      return new Scenario<>(domain, usecase, id);
+                    })));
     var original = R.sample.countdown.basics.システムは数を減らす(1);
 
     original.withId("given-id");
@@ -952,14 +998,15 @@ class UsecaseTest {
     var R =
         new R(
             Requirements.plain()
-                .withSample_countdown((domain, usecase, id) ->
-                    new Scenario<>(domain, usecase, id) {
-                      @Override
-                      public void complete(InteractResult<Countdown, ResponseDirective> r) {
-                        calls.incrementAndGet();
-                        throw thrown;
-                      }
-                    }));
+                .withSample(sample ->
+                    sample.withCountdown((domain, usecase, id) ->
+                        new Scenario<>(domain, usecase, id) {
+                          @Override
+                          public void complete(InteractResult<Countdown, ResponseDirective> r) {
+                            calls.incrementAndGet();
+                            throw thrown;
+                          }
+                        })));
     var usecase = R.sample.countdown.basics.システムは数を減らす(1).set(new CountdownBehavior());
 
     assertThatThrownBy(() -> usecase.interactedBy(new SampleActor.SignedIn(ME))).isSameAs(thrown);

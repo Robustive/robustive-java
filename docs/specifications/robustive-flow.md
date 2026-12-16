@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（2 節の型の表に、`UsecaseFactory` と `DelegateProvider` を足した）
+最終更新: 2026-12-16（3 節: `Requirements` と `Delegates` を、ドメインごとに入れ子の形に直した。D-15）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -245,7 +245,7 @@ public interface DelegateProvider {
 
 ## 3. 生成物（雛形）の形
 
-ライブラリには、Proxy に当たる仕組みが無い。補完の効く `R.ドメイン.ユースケース.コース.シーン(値)` は、生成物が、型とメソッドで持つ。生成するのは robustive-harness-ts。ここでは、利用側の見本（`examples/consumer/`）に、手で書いて形を決める。
+ライブラリには、Proxy に当たる仕組みが無い。補完の効く `R.ドメイン.ユースケース.コース.シーン(値)` は、生成物が、型とメソッドで持つ。生成するのは robustive-harness-ts の `scaffold`（形は、先方の返事 [from-robustive-harness-ts-scaffold-shape.md](../handoff/from-robustive-harness-ts-scaffold-shape.md) で決まった。SPEC の D-15）。利用側の見本（`examples/consumer/`）は、その形に揃えて、手で書いたもの。
 
 ```java
 // R.java（生成物）
@@ -253,11 +253,23 @@ public final class R extends Robustive {
   public final Messaging messaging;
 
   public R() { this(Requirements.plain()); }
-  public R(Requirements requirements) { ...; this.messaging = new Messaging(requirements); }
+  public R(Requirements requirements) { ...; this.messaging = new Messaging(requirements.messaging()); }
 
-  /** ユースケースごとの、Scenario の作り方。書かなければ、素の Scenario（振る舞いは set で渡す） */
-  public record Requirements(ScenarioFactory<ListConversations, ResponseDirective> messaging_listConversations, ...) {
+  /** ユースケースごとの、Scenario の作り方（ドメインごとに入れ子）。書かなければ、素の Scenario（振る舞いは set で渡す） */
+  public record Requirements(Messaging messaging, ...) {
     public static Requirements plain();
+    public Requirements withMessaging(UnaryOperator<Messaging> change);
+
+    public record Messaging(ScenarioFactory<ListConversations, ResponseDirective> listConversations, ...) {
+      public static Messaging plain();
+      public Messaging withListConversations(ScenarioFactory<ListConversations, ResponseDirective> scenarioFactory);
+    }
+  }
+
+  /** ユースケースごとの、委譲の作り方（ドメインごとに入れ子） */
+  public record Delegates(Messaging messaging, ...) implements DelegateProvider {
+    public record Messaging(Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> listConversations, ...) {}
+    public ScenarioDelegate<?, ?> delegateFor(String domain, String usecase);   // ドメイン → ユースケースの、入れ子の switch
   }
 
   public final class Messaging {
@@ -279,18 +291,18 @@ public final class ListConversationsCourses {
 ```
 
 - シーンの型（sealed interface と record）は、今のまま。ただし、名前の組の定数（`USECASE`）は、持たない。ドメインとユースケースの名前は、`scenario.domain()`、`scenario.usecase()` から取り、場所の文字は `Usecase.pathOf(domain, usecase, scene)` で作る。
-- `Requirements` は、全部のユースケースの `ScenarioFactory` を並べた record。`plain()`（全部、素の `Scenario`）と、ユースケースごとの `with<ドメイン>_<ユースケース>(factory)` を持つ。
+- `Requirements` は、ドメインごとの record を並べた record。ドメインの record が、そのドメインのユースケースの `ScenarioFactory` を並べる。どちらも `plain()`（全部、素の `Scenario`）を持ち、外は `with<ドメイン>(UnaryOperator)`、中は `with<Usecase>(factory)` を持つ。どのフィールドも、null を断る。
 - コースの型（`<Usecase>Courses`）は、`Robustive.UsecaseFactory` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
-- 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。プロダクトのアクターの型で受ける形は、決めていない。7 節）。
+- 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。型の引数にしない。プロダクトのアクターの型には、枠か、手で書く側が見分ける。D-15）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
-- `Delegates` は、全部のユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べた record で、`DelegateProvider` を実装する。フィールドの名前は、`Requirements` と同じ `<ドメイン>_<ユースケース>`。`delegateFor` は、名前への `switch` で、その 1 つの `Supplier` だけを呼ぶ。登録に無い名前は `IllegalStateException`。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。
+- `Delegates` は、ドメインごとの record を並べた record で、`DelegateProvider` を実装する。ドメインの record が、そのドメインのユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べる。並びと名前は、`Requirements` と同じ。`delegateFor` は、ドメイン → ユースケースの、入れ子の `switch` で、その 1 つの `Supplier` だけを呼ぶ。登録に無い名前は `IllegalStateException`。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。
 - **名前から作った `Usecase<?, ?>`（`R.usecaseFrom(…)`）には、型の付いた委譲を、あとから `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースの振る舞いは、次のどちらかで持たせる。
   - `Requirements` で、振る舞いを持つ `Scenario` の作り方を、配線のときに登録する（README の形）。
   - `usecaseFrom` の 6 つめの引数に、`Delegates` を渡す（要求のたびに、委譲を作る形）。
 
 ```java
 R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
-    new R.Delegates(() -> new ListConversationsBehavior(db, session)));
+    new R.Delegates(new R.Delegates.Messaging(() -> new ListConversationsBehavior(db, session))));
 ```
 - 手本: `examples/consumer/src/main/java/example/`（`R.java`、`messaging/ListConversationsCourses.java`、`ListConversationsBehaviorBase.java`、`ListConversationsScenario.java`、`Main.java`）。
 
@@ -325,6 +337,6 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 
 ## 7. 確かめていないこと、置いていないもの
 
-1. `Requirements` の形と、生成物の型の名前（`ListConversationsCourses` など）が、robustive-harness-ts の生成の道具で、作りやすいか。振る舞いの枠が、アクターを `Actor` の型で受ける形で、書きやすいか（手書きの側で、`instanceof` で見分けている）。
+1. 本物の雛形（robustive-harness-ts の `examples/app-java/java/`）を、Gradle で、このライブラリへの依存（座標、`includeBuild`）として組み立てること（先方は、`javac` を直に流して確かめた）。雛形の印の文字と、`Usecase.pathOf` の出力を、1 つずつ照らすこと。
 2. Robustive-ts の `progress`（1 歩ずつ進める）、`currentContext`、`keys`（名前を文字で引く口）、`typeGuards` は、置いていない。求めが出たら足す。
 3. 仮想スレッドで流したとき、振る舞いの中の JDBC などが、スレッドを止めて困らないか（Java 24 から、`synchronized` で仮想スレッドが留まる問題は直っているはず。確かめていない）。

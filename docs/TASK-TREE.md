@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-16（T-2.3: robustive-harness-ts 向けの返事を、ここまでの決定で書き直した）
+最終更新: 2026-12-16（robustive-harness-ts の返事と、試作からの提案書を受けた。T-1.12、T-2.7 を足した）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -34,14 +34,16 @@
 - [~] **T-1.9** 公開の型を Robustive-ts に揃えた（`Robustive`、`Usecase`、`Scenario`、`ScenarioDelegate`、`ScenarioFactory`、`InteractResult`、`interactedByAsync`）。見本に `R` を手で書いた。根 91 件、見本 9 件、失敗 0。9 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC 3.5、R-8、D-12、[specifications/robustive-flow.md](./specifications/robustive-flow.md)
 - [~] **T-1.10** 名前から作る口を `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つにまとめた（Robustive-ts 2.0.0 に合わせた）。根 95 件、見本 9 件、失敗 0。3 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-13
 - [~] **T-1.11** `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡す口を足した。見本の `R` に `Delegates` を手で書いた。根 107 件、見本 11 件、失敗 0。4 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-14
+- [~] **T-1.12** 見本 2 つ（`examples/consumer`、試験の `sample/`）の `Requirements` と `Delegates` を、本物の雛形と同じ、ドメインごとに入れ子の形に揃えた。本体は、javadoc の 2 行だけ。根 108 件、見本 11 件、失敗 0。4 通り壊して、どれも落ちた（壊したのは、サブエージェント）。本物の雛形そのものを、Gradle で組み立てることは、していない → SPEC D-15
 - [ ] **T-1.5** 人が触る回: ユーザーが、利用側の見本を手元で流し、依存の書き方、`R.…シーン().interactedBy(actor)` の書き味と補完、`NotImplementedYet` の出方を見る
 
 ## マイルストーン 2: 配る
 
 - [ ] **T-2.1** Maven Central に配る設定（署名、publish）。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
 - [ ] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れ、ビルドし直すと変わることを試験する → SPEC 2.1 R-7
-- [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（D-12、D-13、D-14 と改名を入れて、全部を書き直した。公開の前。まだ、先方には渡していない） → SPEC 2.1 R-6
-- [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。まだ、先方には渡していない） → D-9
+- [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（先方に渡り、返事が来た: `docs/handoff/from-robustive-harness-ts-scaffold-shape.md`。5.1 節と 9 節を、返事に合わせて直した。D-15） → SPEC 2.1 R-6
+- [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。先方に渡り、試作は切り替えを済ませて、答えが来た: `docs/handoff/from-robustive-java-poc-proposals.md`） → D-9
+- [ ] **T-2.7** 試作からの提案（アクターの型引数、型の付いた「入口から始める」口、包む委譲の土台と見本、`.dockerignore`）の採否を、ユーザーに確かめて、採るものを入れる（ユーザー待ち）
 - [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。まだ、先方には渡していない（渡すのは、ユーザー）
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
@@ -52,7 +54,8 @@
 ## 気づいたこと
 
 - 見本の写しが 2 か所（`src/test/.../sample/` と `examples/consumer/`）にある。片方だけ直すと、ずれる。雛形の本物ができたら、見本を差し替えるとき（D-9）に、まとめるかを決める。
-- 場所の文字の形が、指示書と試作で違う（D-8 の「測っていないもの」）。T-2.3 の返事に書く。
+- 場所の文字の形は、ライブラリの形に決まった（D-15）。
+- 試作は、コースの型のメソッドが、シーンを引数で受ける形にした（robustive-d が、振る舞いを字面で読むため）。本物の雛形は、値を受ける形。どちらに揃えるかは、試作と robustive-harness-ts の間の話で、ライブラリは、どちらでも動く。
 
 ---
 
