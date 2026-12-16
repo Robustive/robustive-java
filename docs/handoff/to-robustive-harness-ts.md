@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-17（ライブラリの、名前から引く口 `Robustive#usecaseFrom` の 2 つと `DelegateProvider` を消した。雛形は、どちらも使っていないので、直す所は無い。10.4 節。D-20）
+最終更新: 2026-12-17（10.4 節に、先方の返事を足した。直す所は無かった。D-20）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
@@ -381,3 +381,8 @@ public interface DelegateProvider { ScenarioDelegate<?, ?> delegateFor(String do
 - 同じ名前の口が 2 つ並ぶこと（6 つめの引数に素の `null` を書くと、どちらか決まらない）は、無くなった。
 - 雛形の文や javadoc に、「ライブラリの `usecaseFrom`」「`DelegateProvider`」と書いた所があれば、消してほしい。
 - 残っているもの: `register`、`domains()`、`usecasesOf(domain)`、`UsecaseFactory#startingWith`、`UsecaseFactory#usecaseFrom`。
+
+**先方の返事（2026-12-17、セッションの間の知らせ）**: 直す所は無かった。先方は、こちらの `819981d` のソースと、見本の Java を合わせて、`javac -Xlint:all` で誤り 0、見本の試験 6 件が通った、とのこと（先方の `97b6b97`。こちらでは流していない。こちらは、先方の生成物に `DelegateProvider` が無いことを、読んで確かめた）。あわせて聞いた、雛形の変わった所（ライブラリの型は、変わらない）:
+
+- `R` に、フロントの中だけのユースケースも載る。`register("<d>", "<u>", Scenario::new)`（型は `UsecaseFactory<Scene, ResponseDirective>`）で登録し、`usecaseFrom` が、生成物の `FrontendOnlyDelegate`（`authorize` は `actor.isAuthorizedTo`、`next` は `IllegalStateException`、`entry` は書かない）を `set` する。`Requirements` と `Delegates` に、フィールドは無い。権限が無ければ `NotAuthorized`、あれば `NoSuchScene`。
+- これから（先方で実装中）: 枠の `authorize` を `final` にする。設定 `code.java.actorType` を書けば、枠が、アクターをプロダクトの型に狭めてから、手で書くメソッドに渡す（違う型なら `IllegalStateException`）。
