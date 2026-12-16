@@ -13,7 +13,9 @@ import io.github.robustive.Context;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
 import io.github.robustive.RawValues;
+import io.github.robustive.Usecase;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 2 通り（{@code set}
@@ -86,10 +88,12 @@ public final class Main {
 
   /** 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、R を作るときに渡してある */
   static InteractResult<?, ?> fromEntry(R R, SampleActor actor) {
-    return R.scenarioFrom("messaging", "listConversations")
-        .orElseThrow()
-        .usecaseFrom(COURSE, ENTRY, RawValues.empty())
-        .interactedBy(actor);
+    Optional<Usecase<?, ?>> usecase =
+        R.usecaseFrom("messaging", "listConversations", COURSE, ENTRY, RawValues.empty());
+    if (usecase.isEmpty()) {
+      throw new IllegalStateException("登録に無い: messaging.listConversations");
+    }
+    return usecase.get().interactedBy(actor);
   }
 
   private static void print(InteractResult<?, ?> result) {

@@ -13,9 +13,8 @@ import java.util.concurrent.CompletableFuture;
  * {@code R.ドメイン.ユースケース.コース.シーン(値)} が返す、1 回分のユースケース（Robustive-ts の {@code Usecase}。実体は {@code
  * UsecaseImple}）。{@link #interactedBy} で流す。
  *
- * <p>作るのは、{@link Robustive.Registration} の口だけ（{@link Robustive.Registration#startingWith} と {@link
- * Robustive.Registration#usecaseFrom}）。作るたびに、新しい id（{@link UUID}）と、新しい {@link Scenario} を持つ。決まった id で流すときは
- * {@link #withId}。
+ * <p>作るのは、{@link Robustive.Registration#startingWith}（シーンから）と {@link Robustive#usecaseFrom}（名前と生の値から。入口から）
+ * だけ。作るたびに、新しい id（{@link UUID}）と、新しい {@link Scenario} を持つ。決まった id で流すときは {@link #withId}。
  *
  * <p>{@link #interactedBy} は、いつも、始めのシーン（か入口）から流す。1 つを 2 回流してもよい（実行の状態を、持ち越さない）。
  *
@@ -27,7 +26,7 @@ import java.util.concurrent.CompletableFuture;
  *   <li>権限が無いときは、投げずに、失敗の結果（{@link FailureReason.NotAuthorized}）を返し、{@link Scenario#complete} を呼ぶ
  *       （Robustive-ts は {@code ActorNotAuthorizedToInteractIn} を投げ、{@code complete} を呼ばない）。失敗の扱いを 1 か所にし、
  *       断ったことを、ログに残すため。
- *   <li>入口から始められる（{@link Robustive.Registration#usecaseFrom}）。外から来た、型の付いていない値を、シーンの record に入れられないため。
+ *   <li>入口から始められる（{@link Robustive#usecaseFrom}）。外から来た、型の付いていない値を、シーンの record に入れられないため。
  *   <li>振る舞いを呼ぶ回数に、上限がある（{@link Robustive#DEFAULT_STEP_LIMIT}。変えられる）。回り続けないための止め。
  *   <li>{@link #set} は、自分を返す（つなげて書くため）。
  *   <li>Robustive-ts の {@code progress}（1 歩ずつ進める）と {@code currentContext}、{@code interactedBy} の {@code

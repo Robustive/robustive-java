@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（名前から引く口を `scenarioFrom`、入口から始める口を `usecaseFrom` に改名した）
+最終更新: 2026-12-16（名前から作る口を、Robustive-ts 2.0.0 と同じ `R.usecaseFrom(…)` の 1 つにまとめた）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -28,6 +28,15 @@ R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(
 ```
 
 `R.…シーン(値)` を呼ぶたびに、`Scenario` を新しく 1 つ作る（Robustive-ts の `new scenario(domain, usecase, id)` と同じ）。
+
+外から来た名前と、生の値から始めるとき（HTTP の層）は、`usecaseFrom`（D-13）。
+
+```java
+Optional<Usecase<?, ?>> usecase = R.usecaseFrom(domain, usecaseName, course, sceneName, raw);
+if (usecase.isEmpty()) return notFound();          // ドメインかユースケースの名前が無い
+InteractResult<?, ?> result = usecase.get().interactedBy(actor);
+// コースかシーンの名前が無いときは、流した結果が、失敗（FailureReason.NoSuchScene）
+```
 
 ## 2. 型（Robustive-ts との対応）
 
@@ -194,8 +203,11 @@ public abstract class Robustive {
   // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException。空の名前は IllegalArgumentException
   protected final <S extends Scene, D> Registration<S, D> register(String domain, String usecase, ScenarioFactory<S, D> factory);
 
-  // 名前から引く（HTTP の層が使う）
-  public final Optional<Registration<?, ?>> scenarioFrom(String domain, String usecase);
+  // 名前と、生の値から、ユースケースを作る（HTTP の層が使う。Robustive-ts 2.0.0 の usecaseFrom に当たる）。
+  // ドメインかユースケースの名前が登録に無ければ、空（投げない）。コースとシーンの名前は、ここでは確かめない
+  // 名前が登録にあるときだけ、course、sceneName、raw の null を断る（NullPointerException）。null の名前は、空
+  public final Optional<Usecase<?, ?>> usecaseFrom(
+      String domain, String usecase, String course, String sceneName, RawValues raw);
   public final Set<String> domains();
   public final Set<String> usecasesOf(String domain);
 
@@ -203,7 +215,6 @@ public abstract class Robustive {
     public String domain();
     public String usecase();
     public Usecase<S, D> startingWith(S scene);                                   // シーンから
-    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);   // 入口から（生の値）
   }
 }
 ```
@@ -248,7 +259,7 @@ public final class ListConversationsCourses {
 - コースの型（`<Usecase>Courses`）は、`Registration` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。プロダクトのアクターの型で受ける形は、決めていない。7 節）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
-- **名前から引いた `Usecase<?, ?>`（`R.scenarioFrom(…)…usecaseFrom(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。
+- **名前から引いた `Usecase<?, ?>`（`R.usecaseFrom(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。
 - 手本: `examples/consumer/src/main/java/example/`（`R.java`、`messaging/ListConversationsCourses.java`、`ListConversationsBehaviorBase.java`、`ListConversationsScenario.java`、`Main.java`）。
 
 ## 4. 守ること
@@ -266,7 +277,9 @@ public final class ListConversationsCourses {
 | --- | --- | --- | --- |
 | 同期 | `Promise` | 同期。加えて `interactedByAsync`（仮想スレッド） | 振る舞いを、非同期の型に染めない |
 | 権限が無い | 投げる。`complete` を呼ばない | 失敗の結果。`complete` を呼ぶ | 失敗の扱いを 1 か所に。断ったことを、ログに残す |
-| 入口 | 無い | `entry`、`RawValues` | 型の付いていない値を、シーンの record に入れられない |
+| 名前から作る口 | `usecaseFrom(domain, usecase, course, scene, values?, id?)`（2.0.0） | `usecaseFrom(domain, usecase, course, sceneName, raw)`。id は `withId` | 呼ぶ側の形を揃えた（D-13） |
+| 生の値の扱い | 最初のコンテキストに、そのまま写す。`delegate.next` の最初の 1 歩で確かめる | 委譲の `entry` が、`RawValues` から最初のコンテキストを作る | 型の付いていない値を、シーンの record に入れられない |
+| コースとシーンの名前が無い | 作る時点で `undefined` | 流したときの失敗（`NoSuchScene`） | ライブラリは、シーンの名前を知らない（振る舞いの `entry` が知っている） |
 | 上限 | 無い | 1,000 回（変えられる） | 回り続けないための止め |
 | `R` の作り | `Proxy`（実行時） | 生成物（型とメソッド） | Java に、同じ仕組みが無い |
 | `Scenario` の作り | コンストラクタを登録 | 作り方（`ScenarioFactory`）を登録 | 振る舞いが、DB などの口を持つ |

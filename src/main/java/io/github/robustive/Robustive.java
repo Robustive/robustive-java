@@ -20,15 +20,16 @@ import java.util.Set;
  * R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(delegate).interactedBy(actor);
  *
  * // 名前と生の値から（HTTP の層）
- * R.scenarioFrom("messaging", "listConversations")
- *     .map(registration -> registration.usecaseFrom(course, sceneName, raw).interactedBy(actor));
+ * Optional<Usecase<?, ?>> usecase = R.usecaseFrom(domain, usecaseName, course, sceneName, raw);
+ * if (usecase.isEmpty()) return notFound();
+ * usecase.get().interactedBy(actor);
  * }</pre>
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、{@code Proxy}（実行時）で {@code R.ドメイン.ユースケース.コース.シーン}
  * を作る。Java には、同じ仕組みが無いので、生成物（型とメソッド）が持つ。登録するのは、{@code Scenario} のコンストラクタでなく、作り方
- * （{@link ScenarioFactory}）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前と生の値からの入口（{@link
- * Registration#usecaseFrom}）を足した。Robustive-ts の {@code keys} と {@code typeGuards} は、置いていない（名前は {@link #domains()} と
- * {@link #usecasesOf}）。
+ * （{@link ScenarioFactory}）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前と生の値からの口（{@link #usecaseFrom}）は、
+ * 入口から始める（{@link #usecaseFrom} の説明）。Robustive-ts の {@code keys} と {@code typeGuards} は、置いていない（名前は {@link
+ * #domains()} と {@link #usecasesOf}）。
  */
 public abstract class Robustive {
 
@@ -88,16 +89,38 @@ public abstract class Robustive {
   }
 
   /**
-   * 名前から引く（HTTP の層が、外から来た名前で使う）。知らないドメインか、ユースケースなら、空。
+   * 名前と生の値から、入口から始める {@link Usecase} を作る（Robustive-ts の {@code Robustive#usecaseFrom}。HTTP の層が、外から来た名前で
+   * 使う）。知らないドメインか、ユースケースなら、空（投げない）。呼ぶたびに、新しい id と、新しい {@link Scenario}。決まった id で流すときは、
+   * 返った {@code Usecase} の {@link Usecase#withId}。
+   *
+   * <p>返るのは、型の付いていない {@code Usecase<?, ?>}。型の付いた委譲は {@link Usecase#set} できないので、振る舞いは、登録した {@link
+   * ScenarioFactory} が作る {@link Scenario} に持たせる。
+   *
+   * <p><b>Robustive-ts と変えている所</b>: Robustive-ts 2.0.0 の {@code usecaseFrom(domain, usecase, course, scene,
+   * associatedValues?, id?)} は、コースとシーンも作る時点で照合し、見つからなければ {@code undefined} を返す。こちらは、コースとシーンの名前を
+   * ここでは確かめない（入口の無い名前は、流したときに、振る舞いの {@link ScenarioDelegate#entry} が {@link SceneNotFound} を投げ、{@link
+   * FailureReason.NoSuchScene} の失敗になる）。外から来た値は、型の付いていない生の値（{@link RawValues}）で受け、入口で確かめる。id は、引数で
+   * 受けず、{@link Usecase#withId} で変える。
    *
    * @param domain ドメインの名前（外から来たまま）
    * @param usecase ユースケースの名前（外から来たまま）
+   * @param course 始めのコースの名前（外から来たまま。確かめない）
+   * @param sceneName 入口のシーンの名前（外から来たまま。確かめない）
+   * @param raw 本文の生の値
+   * @throws NullPointerException ドメインとユースケースが登録にあり、{@code course}、{@code sceneName}、{@code raw} のどれかが {@code
+   *     null}
    */
-  public final Optional<Registration<?, ?>> scenarioFrom(String domain, String usecase) {
+  public final Optional<Usecase<?, ?>> usecaseFrom(
+      String domain, String usecase, String course, String sceneName, RawValues raw) {
+    Registration<?, ?> registration;
     synchronized (registrations) {
       Map<String, Registration<?, ?>> usecases = registrations.get(domain);
-      return usecases == null ? Optional.empty() : Optional.ofNullable(usecases.get(usecase));
+      registration = usecases == null ? null : usecases.get(usecase);
     }
+    if (registration == null) {
+      return Optional.empty();
+    }
+    return Optional.of(registration.fromEntry(course, sceneName, raw));
   }
 
   /** 登録したドメインの名前（登録した順。変えられない写し） */
@@ -163,11 +186,8 @@ public abstract class Robustive {
       return Usecase.startingWith(this, scene);
     }
 
-    /**
-     * 入口から始める {@link Usecase} を作る（Robustive-ts には無い）。外から来た、コースとシーンの名前と、本文の生の値。名前は、ここでは
-     * 確かめない（入口の無い名前は、流すと {@link FailureReason.NoSuchScene}）。呼ぶたびに、新しい id と、新しい {@link Scenario}。
-     */
-    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw) {
+    /** 入口から始める {@link Usecase} を作る（{@link Robustive#usecaseFrom} が使う）。名前は、ここでは確かめない */
+    Usecase<S, D> fromEntry(String course, String sceneName, RawValues raw) {
       return Usecase.fromEntry(this, course, sceneName, raw);
     }
 

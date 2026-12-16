@@ -65,9 +65,8 @@ class ConsumerScenarioTest {
     var R = Main.holding(written());
 
     InteractResult<?, ?> result =
-        R.scenarioFrom("messaging", "listConversations")
+        R.usecaseFrom("messaging", "listConversations", "basics", ENTRY, RawValues.empty())
             .orElseThrow()
-            .usecaseFrom("basics", ENTRY, RawValues.empty())
             .interactedBy(actor);
 
     assertReachedList(result);
@@ -78,14 +77,15 @@ class ConsumerScenarioTest {
     var R = Main.holding(written());
 
     var result =
-        R.scenarioFrom("messaging", "listConversations")
+        R.usecaseFrom("messaging", "listConversations", "basics", "知らない", RawValues.empty())
             .orElseThrow()
-            .usecaseFrom("basics", "知らない", RawValues.empty())
             .interactedBy(actor);
 
     assertThat(((InteractResult.Failure<?, ?>) result).reason())
         .isInstanceOf(FailureReason.NoSuchScene.class);
-    assertThat(R.scenarioFrom("messaging", "知らない")).isEmpty();
+    assertThat(R.usecaseFrom("messaging", "知らない", "basics", ENTRY, RawValues.empty())).isEmpty();
+    assertThat(R.usecaseFrom("知らない", "listConversations", "basics", ENTRY, RawValues.empty()))
+        .isEmpty();
   }
 
   @Test

@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（名前から引く口を `scenarioFrom`、入口から始める口を `usecaseFrom` に改名した）
+最終更新: 2026-12-16（D-13: 名前から作る口を `R.usecaseFrom(…)` の 1 つにまとめた）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -175,13 +175,23 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-12: 流れと名前を、Robustive-ts に揃える（`R.…シーン(値).interactedBy(actor)`）
 
 - 日付: 2026-12-15（ユーザー）
-- 決定: 公開の型の顔ぶれと名前を、Robustive-ts 1.2.0 に揃える。生成物の `R`（`Robustive` を継ぐ）から、`R.ドメイン.ユースケース.コース.シーン(値)` で `Usecase` を作り、`interactedBy(actor)` で流す。振る舞いは、`Scenario` が持つ形と、`usecase.set(delegate)` で渡す形の、両方。同期。加えて、仮想スレッドで流す `interactedByAsync(actor)`。入口（`entry`、`RawValues`）は、ライブラリに残す。名前から引く口は `R.scenarioFrom(domain, usecase)`、入口から `Usecase` を作る口は `usecaseFrom(course, sceneName, raw)`（ユーザーが名前を決めた。2026-12-16。振る舞いの側の `Scenario#entry`、`ScenarioDelegate#entry` は、そのまま）。権限が無いときは、失敗の結果を返す。`Choreography`、`Result`、`Completion`、`Start`、名前の組の `Usecase`、流す芯の `Scenario`、`Choreography#interactedBy`（もとの D-11）は、無くなる。
+- 決定: 公開の型の顔ぶれと名前を、Robustive-ts 1.2.0 に揃える。生成物の `R`（`Robustive` を継ぐ）から、`R.ドメイン.ユースケース.コース.シーン(値)` で `Usecase` を作り、`interactedBy(actor)` で流す。振る舞いは、`Scenario` が持つ形と、`usecase.set(delegate)` で渡す形の、両方。同期。加えて、仮想スレッドで流す `interactedByAsync(actor)`。入口（`entry`、`RawValues`）は、ライブラリに残す。名前から作る口は、D-13。権限が無いときは、失敗の結果を返す。`Choreography`、`Result`、`Completion`、`Start`、名前の組の `Usecase`、流す芯の `Scenario`、`Choreography#interactedBy`（もとの D-11）は、無くなる。
 - 理由: 2 つの言語で、同じ言葉、同じ流れで話せる。`R` からの補完で、ユースケースとシーンを探せる。
 - 却下した案: 振る舞いから呼ぶ（もとの D-11。`behavior.interactedBy(actor, start)`） — `R` からの補完が無い。全部を `CompletableFuture` にする — 振る舞いが、非同期の型に染まる。権限で投げる（Robustive-ts と同じ） — 失敗の道が 2 本になる。
 - 代償: 指示書の「試作を、そのまま移す」から外れ、試作が切り替えるときの書き換えが増える。雛形の形が変わり、robustive-harness-ts の生成の道具を直す要がある。
 - **測っていないもの**: 生成物の形（`R`、コースの型、`Requirements`）が、生成の道具で作りやすいか。仮想スレッドで流したときの、振る舞いの中の DB の口の動き
 - 覆す条件: T-1.5（人が触る回）で、書き味が合わないと分かったとき（公開の前なので、変えられる）。
 - 詳しく: 動きは [specifications/robustive-flow.md](./specifications/robustive-flow.md)、比べた案は [decisions/D-12-align-with-robustive-ts.md](./decisions/D-12-align-with-robustive-ts.md)
+
+### D-13: 名前から作る口は `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つ
+
+- 日付: 2026-12-16
+- 決定: `Robustive#usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw)` が `Optional<Usecase<?, ?>>` を返す。ドメインかユースケースの名前が登録に無ければ、空（投げない）。名前から引く口（`find`、のちに `scenarioFrom`）と、登録の型の入口の口（`entry`、のちに `usecaseFrom`）は、公開の型から無くす。振る舞いの側の `Scenario#entry`、`ScenarioDelegate#entry` は、残す。コースとシーンの名前が無いときは、今までどおり、流したときの失敗（`NoSuchScene`）。決まった id は `withId`。
+- 理由: Robustive-ts 2.0.0 が、`Robustive#usecaseFrom` の 1 つだけを入れた（`../robustive-ts/docs/handoff/usecase-from.md`、先方の D-18）。呼ぶ側（HTTP の層）の形を、2 つの言語で揃える。
+- 却下した案: 委譲の `entry` も無くし、生の値から record を作る変換を生成物が持つ（生成の道具の直しが大きい。「外から始めてよいシーンか」を `next` が知れない）。2 段の形（`scenarioFrom(…).usecaseFrom(…)`）のまま（Robustive-ts と食い違う）。コースとシーンの名前を、作る時点で照合する（生成物が名前を登録する要がある）。
+- 代償: 委譲の `entry` は、Robustive-ts に無いメソッドのまま。名前が無いときの返り方が、2 通りある（空と、失敗の結果）。
+- **測っていないもの**: HTTP の層で、空と `NoSuchScene` の 2 つを 404 に揃える書き方が、手間にならないか（利用側の見本には、HTTP の層が無い）。
+- 覆す条件: 生成の道具が、生の値から record を作る変換を作れるようになり、委譲の入口を無くせるとき。
 
 ## 5. 未決事項
 

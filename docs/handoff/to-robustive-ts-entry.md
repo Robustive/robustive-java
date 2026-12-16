@@ -1,6 +1,8 @@
 # 指示書: 外からの入口（生の値で始める仕組み）を、Robustive-ts に入れる
 
-最終更新: 2026-12-16（Java の側の改名に合わせて、口の名前を `scenarioFrom`、`usecaseFrom` にした）
+最終更新: 2026-12-16（返事を受けた。Java の側を、先方の形に合わせた）
+
+> **済み。** Robustive-ts は、2.0.0 に `Robustive#usecaseFrom` の 1 つだけを入れた（返事: `../robustive-ts/docs/handoff/usecase-from.md`）。Java の側は、呼ぶ口を同じ形に合わせた（SPEC の D-13）。下は、出した時点の頼みの記録。口の名前と形は、今のものと違う。
 
 - 宛先: Robustive-ts（`@robustive/robustive-ts`。`Robustive/Robustive-ts`）のリポジトリで作業するエージェント
 - 出した所: robustive-java のセッション（Java 版の流れと名前を、Robustive-ts に揃える設計の途中で出た話）
