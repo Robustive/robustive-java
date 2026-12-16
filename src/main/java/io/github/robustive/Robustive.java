@@ -23,13 +23,18 @@ import java.util.Set;
  * Optional<Usecase<?, ?>> usecase = R.usecaseFrom(domain, usecaseName, course, sceneName, raw);
  * if (usecase.isEmpty()) return notFound();
  * usecase.get().interactedBy(actor);
+ *
+ * // 名前と生の値から。振る舞いは、その場で、生成物の Delegates で渡す
+ * R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
+ *     new R.Delegates(() -> new ListConversationsBehavior(deps)));
  * }</pre>
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、{@code Proxy}（実行時）で {@code R.ドメイン.ユースケース.コース.シーン}
  * を作る。Java には、同じ仕組みが無いので、生成物（型とメソッド）が持つ。登録するのは、{@code Scenario} のコンストラクタでなく、作り方
  * （{@link ScenarioFactory}）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前と生の値からの口（{@link #usecaseFrom}）は、
- * 入口から始める（{@link #usecaseFrom} の説明）。Robustive-ts の {@code keys} と {@code typeGuards} は、置いていない（名前は {@link
- * #domains()} と {@link #usecasesOf}）。
+ * 入口から始める（{@link #usecaseFrom} の説明）。{@code delegateProvider}（{@link DelegateProvider}）が返す委譲の型は、名前が
+ * {@code String} なので、コンパイラが確かめない（型を守るのは、生成物の {@code R.Delegates}）。Robustive-ts の {@code keys} と {@code
+ * typeGuards} は、置いていない（名前は {@link #domains()} と {@link #usecasesOf}）。
  */
 public abstract class Robustive {
 
@@ -95,7 +100,8 @@ public abstract class Robustive {
    * 返った {@code Usecase} の {@link Usecase#withId}。
    *
    * <p>返るのは、型の付いていない {@code Usecase<?, ?>}。型の付いた委譲は {@link Usecase#set} できないので、振る舞いは、登録した {@link
-   * ScenarioFactory} が作る {@link Scenario} に持たせる。
+   * ScenarioFactory} が作る {@link Scenario} に持たせるか、{@link DelegateProvider} を受ける口（{@link #usecaseFrom(String,
+   * String, String, String, RawValues, DelegateProvider)}）で渡す。
    *
    * <p><b>Robustive-ts と変えている所</b>: Robustive-ts 2.0.0 の {@code usecaseFrom(domain, usecase, course, scene,
    * associatedValues?, id?)} は、コースとシーンも作る時点で照合し、見つからなければ {@code undefined} を返す。こちらは、コースとシーンの名前を
@@ -113,15 +119,55 @@ public abstract class Robustive {
    */
   public final Optional<Usecase<?, ?>> usecaseFrom(
       String domain, String usecase, String course, String sceneName, RawValues raw) {
-    UsecaseFactory<?, ?> usecaseFactory;
+    return usecaseFactoryOf(domain, usecase)
+        .map(usecaseFactory -> usecaseFactory.fromEntry(course, sceneName, raw));
+  }
+
+  /**
+   * 名前と生の値から、入口から始める {@link Usecase} を作り、{@code delegateProvider} が作った委譲を渡す（Robustive-ts 1.3.0 の
+   * {@code usecaseFrom} の 7 つめの引数 {@code delegateProvider} に当たる）。ほかは、{@link #usecaseFrom(String, String,
+   * String, String, RawValues)} と同じ。
+   *
+   * <p>ドメインとユースケースの名前が登録にあるときだけ、{@link DelegateProvider#delegateFor} を、その名前で、ちょうど 1 回呼び、返った委譲を、
+   * 作った {@code Usecase} に渡す（{@link Usecase#set} と同じ。登録した {@link ScenarioFactory} が作った {@link Scenario}
+   * がもとから持っていた委譲は、入れ替わる。{@link Usecase#withId} の写しにも引き継ぐ）。名前が登録に無ければ、{@code delegateFor}
+   * を呼ばずに、空。{@code delegateFor} が投げた例外は、そのまま出る。
+   *
+   * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、ドメインとユースケースの名前が型なので、委譲の型（シーンと指示の型）を、
+   * コンパイラが確かめる。こちらは、名前が {@code String} なので、確かめられない（作るときも、確かめない）。型の合わない委譲を渡すと、流したときに、
+   * その委譲の振る舞いが、そのまま呼ばれる。委譲の入口が、その入口の名前を知らなければ、振る舞いの {@link ScenarioDelegate#entry} が {@link
+   * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる（通ったコンテキストは無い）。知っていれば、その委譲のシーンで
+   * 最後まで流れ、結果に、そのユースケースの型でないシーンが入る（投げない。結果のシーンを、そのユースケースの型として読んだ所で、{@link
+   * ClassCastException}）。型を守りたいときは、生成物の {@code R.Delegates}（ユースケースごとに、型の決まった欄を持つ）を渡す。
+   *
+   * @param domain ドメインの名前（外から来たまま）
+   * @param usecase ユースケースの名前（外から来たまま）
+   * @param course 始めのコースの名前（外から来たまま。確かめない）
+   * @param sceneName 入口のシーンの名前（外から来たまま。確かめない）
+   * @param raw 本文の生の値
+   * @param delegateProvider 委譲を作るもの
+   * @throws NullPointerException {@code delegateProvider} が {@code null}（名前に関わらず）。ドメインとユースケースが登録にあり、{@code
+   *     course}、{@code sceneName}、{@code raw} のどれかが {@code null}。{@link DelegateProvider#delegateFor} が {@code
+   *     null} を返した
+   */
+  public final Optional<Usecase<?, ?>> usecaseFrom(
+      String domain,
+      String usecase,
+      String course,
+      String sceneName,
+      RawValues raw,
+      DelegateProvider delegateProvider) {
+    Objects.requireNonNull(delegateProvider, "delegateProvider");
+    return usecaseFactoryOf(domain, usecase)
+        .map(usecaseFactory -> usecaseFactory.fromEntry(course, sceneName, raw, delegateProvider));
+  }
+
+  /** 登録から引く。無ければ空 */
+  private Optional<UsecaseFactory<?, ?>> usecaseFactoryOf(String domain, String usecase) {
     synchronized (usecaseFactories) {
       Map<String, UsecaseFactory<?, ?>> usecases = usecaseFactories.get(domain);
-      usecaseFactory = usecases == null ? null : usecases.get(usecase);
+      return Optional.ofNullable(usecases == null ? null : usecases.get(usecase));
     }
-    if (usecaseFactory == null) {
-      return Optional.empty();
-    }
-    return Optional.of(usecaseFactory.fromEntry(course, sceneName, raw));
   }
 
   /** 登録したドメインの名前（登録した順。変えられない写し） */
@@ -190,6 +236,23 @@ public abstract class Robustive {
     /** 入口から始める {@link Usecase} を作る（{@link Robustive#usecaseFrom} が使う）。名前は、ここでは確かめない */
     Usecase<S, D> fromEntry(String course, String sceneName, RawValues raw) {
       return Usecase.fromEntry(this, course, sceneName, raw);
+    }
+
+    /**
+     * 入口から始める {@link Usecase} を作り、{@code delegateProvider} が作った委譲を渡す（{@link Robustive#usecaseFrom(String,
+     * String, String, String, RawValues, DelegateProvider)} が使う）。{@code delegateFor} は、ちょうど 1 回呼ぶ
+     */
+    Usecase<S, D> fromEntry(
+        String course, String sceneName, RawValues raw, DelegateProvider delegateProvider) {
+      Usecase<S, D> created = fromEntry(course, sceneName, raw);
+      ScenarioDelegate<?, ?> provided =
+          Objects.requireNonNull(
+              delegateProvider.delegateFor(domain, usecase),
+              () -> "DelegateProvider が null を返した: " + this);
+      // 名前から引いたので、委譲の型は確かめられない（Robustive#usecaseFrom の説明）。未検査のキャストは、ここだけ
+      @SuppressWarnings("unchecked")
+      ScenarioDelegate<S, D> delegate = (ScenarioDelegate<S, D>) provided;
+      return created.set(delegate);
     }
 
     ScenarioFactory<S, D> scenarioFactory() {

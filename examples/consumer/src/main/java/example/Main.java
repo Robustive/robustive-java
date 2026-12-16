@@ -13,13 +13,15 @@ import io.github.robustive.Context;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
 import io.github.robustive.RawValues;
+import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.Usecase;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
- * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 2 通り（{@code set}
- * で渡す形と、{@code Scenario} を継いだクラスが持つ形）。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
+ * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 3 通り（{@code set}
+ * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前から作るときに {@code R.Delegates} で渡す形）。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
 
@@ -47,12 +49,21 @@ public final class Main {
     print(fromEntry(holding(written), actor));
     System.out.println("(3) (1) と同じシーンから、仮想スレッドで流す（interactedByAsync）。結果を待つ");
     print(fromSceneAsync(new R(), actor, written));
+    System.out.println(
+        "(4) 名前と生の値から、入口 " + COURSE + "/" + ENTRY + " から流す。振る舞いは Delegates で、その場で渡す");
+    print(
+        fromEntryWith(
+            new R(),
+            actor,
+            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
 
     System.out.println("[骨組みのまま] messaging.listConversations");
     System.out.println("(1) 同じシーンから流す。振る舞いは set で渡す");
     print(fromScene(new R(), actor, skeleton));
     System.out.println("(2) 同じ入口から流す。振る舞いは Scenario を継いだクラスが持つ");
     print(fromEntry(holding(skeleton), actor));
+    System.out.println("(3) 同じ入口から流す。振る舞いは Delegates で、その場で渡す");
+    print(fromEntryWith(new R(), actor, ListConversationsSkeleton::new));
   }
 
   /** 振る舞いを、Scenario を継いだクラスが持つ形の R */
@@ -90,6 +101,25 @@ public final class Main {
   static InteractResult<?, ?> fromEntry(R R, SampleActor actor) {
     Optional<Usecase<?, ?>> usecase =
         R.usecaseFrom("messaging", "listConversations", COURSE, ENTRY, RawValues.empty());
+    if (usecase.isEmpty()) {
+      throw new IllegalStateException("登録に無い: messaging.listConversations");
+    }
+    return usecase.get().interactedBy(actor);
+  }
+
+  /** 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、生成物の Delegates で、その場で渡す */
+  static InteractResult<?, ?> fromEntryWith(
+      R R,
+      SampleActor actor,
+      Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> behavior) {
+    Optional<Usecase<?, ?>> usecase =
+        R.usecaseFrom(
+            "messaging",
+            "listConversations",
+            COURSE,
+            ENTRY,
+            RawValues.empty(),
+            new R.Delegates(behavior));
     if (usecase.isEmpty()) {
       throw new IllegalStateException("登録に無い: messaging.listConversations");
     }

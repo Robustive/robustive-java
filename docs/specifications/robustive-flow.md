@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（`register` が返す型を、`Registration` から `UsecaseFactory` に改名した）
+最終更新: 2026-12-16（`usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡す口を足した。D-14）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -208,6 +208,11 @@ public abstract class Robustive {
   // 名前が登録にあるときだけ、course、sceneName、raw の null を断る（NullPointerException）。null の名前は、空
   public final Optional<Usecase<?, ?>> usecaseFrom(
       String domain, String usecase, String course, String sceneName, RawValues raw);
+
+  // 同じ。加えて、名前が登録にあるときだけ、delegateProvider.delegateFor(domain, usecase) を 1 回呼び、返った委譲を set する
+  // （Robustive-ts 1.3.0 の 7 つめの引数。D-14）。delegateProvider が null、delegateFor が null を返すと NullPointerException
+  public final Optional<Usecase<?, ?>> usecaseFrom(
+      String domain, String usecase, String course, String sceneName, RawValues raw, DelegateProvider delegateProvider);
   public final Set<String> domains();
   public final Set<String> usecasesOf(String domain);
 
@@ -219,6 +224,22 @@ public abstract class Robustive {
   }
 }
 ```
+
+### 2.9 `DelegateProvider`
+
+```java
+@FunctionalInterface
+public interface DelegateProvider {
+  ScenarioDelegate<?, ?> delegateFor(String domain, String usecase);
+}
+```
+
+- 名前から作った `Usecase` の、委譲を作るもの。要求ごとの値（セッションなど）を、委譲のコンストラクタで渡したいときに使う。
+- **委譲の型が、そのユースケースのものかは、ライブラリでは確かめられない**（名前が `String` のため。Robustive-ts は、名前が型なので、コンパイラが確かめる）。型を守りたいときは、生成物の `Delegates`（3 節）を渡す。
+- 型の合わない委譲を返しても、作るときには投げない。流すと、その委譲の振る舞いが、そのまま呼ばれる。
+  - 委譲の `entry` が、その名前を知らなければ、失敗（`NoSuchScene`）。
+  - 知っていれば、その委譲のシーンで流れて、成功が返る。結果のシーンを、もとのユースケースの型として読んだ所で、`ClassCastException`。
+- 呼ぶ順: `Usecase` を作る（`course`、`sceneName`、`raw` の `null` は、ここで断る）→ `delegateFor` を 1 回呼ぶ → `set`。`delegateFor` が投げた例外は、包まずに出る。
 
 ## 3. 生成物（雛形）の形
 
@@ -260,7 +281,15 @@ public final class ListConversationsCourses {
 - コースの型（`<Usecase>Courses`）は、`Robustive.UsecaseFactory` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。プロダクトのアクターの型で受ける形は、決めていない。7 節）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
-- **名前から引いた `Usecase<?, ?>`（`R.usecaseFrom(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。
+- `Delegates` は、全部のユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べた record で、`DelegateProvider` を実装する。フィールドの名前は、`Requirements` と同じ `<ドメイン>_<ユースケース>`。`delegateFor` は、名前への `switch` で、その 1 つの `Supplier` だけを呼ぶ。登録に無い名前は `IllegalStateException`。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。
+- **名前から作った `Usecase<?, ?>`（`R.usecaseFrom(…)`）には、型の付いた委譲を、あとから `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースの振る舞いは、次のどちらかで持たせる。
+  - `Requirements` で、振る舞いを持つ `Scenario` の作り方を、配線のときに登録する（README の形）。
+  - `usecaseFrom` の 6 つめの引数に、`Delegates` を渡す（要求のたびに、委譲を作る形）。
+
+```java
+R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
+    new R.Delegates(() -> new ListConversationsBehavior(db, session)));
+```
 - 手本: `examples/consumer/src/main/java/example/`（`R.java`、`messaging/ListConversationsCourses.java`、`ListConversationsBehaviorBase.java`、`ListConversationsScenario.java`、`Main.java`）。
 
 ## 4. 守ること
@@ -278,7 +307,8 @@ public final class ListConversationsCourses {
 | --- | --- | --- | --- |
 | 同期 | `Promise` | 同期。加えて `interactedByAsync`（仮想スレッド） | 振る舞いを、非同期の型に染めない |
 | 権限が無い | 投げる。`complete` を呼ばない | 失敗の結果。`complete` を呼ぶ | 失敗の扱いを 1 か所に。断ったことを、ログに残す |
-| 名前から作る口 | `usecaseFrom(domain, usecase, course, scene, values?, id?)`（2.0.0） | `usecaseFrom(domain, usecase, course, sceneName, raw)`。id は `withId` | 呼ぶ側の形を揃えた（D-13） |
+| 名前から作る口 | `usecaseFrom(domain, usecase, course, scene, values?, id?, delegateProvider?)`（1.3.0） | `usecaseFrom(domain, usecase, course, sceneName, raw)`。id は `withId` | 呼ぶ側の形を揃えた（D-13） |
+| 委譲を作るものの型の検査 | 名前が型なので、コンパイラが確かめる | ライブラリは確かめない。生成物の `Delegates` が、フィールドの型で守る | 名前が `String`（D-14） |
 | 生の値の扱い | 最初のコンテキストに、そのまま写す。`delegate.next` の最初の 1 歩で確かめる | 委譲の `entry` が、`RawValues` から最初のコンテキストを作る | 型の付いていない値を、シーンの record に入れられない |
 | コースとシーンの名前が無い | 作る時点で `undefined` | 流したときの失敗（`NoSuchScene`） | ライブラリは、シーンの名前を知らない（振る舞いの `entry` が知っている） |
 | 上限 | 無い | 1,000 回（変えられる） | 回り続けないための止め |

@@ -1,11 +1,14 @@
 // 試験の見本（生成物の形に揃えて、手で書いたもの）。補完の効く R.ドメイン.ユースケース.コース.シーン(値)
 package io.github.robustive.sample;
 
+import io.github.robustive.DelegateProvider;
 import io.github.robustive.Robustive;
 import io.github.robustive.Scenario;
+import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.ScenarioFactory;
 import java.time.InstantSource;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /** 試験の見本の {@code R}。ドメインは messaging と sample */
 public final class R extends Robustive {
@@ -55,6 +58,30 @@ public final class R extends Robustive {
     public Requirements withSample_countdown(
         ScenarioFactory<Countdown, ResponseDirective> scenarioFactory) {
       return new Requirements(messaging_listConversations, scenarioFactory);
+    }
+  }
+
+  /**
+   * ユースケースごとの、委譲の作り方。{@code usecaseFrom} に渡す。フィールドごとに型が決まっているので、取り違えるとコンパイルの誤り。名前が見つかった
+   * ユースケースの {@link Supplier} だけが、1 回呼ばれる
+   */
+  public record Delegates(
+      Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> messaging_listConversations,
+      Supplier<ScenarioDelegate<Countdown, ResponseDirective>> sample_countdown)
+      implements DelegateProvider {
+
+    public Delegates {
+      Objects.requireNonNull(messaging_listConversations, "messaging_listConversations");
+      Objects.requireNonNull(sample_countdown, "sample_countdown");
+    }
+
+    @Override
+    public ScenarioDelegate<?, ?> delegateFor(String domain, String usecase) {
+      return switch (domain + "." + usecase) {
+        case "messaging.listConversations" -> messaging_listConversations.get();
+        case "sample.countdown" -> sample_countdown.get();
+        default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
+      };
     }
   }
 

@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-16（T-1.10 を実装した。次は、人が触る回）
+最終更新: 2026-12-16（T-1.11 を実装した。次は、人が触る回）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -33,6 +33,7 @@
 - [~] **T-1.8** 注釈の残りを直した。Robustive-ts 1.2.0 のソースに無い識別子を「TypeScript の `X`」と書いていた所を、言葉に直し、ある識別子は「Robustive-ts の `X`」にした。差分は、注釈の行だけ
 - [~] **T-1.9** 公開の型を Robustive-ts に揃えた（`Robustive`、`Usecase`、`Scenario`、`ScenarioDelegate`、`ScenarioFactory`、`InteractResult`、`interactedByAsync`）。見本に `R` を手で書いた。根 91 件、見本 9 件、失敗 0。9 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC 3.5、R-8、D-12、[specifications/robustive-flow.md](./specifications/robustive-flow.md)
 - [~] **T-1.10** 名前から作る口を `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つにまとめた（Robustive-ts 2.0.0 に合わせた）。根 95 件、見本 9 件、失敗 0。3 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-13
+- [~] **T-1.11** `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡す口を足した。見本の `R` に `Delegates` を手で書いた。根 107 件、見本 11 件、失敗 0。4 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-14
 - [ ] **T-1.5** 人が触る回: ユーザーが、利用側の見本を手元で流し、依存の書き方、`R.…シーン().interactedBy(actor)` の書き味と補完、`NotImplementedYet` の出方を見る
 
 ## マイルストーン 2: 配る

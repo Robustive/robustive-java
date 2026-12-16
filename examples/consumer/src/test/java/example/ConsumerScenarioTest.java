@@ -73,6 +73,44 @@ class ConsumerScenarioTest {
   }
 
   @Test
+  void 入口から_Delegatesでその場で渡した振る舞いで_ゴールまで流れる() {
+    var R = new R();
+
+    InteractResult<?, ?> result = Main.fromEntryWith(R, actor, ConsumerScenarioTest::written);
+
+    assertReachedList(result);
+  }
+
+  @Test
+  void Delegatesで渡した振る舞いは_Scenarioが持つ振る舞いと入れ替わる() {
+    var plain =
+        new R()
+            .usecaseFrom(
+                "messaging",
+                "listConversations",
+                "basics",
+                ENTRY,
+                RawValues.empty(),
+                new R.Delegates(ConsumerScenarioTest::written))
+            .orElseThrow();
+    assertReachedList(plain.interactedBy(actor));
+
+    var overridden =
+        Main.holding(written())
+            .usecaseFrom(
+                "messaging",
+                "listConversations",
+                "basics",
+                ENTRY,
+                RawValues.empty(),
+                new R.Delegates(ListConversationsSkeleton::new))
+            .orElseThrow()
+            .interactedBy(actor);
+    assertThat(((InteractResult.Failure<?, ?>) overridden).reason())
+        .isInstanceOf(FailureReason.NotImplementedYet.class);
+  }
+
+  @Test
   void 知らない入口は_シーンが無い() {
     var R = Main.holding(written());
 

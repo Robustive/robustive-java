@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（`register` が返す型を `Robustive.UsecaseFactory` に改名した。公開の前の下書き）
+最終更新: 2026-12-16（生成するものに `Delegates` を足した（D-14）。公開の前の下書き）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。まだ push していない。ユーザーの手元では `robustive-java/`）
@@ -50,7 +50,7 @@ implementation("io.github.robustive:robustive-java:0.1.0")
 | `Actor#isAuthorizedTo(Usecase)` | `Actor#isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
 | `NotWritten` | `NotImplementedYet` |
 | `FailureReason.NotWrittenYet` | `FailureReason.NotImplementedYet` |
-| （無い） | `Robustive`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>`、`Robustive.UsecaseFactory<S, D>`（`register` の返り値。コースの型が受ける） |
+| （無い） | `Robustive`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>`、`DelegateProvider`、`Robustive.UsecaseFactory<S, D>`（`register` の返り値。コースの型が受ける） |
 | `Scene`、`Course`、`Context`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`@Omittable`、`@Discriminator`、`FailureReason`（ほかの顔ぶれ） | 同じ |
 
 シグネチャは、仕様の文書の 2 節。
@@ -62,7 +62,8 @@ implementation("io.github.robustive:robustive-java:0.1.0")
 | 生成するもの | 手本 | 試作の生成物との違い |
 | --- | --- | --- |
 | シーンの型（sealed interface と record） | `messaging/ListConversations.java` | 定数 `USECASE` を、持たない。ほかは同じ |
-| `R`（`Robustive` を継ぐ）と `Requirements` | `R.java` | **新しい**。全部のドメインとユースケースを、公開の欄で持つ |
+| `R`（`Robustive` を継ぐ）と `Requirements` | `R.java` | **新しい**。全部のドメインとユースケースを、公開のフィールドで持つ |
+| `Delegates`（`R` の中。`DelegateProvider` を実装する record） | `R.java` | **新しい**。ユースケースごとに、`Supplier<ScenarioDelegate<S, D>>` のフィールド。`delegateFor` は、名前への `switch`。`R.usecaseFrom(…, delegates)` に渡す（仕様の文書の 2.9 節、3 節） |
 | ユースケースごとのコースの型 | `messaging/ListConversationsCourses.java` | **新しい**。コースの中に、シーンの名前のメソッド（引数は、record の部品。返り値は `Usecase<S, D>`） |
 | 振る舞いの枠（abstract） | `messaging/ListConversationsBehaviorBase.java` | `ScenarioDelegate` を実装する。`next(Context to, Actor actor, Scenario scenario)` を、シーンの型への `switch` で振り分け、**アクターを、シーンごとのメソッドに渡す**（コンストラクタでは、持たない）。`authorize` は `actor.isAuthorizedTo(domain, usecase)` |
 | 手で書く骨組み | `messaging/ListConversationsSkeleton.java` | 中身は `throw new NotImplementedYet("<場所>")`（6 節） |
@@ -88,7 +89,7 @@ public final class NotImplementedYet extends RuntimeException {
 
 ## 8. そちらで決めてほしいこと、知らせてほしいこと
 
-1. **5 節の形で、生成できるか。** 作りにくい所（`Requirements` の record、コースの型、枠がアクターを `Actor` の型で受けること）があれば、決める前に、知らせてほしい。こちらは、まだ公開していないので、合わせて直せる。
+1. **5 節の形で、生成できるか。** 作りにくい所（`Requirements` と `Delegates` の record、コースの型、枠がアクターを `Actor` の型で受けること）があれば、決める前に、知らせてほしい。こちらは、まだ公開していないので、合わせて直せる。
 2. **場所の文字の形が、指示書と、ライブラリで違う。**
    - 指示書の案: `<ドメイン>.<ユースケース>/<シーン>`
    - ライブラリの `Usecase.pathOf` ／ `entryPathOf` が作る形: `<ドメイン>.<ユースケース>.<コース>.<シーン>`、入口は `<ドメイン>.<ユースケース>.endpoints.<コース>.<シーン>`

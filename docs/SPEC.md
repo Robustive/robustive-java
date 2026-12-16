@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（`register` が返す型を、`Registration` から `UsecaseFactory` に改名した）
+最終更新: 2026-12-16（D-14: `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡す口を足す）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -192,6 +192,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: 委譲の `entry` は、Robustive-ts に無いメソッドのまま。名前が無いときの返り方が、2 通りある（空と、失敗の結果）。
 - **測っていないもの**: HTTP の層で、空と `NoSuchScene` の 2 つを 404 に揃える書き方が、手間にならないか（利用側の見本には、HTTP の層が無い）。
 - 覆す条件: 生成の道具が、生の値から record を作る変換を作れるようになり、委譲の入口を無くせるとき。
+
+### D-14: `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡せる
+
+- 日付: 2026-12-16
+- 決定: `DelegateProvider`（`ScenarioDelegate<?, ?> delegateFor(String domain, String usecase)`）を足し、`Robustive#usecaseFrom` に、6 つめの引数で受ける口を足す（5 つの引数の口は残す）。名前が登録にあるときだけ、1 回呼び、返った委譲を `set` する。型の守りは、生成物の `Delegates`（ユースケースごとのフィールドが `Supplier<ScenarioDelegate<S, D>>` の record。`DelegateProvider` を実装する）が受け持つ。
+- 理由: Robustive-ts 1.3.0 が、`usecaseFrom` に `delegateProvider` を足した。名前から作った `Usecase<?, ?>` に、型の付いた委譲を渡す道が、`Requirements`（配線のときに登録）しか無かった。要求ごとの値を、委譲のコンストラクタで渡せるようにする。
+- 却下した案: ライブラリの型だけ（取り違えが、流したときにしか分からない）。フィールドを委譲そのものにする（要求のたびに、全部のユースケースの委譲を作る）。`delegateFor` を型の引数つきのメソッドにする（ラムダで書けず、未検査のキャストが、渡す側に出る）。
+- 代償: ライブラリの口は、型を確かめない（生成物を通さずに、ラムダで渡すと、取り違えは実行時に分かる）。生成の道具が作るものが、1 つ増える。
+- **測っていないもの**: robustive-harness-ts が `Delegates` を作りやすいか。ユースケースが多いとき（数十）に、`new R.Delegates(…)` の引数の並びが、書きやすいか。
+- 覆す条件: 要求ごとの委譲が要らないと分かったとき（`Requirements` だけで足りる）。
 
 ## 5. 未決事項
 
