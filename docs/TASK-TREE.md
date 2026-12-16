@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-16（T-1.13: 見本を、新しい雛形に合わせた）
+最終更新: 2026-12-17（T-1.14: ライブラリの、名前から引く口と `DelegateProvider` を消した）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -46,7 +46,8 @@
 - [~] **T-2.7** 試作からの提案の採否を、ユーザーに確かめて、採るものを入れた。提案 1（アクターの型引数）は見送り → D-16。提案 2 は採った: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にした（`[~]`。根 114 件、見本 11 件、失敗 0。2 通り壊して落ちた（壊したのは、サブエージェント）） → D-17。提案 3 も採った: `ScenarioDelegateWrapper`（根 130 件、見本 14 件、失敗 0。3 通り壊して落ちた（壊したのは、サブエージェント）） → D-18。`.dockerignore` を置いた。試作への返事 `docs/handoff/to-robustive-java-poc-proposals-reply.md`（まだ、先方には渡していない）
 - [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。まだ、先方には渡していない（渡すのは、ユーザー）
 - [~] **T-2.8** robustive-harness-ts への頼み: `R` に、型の付いた `usecaseFrom` を生成する `docs/handoff/to-robustive-harness-ts-typed-usecase-from.md`（先方が作った: `docs/handoff/from-robustive-harness-ts-typed-usecase-from.md`。`R.Delegates` は `DelegateProvider` でなくなった） → D-17、D-19
-- [~] **T-1.13** 見本 2 つの `R` を、新しい雛形に合わせた（型の付いた `usecaseFrom` を足し、`Delegates` から `delegateFor` を外した）。本体は、javadoc だけ。根 136 件、見本 16 件、失敗 0。5 通り壊して、2 つはコンパイルの誤り、3 つは試験が落ちた（壊したのは、サブエージェント）。残り: 全部のユースケースの委譲を、1 か所で包む書き方が、型の付いた口では書けない（`Supplier` を 1 つずつ包む）。どうするかは、ユーザー待ち → D-19
+- [~] **T-1.13** 見本 2 つの `R` を、新しい雛形に合わせた（型の付いた `usecaseFrom` を足し、`Delegates` から `delegateFor` を外した）。本体は、javadoc だけ。根 136 件、見本 16 件、失敗 0。5 通り壊して、2 つはコンパイルの誤り、3 つは試験が落ちた（壊したのは、サブエージェント）。 残りだった「1 か所で包む書き方」は、T-1.14 で片付いた（足さない）
+- [~] **T-1.14** ライブラリの、名前から引く口（`Robustive#usecaseFrom` の 2 つ）と `DelegateProvider` を消した。本体から、未検査のキャストが無くなった。根 120 件、見本 15 件、失敗 0、飛ばし 0（メインが流した。件数が減ったのは、消した口の試験と、重なる試験を除いたため）。14 通り壊して、どれも落ちた（壊したのは、サブエージェント）。「1 か所で、型の付いたまま、全部の委譲を包む」口（`DelegateWrapping`）は、足していない。試作と robustive-harness-ts への知らせは、文書に書いた（まだ渡していない） → SPEC D-20
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 の予定、未公開） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 

@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（D-19: 雛形の `R` が、型の付いた `usecaseFrom` を持ち、`R.Delegates` は `DelegateProvider` でなくなった）
+最終更新: 2026-12-17（D-20: ライブラリの、名前から引く口 `Robustive#usecaseFrom` と `DelegateProvider` を消した）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -183,7 +183,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 覆す条件: T-1.5（人が触る回）で、書き味が合わないと分かったとき（公開の前なので、変えられる）。
 - 詳しく: 動きは [specifications/robustive-flow.md](./specifications/robustive-flow.md)、比べた案は [decisions/D-12-align-with-robustive-ts.md](./decisions/D-12-align-with-robustive-ts.md)
 
-### D-13: 名前から作る口は `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つ
+### D-13: 名前から作る口は `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つ（D-20 で取り消し。口は、生成物の `R` に移った）
 
 - 日付: 2026-12-16
 - 決定: `Robustive#usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw)` が `Optional<Usecase<?, ?>>` を返す。ドメインかユースケースの名前が登録に無ければ、空（投げない）。名前から引く口（`find`、のちに `scenarioFrom`）と、登録の型の入口の口（`entry`、のちに `usecaseFrom`）は、公開の型から無くす。振る舞いの側の `Scenario#entry`、`ScenarioDelegate#entry` は、残す。コースとシーンの名前が無いときは、今までどおり、流したときの失敗（`NoSuchScene`）。決まった id は `withId`。
@@ -193,7 +193,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: HTTP の層で、空と `NoSuchScene` の 2 つを 404 に揃える書き方が、手間にならないか（利用側の見本には、HTTP の層が無い）。
 - 覆す条件: 生成の道具が、生の値から record を作る変換を作れるようになり、委譲の入口を無くせるとき。
 
-### D-14: `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡せる
+### D-14: `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡せる（D-20 で取り消し）
 
 - 日付: 2026-12-16
 - 決定: `DelegateProvider`（`ScenarioDelegate<?, ?> delegateFor(String domain, String usecase)`）を足し、`Robustive#usecaseFrom` に、6 つめの引数で受ける口を足す（5 つの引数の口は残す）。名前が登録にあるときだけ、1 回呼び、返った委譲を `set` する。型の守りは、生成物の `Delegates`（ユースケースごとのフィールドが `Supplier<ScenarioDelegate<S, D>>` の record。`DelegateProvider` を実装する）が受け持つ。
@@ -252,6 +252,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: 生成物の `R.Delegates` を、`DelegateProvider` を受ける所（ライブラリの口、`DelegateProvider` を包む書き方）に、渡せない。全部のユースケースの委譲を、1 か所で包むには、`Supplier` を 1 つずつ包むか、手で書いた `DelegateProvider` と、ライブラリの口（型の無い道）を使う。
 - **測っていないもの**: 試作の完了のログ（`DelegateProvider` を包んでいる）を、この形で、どう書くのがよいか。
 - 覆す条件: robustive-harness-ts が、雛形の形を変えたとき。
+
+### D-20: ライブラリの、名前から引く口（`Robustive#usecaseFrom` の 2 つ）と `DelegateProvider` を消す
+
+- 日付: 2026-12-17
+- 決定: `Robustive#usecaseFrom(domain, usecase, course, sceneName, raw)`、`Robustive#usecaseFrom(…, DelegateProvider)`、型 `DelegateProvider` を、消す（D-13、D-14 を取り消す）。名前（文字）からユースケースを引くのは、生成物の `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, R.Delegates)`（D-19）が受け持つ。ライブラリに残る、生の値から作る口は、`UsecaseFactory#usecaseFrom(course, sceneName, raw)`（D-17）だけ。`register`、`domains()`、`usecasesOf(domain)`、二重登録の検査は、そのまま。
+- 理由: 型の残る道（D-17、D-19）ができたので、型の消える道を残す理由が無い。委譲なしの口は、戻りが `Usecase<?, ?>` で `set` を書けず、使い道がほぼ無かった。`DelegateProvider` つきの口は、中で未検査のキャストをしていた（これで、本体から未検査のキャストが無くなる）。同じ名前の口が 2 つ並ぶ紛らわしさ（素の `null` で、どちらか決まらない）も消える。まだ公開していないので、今が、いちばん安い。
+- 却下した案: 残す（Robustive-ts と揃ったまま、手で書いた `DelegateProvider` で 1 か所で包める。ただ、型の消える道が楽なので、そちらに流れる）。
+- 代償: Robustive-ts との食い違いが、1 つ増える（r-ts には `usecaseFrom` と `DelegateProvider` がある。[specifications/robustive-flow.md](./specifications/robustive-flow.md) の 5 節）。生成物の `R` を使わないプロダクトは、`switch` を自分で書く。「全部のユースケースの委譲を、1 か所で包む」手段は、ライブラリには無い（`Supplier` を 1 つずつ `ScenarioDelegateWrapper` で包むか、`interactedBy` の戻りの結果を、呼んだ所で扱う）。試作は、5 か所を書き換える。
+- **測っていないもの**: 試作の側で、書き換えたあと、試作の試験が通ること。試作の完了のログを、`interactedBy` の戻りで書けること（コードを読んで、`complete` が受ける結果と、戻りが同じものだと確かめただけ）。
+- 覆す条件: 「1 か所で、型の付いたまま、全部の委譲を包む」が、実際に要ると分かったとき（そのときは、口を戻すのではなく、`DelegateWrapping`（型の引数つきの `wrap`）と、生成物の `R.Delegates#wrappedBy` を足す。足すだけなので、あとからでも壊さない）。
 
 ## 5. 未決事項
 

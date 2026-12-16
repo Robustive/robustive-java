@@ -83,6 +83,7 @@ class RTypedUsecaseFromTest {
       {"sample", "知らない"},
       {"messaging", "countdown"},
       {"sample", "listConversations"},
+      {"", ""},
     };
     for (String[] name : names) {
       assertThat(R.usecaseFrom(name[0], name[1], "basics", ENTRY, RawValues.empty(), counting))
@@ -115,13 +116,12 @@ class RTypedUsecaseFromTest {
 
   @Test
   void delegatesがnullなら_名前に関わらず_NullPointerException() {
-    // 引数の null は、型で選ぶ（R の Delegates の口と、ライブラリの DelegateProvider の口が並ぶので、素の null は、どちらか決まらない）
     String[][] names = {
       {"messaging", "listConversations"}, {"知らない", "知らない"}, {null, null},
     };
     for (String[] name : names) {
-      assertThatThrownBy(() ->
-              R.usecaseFrom(name[0], name[1], "basics", ENTRY, RawValues.empty(), (Delegates) null))
+      assertThatThrownBy(
+              () -> R.usecaseFrom(name[0], name[1], "basics", ENTRY, RawValues.empty(), null))
           .as(Arrays.toString(name))
           .isInstanceOf(NullPointerException.class)
           .hasMessageContaining("delegates");
@@ -151,6 +151,28 @@ class RTypedUsecaseFromTest {
                 RawValues.of(Map.of("count", 2)),
                 returningNull))
         .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void Supplierが投げた例外は_そのまま出る() {
+    var thrown = new IllegalStateException("作れない");
+    var throwing =
+        new Delegates(
+            new Delegates.Messaging(() -> {
+              throw thrown;
+            }),
+            new Delegates.Sample(() -> {
+              throw thrown;
+            }));
+
+    assertThatThrownBy(() ->
+            R.usecaseFrom(
+                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), throwing))
+        .isSameAs(thrown);
+    assertThatThrownBy(() ->
+            R.usecaseFrom(
+                "sample", "countdown", "basics", COUNT, RawValues.of(Map.of("count", 2)), throwing))
+        .isSameAs(thrown);
   }
 
   @Test
@@ -214,44 +236,54 @@ class RTypedUsecaseFromTest {
     assertThat(conflict).isEqualTo(new ResponseDirective.responseWith(409));
   }
 
+  /** 見本の R と同じ名前で登録し、{@link Robustive.UsecaseFactory} を、型の付いたまま持つ */
+  private static final class Direct extends Robustive {
+    final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
+        register("messaging", "listConversations", Scenario::new);
+    final UsecaseFactory<Countdown, ResponseDirective> countdown =
+        register("sample", "countdown", Scenario::new);
+  }
+
   @Test
-  void ライブラリの口にラムダで渡したものと_同じ結果() {
+  void UsecaseFactoryのusecaseFromを直に呼んでsetしたものと_同じ結果() {
     record Run(String domain, String usecase, String sceneName, RawValues raw) {}
     var runs =
         List.of(
             new Run("messaging", "listConversations", ENTRY, RawValues.empty()),
             new Run("sample", "countdown", COUNT, RawValues.of(Map.of("count", 2))),
             new Run("sample", "countdown", COUNT, RawValues.of(Map.of("count", 13))));
-    List<Object> typedDirectives = new ArrayList<>();
+    var direct = new Direct();
+    List<Object> routedDirectives = new ArrayList<>();
 
     for (var run : runs) {
-      InteractResult<?, ResponseDirective> typed =
+      InteractResult<?, ResponseDirective> routed =
           R.usecaseFrom(run.domain(), run.usecase(), "basics", run.sceneName(), run.raw(), counting)
               .orElseThrow()
               .interactedBy(actor);
-      InteractResult<?, ?> untyped =
-          R.usecaseFrom(
-                  run.domain(),
-                  run.usecase(),
-                  "basics",
-                  run.sceneName(),
-                  run.raw(),
-                  (domain, usecase) ->
-                      domain.equals("messaging") ? listing() : new CountdownBehavior())
-              .orElseThrow()
-              .interactedBy(actor);
+      InteractResult<?, ResponseDirective> called =
+          run.domain().equals("messaging")
+              ? direct
+                  .listConversations
+                  .usecaseFrom("basics", run.sceneName(), run.raw())
+                  .set(listing())
+                  .interactedBy(actor)
+              : direct
+                  .countdown
+                  .usecaseFrom("basics", run.sceneName(), run.raw())
+                  .set(new CountdownBehavior())
+                  .interactedBy(actor);
 
-      assertThat(typed.getClass()).as(run.toString()).isEqualTo(untyped.getClass());
-      assertThat(typed.performedScenario())
+      assertThat(routed.getClass()).as(run.toString()).isEqualTo(called.getClass());
+      assertThat(routed.performedScenario())
           .as(run.toString())
-          .isEqualTo(List.copyOf(untyped.performedScenario()));
-      assertThat(typed.performedScenario().getLast().directive())
+          .isEqualTo(List.copyOf(called.performedScenario()));
+      assertThat(routed.performedScenario().getLast().directive())
           .as(run.toString())
-          .isEqualTo(untyped.performedScenario().getLast().directive());
-      typedDirectives.add(typed.performedScenario().getLast().directive());
+          .isEqualTo(called.performedScenario().getLast().directive());
+      routedDirectives.add(routed.performedScenario().getLast().directive());
     }
     // 比べた中に、指示のある結果が入っている
-    assertThat(typedDirectives).contains(new ResponseDirective.responseWith(409));
+    assertThat(routedDirectives).contains(new ResponseDirective.responseWith(409));
   }
 
   @Test

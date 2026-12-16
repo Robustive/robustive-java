@@ -91,34 +91,6 @@ class UsecaseFactoryUsecaseFromTest {
   }
 
   @Test
-  void 同じ名前と生の値なら_Robustiveのusecaseからと_同じ結果() {
-    var typed = new Typed();
-
-    InteractResult<Countdown, ResponseDirective> fromFactory =
-        typed
-            .countdown
-            .usecaseFrom("basics", "システムは数を減らす", RawValues.of(Map.of("count", 13)))
-            .set(new CountdownBehavior())
-            .interactedBy(actor);
-    InteractResult<?, ?> fromNames =
-        typed
-            .usecaseFrom(
-                "sample",
-                "countdown",
-                "basics",
-                "システムは数を減らす",
-                RawValues.of(Map.of("count", 13)),
-                (domain, usecase) -> new CountdownBehavior())
-            .orElseThrow()
-            .interactedBy(actor);
-
-    assertThat(fromFactory.getClass()).isEqualTo(fromNames.getClass());
-    assertThat(fromFactory.performedScenario())
-        .isEqualTo(List.copyOf(fromNames.performedScenario()))
-        .hasSize(2);
-  }
-
-  @Test
   void コースかシーンの名前が無くても_作るときは投げず_流すとNoSuchScene() {
     var typed = new Typed();
 

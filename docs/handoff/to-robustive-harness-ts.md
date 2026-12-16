@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（先方の 2 つめの返事を受けて、5.1 節と 10.2 節を直した。`R` が型の付いた `usecaseFrom` を持ち、`R.Delegates` は `DelegateProvider` でない。D-19）
+最終更新: 2026-12-17（ライブラリの、名前から引く口 `Robustive#usecaseFrom` の 2 つと `DelegateProvider` を消した。雛形は、どちらも使っていないので、直す所は無い。10.4 節。D-20）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
@@ -64,10 +64,10 @@ includeBuild("<robustive-java への道>")     // Gradle が、座標を、手�
 | `Usecase`（名前の組の record） | 無い。`Usecase<S, D>` は、流せる実体 |
 | `Result`（`Success`、`Failure`） | `InteractResult<S, D>`（`Success`、`Failure`） |
 | `Completion` | 無い。`ScenarioDelegate#complete(result)` |
-| `Start` | 無い。`R.…シーン(値)` か、`R.usecaseFrom(…)` |
+| `Start` | 無い。`R.…シーン(値)` か、生成物の `R` の `usecaseFrom(…, R.Delegates)` |
 | `Actor#isAuthorizedTo(Usecase)` | `Actor#isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
 | `NotWritten`、`FailureReason.NotWrittenYet` | `NotImplementedYet`、`FailureReason.NotImplementedYet` |
-| （無い） | `Robustive`、`Robustive.UsecaseFactory<S, D>`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>`、`DelegateProvider` |
+| （無い） | `Robustive`、`Robustive.UsecaseFactory<S, D>`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>` |
 | `Scene`、`Course`、`Context`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`@Omittable`、`@Discriminator`、`FailureReason`（ほかの顔ぶれ） | 同じ（パッケージだけ変わる） |
 
 ### 4.2 生成物が使う所のシグネチャ
@@ -82,12 +82,7 @@ public abstract class Robustive {
   protected final <S extends Scene, D> UsecaseFactory<S, D> register(
       String domain, String usecase, ScenarioFactory<S, D> scenarioFactory);
 
-  // 文字の名前と、生の値から。ドメインかユースケースが登録に無ければ、空（投げない）
-  public final Optional<Usecase<?, ?>> usecaseFrom(
-      String domain, String usecase, String course, String sceneName, RawValues raw);
-  public final Optional<Usecase<?, ?>> usecaseFrom(
-      String domain, String usecase, String course, String sceneName, RawValues raw, DelegateProvider delegateProvider);
-
+  // 文字の名前から引く口は、無い（消した。D-20、10.4 節）。生成物の R の usecaseFrom が、受け持つ
   public final Set<String> domains();
   public final Set<String> usecasesOf(String domain);
 
@@ -96,7 +91,7 @@ public abstract class Robustive {
     public String domain();
     public String usecase();
     public Usecase<S, D> startingWith(S scene);
-    // 足した（D-17）。生の値から、入口から始める。Robustive#usecaseFrom と違い、型が残る。今の雛形は、使っていない（10 節）
+    // 足した（D-17）。生の値から、入口から始める。型が残る。生成物の R の usecaseFrom が、枝ごとに呼ぶ
     public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);
   }
 }
@@ -104,11 +99,6 @@ public abstract class Robustive {
 @FunctionalInterface
 public interface ScenarioFactory<S extends Scene, D> {       // Scenario の作り方。素のものは Scenario::new
   Scenario<S, D> create(String domain, String usecase, String id);
-}
-
-@FunctionalInterface
-public interface DelegateProvider {                          // ライブラリの usecaseFrom に渡す（型を確かめない口）。生成物の Delegates は、実装しない（D-19）
-  ScenarioDelegate<?, ?> delegateFor(String domain, String usecase);
 }
 
 // 委譲（振る舞い）。振る舞いの枠が実装する
@@ -156,7 +146,7 @@ public record Context<S extends Scene, D>(S scene, D directive) {
 | シーンの型（sealed interface と record） | `messaging/ListConversations.java` | 定数 `USECASE` を、持たない。ほかは同じ |
 | `R`（`Robustive` を継ぐ） | `R.java` | **新しい** |
 | `R.Requirements`（record） | `R.java` | **新しい** |
-| `R.Delegates`（record。`DelegateProvider` は、実装しない）と、`R` の、型の付いた `usecaseFrom` | `R.java` | **新しい** |
+| `R.Delegates`（ただの record）と、`R` の、型の付いた `usecaseFrom` | `R.java` | **新しい** |
 | ユースケースごとのコースの型 | `messaging/ListConversationsCourses.java` | **新しい** |
 | 振る舞いの枠（abstract） | `messaging/ListConversationsBehaviorBase.java` | 形が変わる（下） |
 | 手で書く骨組み | `messaging/ListConversationsSkeleton.java` | 印の名前（6 節） |
@@ -186,7 +176,7 @@ public final class R extends Robustive {
     }
   }
 
-  // ユースケースごとの、委譲の作り方（ドメインごとに入れ子）。R の usecaseFrom に渡す。DelegateProvider は、実装しない
+  // ユースケースごとの、委譲の作り方（ドメインごとに入れ子）。R の usecaseFrom に渡す
   public record Delegates(Messaging messaging) {
     public record Messaging(Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> listConversations) {}
   }
@@ -364,8 +354,8 @@ public final class NotImplementedYet extends RuntimeException {
 public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);
 ```
 
-- 動きは、`Robustive#usecaseFrom(domain, usecase, course, sceneName, raw)` で作った `Usecase` と同じ（最初の 1 歩で、委譲の `entry` が呼ばれる。コースとシーンの名前は、流したときに確かめる）。
-- 違いは、ユースケースが型で決まっているので、`Usecase<S, D>` が返り、型の付いた委譲を `set` できること。
+- 最初の 1 歩で、委譲の `entry` が呼ばれる。コースとシーンの名前は、流したときに確かめる（無ければ、失敗の結果 `NoSuchScene`）。
+- ユースケースが型で決まっているので、`Usecase<S, D>` が返り、型の付いた委譲を `set` できる。
 
 ### 10.3 `ScenarioDelegateWrapper` を足した（SPEC の D-18）
 
@@ -374,3 +364,20 @@ public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw)
 ### 10.2 `R` に、型の付いた `usecaseFrom` を生成する（済み）
 
 こちらが頼み（[to-robustive-harness-ts-typed-usecase-from.md](./to-robustive-harness-ts-typed-usecase-from.md)）、先方が作った（返事の写し: [from-robustive-harness-ts-typed-usecase-from.md](./from-robustive-harness-ts-typed-usecase-from.md)）。`R.Delegates` は、`DelegateProvider` を実装しなくなった。5.1 節は、その形に直してある。こちらの決定は、SPEC の D-19。
+
+### 10.4 ライブラリの、名前から引く口と `DelegateProvider` を消した（SPEC の D-20）
+
+**雛形で直す所は、無い（知らせだけ）。** 消したのは、次の 3 つ。
+
+```java
+// Robustive（消した）
+public final Optional<Usecase<?, ?>> usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw);
+public final Optional<Usecase<?, ?>> usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw, DelegateProvider delegateProvider);
+// 型（消した）
+public interface DelegateProvider { ScenarioDelegate<?, ?> delegateFor(String domain, String usecase); }
+```
+
+- 名前（文字）からユースケースを引くのは、生成物の `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, R.Delegates)` だけになった。先方の今の `R`（`cbb9472` で読んだ形）は、ライブラリの上の 3 つを使っていないので、そのままコンパイルできるはず（こちらの見本の `R` は、同じ形で、通っている。先方のコードと合わせては、流していない）。
+- 同じ名前の口が 2 つ並ぶこと（6 つめの引数に素の `null` を書くと、どちらか決まらない）は、無くなった。
+- 雛形の文や javadoc に、「ライブラリの `usecaseFrom`」「`DelegateProvider`」と書いた所があれば、消してほしい。
+- 残っているもの: `register`、`domains()`、`usecasesOf(domain)`、`UsecaseFactory#startingWith`、`UsecaseFactory#usecaseFrom`。

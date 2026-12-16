@@ -76,29 +76,32 @@ class UsecaseTest {
     return new ListConversationsBehavior(new ListConversationsBehavior.Deps(q));
   }
 
-  @SuppressWarnings("unchecked")
-  private static Usecase<ListConversations, ResponseDirective> listingEntry(
-      Robustive robustive, String course, String scene) {
-    return (Usecase<ListConversations, ResponseDirective>)
-        robustive
-            .usecaseFrom("messaging", "listConversations", course, scene, RawValues.empty())
-            .orElseThrow();
+  /**
+   * 入口から作るための、型の付いた登録（{@code R} と同じ名前と、同じ作り方。complete を記録する）。見本の {@code R} は、{@code register}
+   * の結果を外に出さないので、ここで持つ
+   */
+  private final class Entries extends Robustive {
+    final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
+        register("messaging", "listConversations", recording());
+    final UsecaseFactory<Countdown, ResponseDirective> countdown =
+        register("sample", "countdown", recording());
   }
 
-  @SuppressWarnings("unchecked")
-  private static Usecase<Countdown, ResponseDirective> countdownEntry(
-      Robustive robustive, long count) {
-    return (Usecase<Countdown, ResponseDirective>)
-        robustive
-            .usecaseFrom(
-                "sample", "countdown", "basics", "システムは数を減らす", RawValues.of(Map.of("count", count)))
-            .orElseThrow();
+  private final Entries entries = new Entries();
+
+  private Usecase<ListConversations, ResponseDirective> listingEntry(String course, String scene) {
+    return entries.listConversations.usecaseFrom(course, scene, RawValues.empty());
+  }
+
+  private Usecase<Countdown, ResponseDirective> countdownEntry(long count) {
+    return entries.countdown.usecaseFrom(
+        "basics", "システムは数を減らす", RawValues.of(Map.of("count", count)));
   }
 
   /** 入口から、書いてある振る舞いで流す */
   private InteractResult<ListConversations, ResponseDirective> runEntry(
       Actor actor, ListConversationsBehavior.ConversationQuery query, String course, String scene) {
-    return listingEntry(R, course, scene).set(listing(query)).interactedBy(actor);
+    return listingEntry(course, scene).set(listing(query)).interactedBy(actor);
   }
 
   private static FailureReason reasonOf(InteractResult<?, ?> result) {
@@ -208,7 +211,7 @@ class UsecaseTest {
   @Test
   void 指示のあるコンテキストで_ゴールでなくても止まる() {
     var behavior = new CountdownBehavior();
-    var result = countdownEntry(R, 15).set(behavior).interactedBy(new SampleActor.SignedIn(ME));
+    var result = countdownEntry(15).set(behavior).interactedBy(new SampleActor.SignedIn(ME));
 
     var success = (InteractResult.Success<Countdown, ResponseDirective>) result;
     assertThat(success.lastSceneContext().scene())
@@ -323,7 +326,7 @@ class UsecaseTest {
           }
         };
 
-    var result = countdownEntry(R, 1).set(refusing).interactedBy(new SampleActor.Nobody());
+    var result = countdownEntry(1).set(refusing).interactedBy(new SampleActor.Nobody());
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
     assertThat(behavior.calls()).isZero();
@@ -396,7 +399,7 @@ class UsecaseTest {
   @Test
   void 委譲の入口の既定は_どの名前もシーンが無い() {
     var result =
-        countdownEntry(R, 1)
+        countdownEntry(1)
             .set((to, actor, scenario) -> scenario.just(new Countdown.システムは数え終わったことを伝える()))
             .interactedBy(new SampleActor.SignedIn(ME));
 
@@ -428,7 +431,7 @@ class UsecaseTest {
   @Test
   void 骨組みのまま入口から_まだ書いていない() {
     var result =
-        listingEntry(R, "basics", ENTRY)
+        listingEntry("basics", ENTRY)
             .set(new ListConversationsSkeleton())
             .interactedBy(new SampleActor.SignedIn(ME));
 
@@ -533,7 +536,7 @@ class UsecaseTest {
   @Test
   void 入口がnullを返すと_失敗になる() {
     var result =
-        countdownEntry(R, 1)
+        countdownEntry(1)
             .set(
                 new ScenarioDelegate<>() {
                   @Override
@@ -581,7 +584,7 @@ class UsecaseTest {
 
   @Test
   void 委譲が無いと_入口も_IllegalStateExceptionで失敗する() {
-    var result = listingEntry(R, "basics", ENTRY).interactedBy(new SampleActor.SignedIn(ME));
+    var result = listingEntry("basics", ENTRY).interactedBy(new SampleActor.SignedIn(ME));
 
     assertThat(((FailureReason.BehaviorThrew) reasonOf(result)).error())
         .isInstanceOf(IllegalStateException.class)
@@ -725,8 +728,8 @@ class UsecaseTest {
 
   @Test
   void 入口から作るたびにも_新しいScenarioを作る() {
-    var first = countdownEntry(R, 1);
-    var second = countdownEntry(R, 1);
+    var first = countdownEntry(1);
+    var second = countdownEntry(1);
 
     first.set(new CountdownBehavior());
     assertThat(first.interactedBy(new SampleActor.SignedIn(ME)))
@@ -797,7 +800,7 @@ class UsecaseTest {
 
   @Test
   void 入口から作ったUsecaseの名前は_外から来たまま() {
-    var usecase = listingEntry(R, "basics", "無い");
+    var usecase = listingEntry("basics", "無い");
 
     assertThat(usecase.course()).isEqualTo("basics");
     assertThat(usecase.scene()).isEqualTo("無い");
@@ -841,9 +844,18 @@ class UsecaseTest {
   @Test
   void 入口も_上限の回数に入る() {
     var behavior = new CountdownBehavior();
-    var R = new R(Requirements.plain(), 1, InstantSource.system());
+    var limited =
+        new Robustive(1, InstantSource.system()) {
+          final UsecaseFactory<Countdown, ResponseDirective> countdown =
+              register("sample", "countdown", Scenario::new);
+        };
 
-    var result = countdownEntry(R, 2).set(behavior).interactedBy(new SampleActor.SignedIn(ME));
+    var result =
+        limited
+            .countdown
+            .usecaseFrom("basics", "システムは数を減らす", RawValues.of(Map.of("count", 2)))
+            .set(behavior)
+            .interactedBy(new SampleActor.SignedIn(ME));
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.StepLimitExceeded(1));
     assertThat(behavior.calls()).isEqualTo(1);
@@ -903,19 +915,18 @@ class UsecaseTest {
   void completeは_成功でも失敗でも_ちょうど1回_返したのと同じ結果で呼ばれる() {
     var signedIn = new SampleActor.SignedIn(ME);
     List<InteractResult<?, ?>> results = new ArrayList<>();
-    results.add(runOnce(listingEntry(R, "basics", ENTRY).set(listing(a -> MINE)), signedIn));
+    results.add(runOnce(listingEntry("basics", ENTRY).set(listing(a -> MINE)), signedIn));
     results.add(
-        runOnce(
-            listingEntry(R, "basics", ENTRY).set(listing(a -> MINE)), new SampleActor.Nobody()));
-    results.add(runOnce(listingEntry(R, "basics", "無い").set(listing(a -> MINE)), signedIn));
+        runOnce(listingEntry("basics", ENTRY).set(listing(a -> MINE)), new SampleActor.Nobody()));
+    results.add(runOnce(listingEntry("basics", "無い").set(listing(a -> MINE)), signedIn));
     results.add(
         runOnce(
             R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(listing(a -> MINE)), signedIn));
     results.add(
-        runOnce(listingEntry(R, "basics", ENTRY).set(new ListConversationsSkeleton()), signedIn));
+        runOnce(listingEntry("basics", ENTRY).set(new ListConversationsSkeleton()), signedIn));
     results.add(
         runOnce(
-            listingEntry(R, "basics", ENTRY)
+            listingEntry("basics", ENTRY)
                 .set(
                     listing(a -> {
                       throw new IOException();

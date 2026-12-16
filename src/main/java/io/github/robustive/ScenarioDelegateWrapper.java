@@ -34,8 +34,8 @@ import java.util.Objects;
  * var delegates = new R.Delegates(
  *     new R.Delegates.Messaging(() -> wrap(new ListConversationsBehavior(deps))));
  *
- * // 名前だけで流すとき（DelegateProvider の口）: 手で書いた DelegateProvider を、1 か所で包む
- * DelegateProvider wrapped = (domain, usecase) -> wrap(provider.delegateFor(domain, usecase));
+ * // コースの型から流すとき: set に渡す前に包む
+ * R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(wrap(behavior)).interactedBy(actor);
  * }</pre>
  *
  * @param <S> ユースケースのシーンの型

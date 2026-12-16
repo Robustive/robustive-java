@@ -61,13 +61,9 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void 入口から_Scenarioを継いだクラスが持つ振る舞いで_ゴールまで流れる() {
-    var R = Main.holding(written());
-
-    InteractResult<?, ?> result =
-        R.usecaseFrom("messaging", "listConversations", "basics", ENTRY, RawValues.empty())
-            .orElseThrow()
-            .interactedBy(actor);
+  void シーンから_Scenarioを継いだクラスが持つ振る舞いで_setせずにゴールまで流れる() {
+    InteractResult<ListConversations, ResponseDirective> result =
+        Main.fromSceneHeld(Main.holding(written()), actor);
 
     assertReachedList(result);
   }
@@ -128,43 +124,27 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void ライブラリの口にラムダで渡しても_Rの型の付いたusecaseFromと同じ結果() {
-    var typed = Main.fromEntryWith(new R(), actor, ConsumerScenarioTest::written);
-    InteractResult<?, ?> untyped =
-        new R()
-            .usecaseFrom(
-                "messaging",
-                "listConversations",
-                "basics",
-                ENTRY,
-                RawValues.empty(),
-                (domain, usecase) -> written())
-            .orElseThrow()
-            .interactedBy(actor);
-
-    assertReachedList(untyped);
-    assertThat(untyped.performedScenario()).isEqualTo(List.copyOf(typed.performedScenario()));
-  }
-
-  @Test
   void 知らない入口は_シーンが無い() {
-    var R = Main.holding(written());
+    var R = new R();
+    var delegates = new R.Delegates(new R.Delegates.Messaging(ConsumerScenarioTest::written));
 
     var result =
-        R.usecaseFrom("messaging", "listConversations", "basics", "知らない", RawValues.empty())
+        R.usecaseFrom(
+                "messaging", "listConversations", "basics", "知らない", RawValues.empty(), delegates)
             .orElseThrow()
             .interactedBy(actor);
 
-    assertThat(((InteractResult.Failure<?, ?>) result).reason())
+    assertThat(((InteractResult.Failure<?, ResponseDirective>) result).reason())
         .isInstanceOf(FailureReason.NoSuchScene.class);
-    assertThat(R.usecaseFrom("messaging", "知らない", "basics", ENTRY, RawValues.empty())).isEmpty();
-    assertThat(R.usecaseFrom("知らない", "listConversations", "basics", ENTRY, RawValues.empty()))
+    assertThat(
+            R.usecaseFrom(
+                "知らない", "listConversations", "basics", ENTRY, RawValues.empty(), delegates))
         .isEmpty();
   }
 
   @Test
   void 骨組みのままだと_入口から_NotImplementedYetで止まる() {
-    var result = Main.fromEntry(Main.holding(new ListConversationsSkeleton()), actor);
+    var result = Main.fromEntryWith(new R(), actor, ListConversationsSkeleton::new);
 
     assertThat(result).isInstanceOf(InteractResult.Failure.class);
     var reason = ((InteractResult.Failure<?, ?>) result).reason();

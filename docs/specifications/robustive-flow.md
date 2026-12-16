@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（2.9 節、3 節、5 節: 雛形の `R` が型の付いた `usecaseFrom` を持ち、`R.Delegates` が `DelegateProvider` でなくなった。D-19）
+最終更新: 2026-12-17（1 節、2 節、2.8 節、3 節、5 節: ライブラリの、名前から引く口と `DelegateProvider` を消した。2.9 節を無くした。D-20）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -29,12 +29,13 @@ R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(
 
 `R.…シーン(値)` を呼ぶたびに、`Scenario` を新しく 1 つ作る（Robustive-ts の `new scenario(domain, usecase, id)` と同じ）。
 
-外から来た名前と、生の値から始めるとき（HTTP の層）は、`usecaseFrom`（D-13）。
+外から来た名前と、生の値から始めるとき（HTTP の層）は、生成物の `R` が持つ `usecaseFrom`（D-19。ライブラリには、名前から引く口は無い。D-20）。
 
 ```java
-Optional<Usecase<?, ?>> usecase = R.usecaseFrom(domain, usecaseName, course, sceneName, raw);
+Optional<Usecase<?, ResponseDirective>> usecase =
+    R.usecaseFrom(domain, usecaseName, course, sceneName, raw, delegates);   // delegates は R.Delegates
 if (usecase.isEmpty()) return notFound();          // ドメインかユースケースの名前が無い
-InteractResult<?, ?> result = usecase.get().interactedBy(actor);
+InteractResult<?, ResponseDirective> result = usecase.get().interactedBy(actor);
 // コースかシーンの名前が無いときは、流した結果が、失敗（FailureReason.NoSuchScene）
 ```
 
@@ -52,7 +53,7 @@ InteractResult<?, ?> result = usecase.get().interactedBy(actor);
 | `IActor` | `Actor` | アクター |
 | （無い） | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`） |
 | `CourseSelector`、中の `ScenarioFactory` | `Robustive.UsecaseFactory<S, D>` | 1 つのユースケースの `Usecase` を作るもの（`register` の返り値。生成物が使う） |
-| `DelegateProvider`（1.3.0） | `DelegateProvider` | 名前から作った `Usecase` の、委譲を作るもの（2.9 節） |
+| `usecaseFrom`、`DelegateProvider`（1.3.0） | （ライブラリには無い） | 名前から引く口は、生成物の `R` の `usecaseFrom(…, R.Delegates)` が受け持つ（3 節、5 節。D-20） |
 | `ScenarioDelegateWrapper`（1.4.0 の予定。未公開） | `ScenarioDelegateWrapper<S, D>` | 委譲を包む土台。`next`、`entry`、`authorize`、`complete` を、そのまま中へ回す。継いで、足したい所だけ上書きする（D-18）。Robustive-ts は、`entry` が無いので 3 つ。権限が無いとき、Robustive-ts は `complete` を呼ばない（5 節の「権限が無い」の行と同じ違い） |
 | （無い） | `FailureReason`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`、`@Omittable`、`@Discriminator` | Java に固有（今のまま） |
 
@@ -206,16 +207,7 @@ public abstract class Robustive {
   // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException。空の名前は IllegalArgumentException
   protected final <S extends Scene, D> UsecaseFactory<S, D> register(String domain, String usecase, ScenarioFactory<S, D> scenarioFactory);
 
-  // 名前と、生の値から、ユースケースを作る（HTTP の層が使う。Robustive-ts 2.0.0 の usecaseFrom に当たる）。
-  // ドメインかユースケースの名前が登録に無ければ、空（投げない）。コースとシーンの名前は、ここでは確かめない
-  // 名前が登録にあるときだけ、course、sceneName、raw の null を断る（NullPointerException）。null の名前は、空
-  public final Optional<Usecase<?, ?>> usecaseFrom(
-      String domain, String usecase, String course, String sceneName, RawValues raw);
-
-  // 同じ。加えて、名前が登録にあるときだけ、delegateProvider.delegateFor(domain, usecase) を 1 回呼び、返った委譲を set する
-  // （Robustive-ts 1.3.0 の 7 つめの引数。D-14）。delegateProvider が null、delegateFor が null を返すと NullPointerException
-  public final Optional<Usecase<?, ?>> usecaseFrom(
-      String domain, String usecase, String course, String sceneName, RawValues raw, DelegateProvider delegateProvider);
+  // 名前（文字）から引く口は、持たない（生成物の R が、switch で振り分ける。D-20）。登録した名前は、下の 2 つで読める
   public final Set<String> domains();
   public final Set<String> usecasesOf(String domain);
 
@@ -228,22 +220,6 @@ public abstract class Robustive {
   }
 }
 ```
-
-### 2.9 `DelegateProvider`
-
-```java
-@FunctionalInterface
-public interface DelegateProvider {
-  ScenarioDelegate<?, ?> delegateFor(String domain, String usecase);
-}
-```
-
-- 名前から作った `Usecase` の、委譲を作るもの。要求ごとの値（セッションなど）を、委譲のコンストラクタで渡したいときに使う。
-- **委譲の型が、そのユースケースのものかは、ライブラリでは確かめられない**（名前が `String` のため。Robustive-ts は、名前が型なので、コンパイラが確かめる）。型を守りたいときは、この口ではなく、生成物の `R` が持つ、型の付いた `usecaseFrom(…, R.Delegates)`（3 節）を使う。
-- 型の合わない委譲を返しても、作るときには投げない。流すと、その委譲の振る舞いが、そのまま呼ばれる。
-  - 委譲の `entry` が、その名前を知らなければ、失敗（`NoSuchScene`）。
-  - 知っていれば、その委譲のシーンで流れて、成功が返る。結果のシーンを、もとのユースケースの型として読んだ所で、`ClassCastException`。
-- 呼ぶ順: `Usecase` を作る（`course`、`sceneName`、`raw` の `null` は、ここで断る）→ `delegateFor` を 1 回呼ぶ → `set`。`delegateFor` が投げた例外は、包まずに出る。
 
 ## 3. 生成物（雛形）の形
 
@@ -269,7 +245,7 @@ public final class R extends Robustive {
   }
 
   /** ユースケースごとの、委譲の作り方（ドメインごとに入れ子） */
-  public record Delegates(Messaging messaging, ...) {                          // DelegateProvider は、実装しない
+  public record Delegates(Messaging messaging, ...) {                          // ただの record
     public record Messaging(Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> listConversations, ...) {}
   }
 
@@ -300,11 +276,12 @@ public final class ListConversationsCourses {
 - コースの型（`<Usecase>Courses`）は、`Robustive.UsecaseFactory` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。型の引数にしない。プロダクトのアクターの型には、枠か、手で書く側が見分ける。D-15）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
-- `Delegates` は、ドメインごとの record を並べた record（`DelegateProvider` は、実装しない）。ドメインの record が、そのドメインのユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べる。並びと名前は、`Requirements` と同じ。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。どのフィールドも、null を断る。
+- `Delegates` は、ドメインごとの record を並べた record。ドメインの record が、そのドメインのユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べる。並びと名前は、`Requirements` と同じ。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。どのフィールドも、null を断る。
 - `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, delegates)` は、名前で振り分けて、見つかったユースケースの `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を呼び、その `Supplier` だけを 1 回呼んで、`set` する。ドメインかユースケースが null か、登録に無ければ、空（`Supplier` は呼ばない）。`delegates` が null なら、名前に関わらず `NullPointerException`。ドメインのクラスが、`register` の結果を、`private` のフィールド（`<ユースケース>Factory`）でも持つ。
-- **名前から作った `Usecase<?, ?>`（`R.usecaseFrom(…)`）には、型の付いた委譲を、あとから `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースの振る舞いは、次のどちらかで持たせる。
+- HTTP の層から流すユースケースの振る舞いは、次のどちらかで持たせる。
   - `Requirements` で、振る舞いを持つ `Scenario` の作り方を、配線のときに登録する（README の形）。
   - 生成物の `R` の `usecaseFrom` に、`Delegates` を渡す（要求のたびに、委譲を作る形。返る `Usecase` に、指示の型が残る）。
+- 全部のユースケースに同じ処理を付けたいとき（ログなど）: `Supplier` を 1 つずつ `ScenarioDelegateWrapper` で包むか、結果だけで足りるなら、`interactedBy` の戻りを、呼んだ所で扱う（1 か所で、全部の委譲を包む口は、無い。D-20 の「覆す条件」）。
 
 ```java
 R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
@@ -328,8 +305,7 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 | --- | --- | --- | --- |
 | 同期 | `Promise` | 同期。加えて `interactedByAsync`（仮想スレッド） | 振る舞いを、非同期の型に染めない |
 | 権限が無い | 投げる。`complete` を呼ばない | 失敗の結果。`complete` を呼ぶ | 失敗の扱いを 1 か所に。断ったことを、ログに残す |
-| 名前から作る口 | `usecaseFrom(domain, usecase, course, scene, values?, id?, delegateProvider?)`（1.3.0） | `usecaseFrom(domain, usecase, course, sceneName, raw)`。id は `withId` | 呼ぶ側の形を揃えた（D-13） |
-| 委譲を作るものの型の検査 | 名前が型なので、コンパイラが確かめる | ライブラリの口（`DelegateProvider`）は確かめない。生成物の `R` の `usecaseFrom` が、`Delegates` のフィールドの型と、枝ごとの `UsecaseFactory` の型で守る | 名前が `String`（D-14、D-19） |
+| 名前から作る口 | ライブラリの `usecaseFrom(domain, usecase, course, scene, values?, id?, delegateProvider?)`（1.3.0）。名前が型なので、コンパイラが、委譲の型を確かめる | ライブラリには無い。生成物の `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, R.Delegates)` が、`switch` で振り分け、`UsecaseFactory#usecaseFrom` を呼ぶ。id は `withId` | 名前が `String` なので、ライブラリで引くと、型が消える（未検査のキャストが要る）。型の見える生成物で引けば、残る（D-17、D-19、D-20） |
 | 生の値の扱い | 最初のコンテキストに、そのまま写す。`delegate.next` の最初の 1 歩で確かめる | 委譲の `entry` が、`RawValues` から最初のコンテキストを作る | 型の付いていない値を、シーンの record に入れられない |
 | コースとシーンの名前が無い | 作る時点で `undefined` | 流したときの失敗（`NoSuchScene`） | ライブラリは、シーンの名前を知らない（振る舞いの `entry` が知っている） |
 | 上限 | 無い | 1,000 回（変えられる） | 回り続けないための止め |

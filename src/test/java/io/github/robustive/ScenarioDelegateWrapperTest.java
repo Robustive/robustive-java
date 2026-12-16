@@ -181,7 +181,7 @@ class ScenarioDelegateWrapperTest {
         new FailureReason.NotAuthorized());
   }
 
-  /** 型の引数つきの包み方（{@code DelegateProvider} を包むときと、{@code R.Delegates} の {@code Supplier} を包むときに使う） */
+  /** 型の引数つきの包み方（{@code R.Delegates} の {@code Supplier} を包むときに使う） */
   private static <S extends Scene, D> ScenarioDelegate<S, D> wrap(
       ScenarioDelegate<S, D> inner, List<String> log) {
     return new RecordingCompletion<>(inner, log);
@@ -402,7 +402,10 @@ class ScenarioDelegateWrapperTest {
                 "basics",
                 ENTRY,
                 RawValues.empty(),
-                (domain, usecase) -> new RecordingCompletion<>(new ListingWithCompletion(log), log))
+                new Delegates(
+                    new Delegates.Messaging(
+                        () -> new RecordingCompletion<>(new ListingWithCompletion(log), log)),
+                    new Delegates.Sample(CountdownBehavior::new)))
             .orElseThrow()
             .interactedBy(actor);
 
@@ -456,45 +459,9 @@ class ScenarioDelegateWrapperTest {
   // 7. 全部のユースケースの委譲を、包む
 
   @Test
-  void 手で書いたDelegateProviderを_型の引数つきのwrapで包んだproviderで_ライブラリの口で流すと_足した処理が呼ばれる() {
-    DelegateProvider inner =
-        (domain, usecase) ->
-            switch (domain + "." + usecase) {
-              case "messaging.listConversations" ->
-                  new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
-              case "sample.countdown" -> new CountdownBehavior();
-              default -> throw new IllegalStateException("登録に無い: " + domain + "." + usecase);
-            };
-    List<String> log = new ArrayList<>();
-    // 1 か所で、全部のユースケースの委譲を包む（委譲の型は ScenarioDelegate<?, ?> のまま。wrap の型の引数は、捕まえた型になる）
-    DelegateProvider wrapped = (domain, usecase) -> wrap(inner.delegateFor(domain, usecase), log);
-
-    var listed =
-        new R()
-            .usecaseFrom(
-                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), wrapped)
-            .orElseThrow()
-            .interactedBy(actor);
-    assertThat(listed).isInstanceOf(InteractResult.Success.class);
-    assertThat(listed.performedScenario().getLast().scene())
-        .isEqualTo(new ListConversations.システムは会話の一覧を表示する(MINE));
-    assertThat(log).containsExactly("足した処理");
-
-    var refused =
-        new R()
-            .usecaseFrom(
-                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), wrapped)
-            .orElseThrow()
-            .interactedBy(new SampleActor.Nobody());
-    assertThat(((InteractResult.Failure<?, ?>) refused).reason())
-        .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(log).containsExactly("足した処理", "足した処理");
-  }
-
-  @Test
   void DelegatesのSupplierを1つずつwrapで包み_Rの型の付いたusecaseFromで流すと_足した処理が呼ばれる() {
     List<String> log = new ArrayList<>();
-    // R.Delegates は DelegateProvider でないので、ユースケースごとの Supplier を、1 つずつ包む
+    // ユースケースごとの Supplier を、1 つずつ包む
     var delegates =
         new Delegates(
             new Delegates.Messaging(() ->

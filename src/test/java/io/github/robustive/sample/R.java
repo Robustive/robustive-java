@@ -109,8 +109,7 @@ public final class R extends Robustive {
 
   /**
    * ユースケースごとの、振る舞いの作り方（ドメインごとに入れ子）。{@code R} の {@code usecaseFrom} に渡す。フィールドごとに型が決まっているので、
-   * 取り違えるとコンパイルの誤り。名前が見つかったユースケースの {@link Supplier} だけが、1 回呼ばれる。実行の仕組みの {@code
-   * DelegateProvider} は、実装しない（型の無い口には、渡せない）
+   * 取り違えるとコンパイルの誤り。名前が見つかったユースケースの {@link Supplier} だけが、1 回呼ばれる
    */
   public record Delegates(Messaging messaging, Sample sample) {
 
@@ -136,8 +135,8 @@ public final class R extends Robustive {
   }
 
   /**
-   * 名前と生の値から、入口から始める {@link Usecase} を作り、そのユースケースの振る舞いを {@code delegates} から渡す（実行の仕組みの口と同じ動き。
-   * 指示の型が付いたまま返る）。ドメインかユースケースの名前が null か、登録に無ければ、空（{@link Supplier} は呼ばない）。見つかれば、
+   * 名前と生の値から、入口から始める {@link Usecase} を作り、そのユースケースの振る舞いを {@code delegates} から渡す（中は、ドメイン → ユースケースの
+   * {@code switch} で、{@link UsecaseFactory#usecaseFrom} を呼び、型の付いたまま {@code set} する。指示の型が付いたまま返る）。ドメインかユースケースの名前が null か、登録に無ければ、空（{@link Supplier} は呼ばない）。見つかれば、
    * そのユースケースの {@link Supplier} だけを、1 回呼ぶ
    */
   public Optional<Usecase<?, ResponseDirective>> usecaseFrom(

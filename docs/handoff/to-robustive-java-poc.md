@@ -1,6 +1,6 @@
 # 指示書: `java/robustive` を、手元の robustive-java に切り替える（robustive-java-poc 向け）
 
-最終更新: 2026-12-16（雛形の `R` が、型の付いた `usecaseFrom` を持ち、`R.Delegates` が `DelegateProvider` でなくなったのに合わせた。D-19）
+最終更新: 2026-12-17（ライブラリの、名前から引く口 `Robustive#usecaseFrom` と `DelegateProvider` を消したのに合わせた。D-20）
 
 - 宛先: robustive-java-poc のリポジトリで作業するエージェント
 - 出した所: robustive-java のセッション（`git@github.com:Robustive/robustive-java.git`。まだ push も公開もしていない。ユーザーの手元では `robustive-java-poc` の隣の `robustive-java/`）
@@ -60,7 +60,7 @@ implementation("io.github.robustive:robustive-java:0.1.0-SNAPSHOT")
 
 ### 2.4 どのビルドを読んだかの手がかり
 
-今のライブラリの jar には、コミットやビルドの時刻が入っていない（公開の前に入れる予定）。**版の文字（`0.1.0-SNAPSHOT`）は、ビルドを見分けない。** 読んでいるソースを確かめるときは、robustive-java の側で `git log --oneline -1` を見る。この文書の中身は、`f891c15`（`DelegateProvider` を足したコミット）の時点のコードに合わせてある。
+今のライブラリの jar には、コミットやビルドの時刻が入っていない（公開の前に入れる予定）。**版の文字（`0.1.0-SNAPSHOT`）は、ビルドを見分けない。** 読んでいるソースを確かめるときは、robustive-java の側で `git log --oneline -1` を見る。この文書の中身は、D-20（名前から引く口と `DelegateProvider` を消した）の時点のコードに合わせてある。
 
 ## 3. ライブラリの使い方
 
@@ -105,7 +105,6 @@ switch (result) {
 | `Scenario<S, D>` | 振る舞いを持つ側。素のものは、委譲に回す。継いで、`next`、`entry`、`authorize`、`complete` を書いてもよい |
 | `ScenarioDelegate<S, D>` | 委譲（振る舞い）。`next(to, actor, scenario)`、`entry(course, sceneName, raw, actor, scenario)`（既定は、どの名前も `SceneNotFound`）、`authorize(actor, domain, usecase)`（既定は `true`）、`complete(result)` |
 | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`）。素のものでよければ `Scenario::new` |
-| `DelegateProvider` | ライブラリの `usecaseFrom` に渡す、委譲を作るもの（`delegateFor(domain, usecase)`）。型を確かめない口。**生成物の `R.Delegates` は、これを実装しない**（`R` の、型の付いた `usecaseFrom` に渡す。D-19） |
 | `InteractResult<S, D>` | 結果（sealed。`Success`、`Failure`）。`id()`、`domain()`、`usecase()`、`actor()`、`performedScenario()`、`startAt()`、`endAt()`、`elapsed()` |
 | `Context<S, D>` | シーンと、指示。`Context.just(scene)`、`Context.withDirective(scene, directive)` |
 | `Actor` | `isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
@@ -139,14 +138,14 @@ switch (result) {
 | --- | --- |
 | `Choreography<S, D>`（`usecase()`、`next(scene)`、`entry(course, sceneName, raw)`） | `ScenarioDelegate<S, D>`（`next(Context to, Actor actor, Scenario scenario)`、`entry(course, sceneName, raw, actor, scenario)`）。`usecase()` は無い。名前は `scenario.domain()`、`scenario.usecase()` |
 | `Scenario`（流す芯。`new Scenario()`、`run(choreography, start, actor, completion)`） | 無い。`Usecase#interactedBy(actor)` |
-| `Start.fromEntry(course, scene, raw)` | `R.usecaseFrom(domain, usecase, course, scene, raw, delegateProvider)` |
+| `Start.fromEntry(course, scene, raw)` | 生成物の `R` の `usecaseFrom(domain, usecase, course, scene, raw, delegates)`（`delegates` は `R.Delegates`）。ユースケースが決まっている所（試験など）は、`factory.usecaseFrom(course, scene, raw).set(behavior)` |
 | `Start`（シーンから） | `R.…シーン(値)` |
 | `Usecase`（名前の組の record。`entryPathOf` など） | 無い。`Usecase<S, D>` は、流せる実体。場所の文字は `Usecase.pathOf(domain, usecase, scene)`、`Usecase.entryPathOf(domain, usecase, course, sceneName)` |
 | `Result`（`Success`、`Failure`） | `InteractResult`（`Success`、`Failure`） |
 | `Completion` | 無い。`ScenarioDelegate#complete(result)`（`Scenario#complete`） |
 | `Actor#isAuthorizedTo(Usecase)` | `Actor#isAuthorizedTo(String domain, String usecase)` |
 | `NotWritten`、`FailureReason.NotWrittenYet` | `NotImplementedYet`、`FailureReason.NotImplementedYet` |
-| （無い） | `Robustive`、`Robustive.UsecaseFactory`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory`、`DelegateProvider` |
+| （無い） | `Robustive`、`Robustive.UsecaseFactory`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory` |
 | `Context`、`Scene`、`Course`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`@Omittable`、`@Discriminator`、`FailureReason`（ほかの顔ぶれ） | 同じ（パッケージだけ変わる） |
 
 ## 5. 試作で直す所（`f201670` で `robustive.*` を読んでいた所）
@@ -171,16 +170,17 @@ Choreography<?, ResponseDirective> choreography = …;       // 要求のたび�
 scenario.run(choreography, Start.fromEntry(course, scene, raw), actor, completion);
 
 // 後
-Optional<Usecase<?, ?>> usecase = R.usecaseFrom(domain, usecaseName, course, scene, raw, delegates);
+Optional<Usecase<?, ResponseDirective>> usecase =
+    R.usecaseFrom(domain, usecaseName, course, scene, raw, delegates);   // delegates は R.Delegates
 if (usecase.isEmpty()) { … }
-InteractResult<?, ?> result = usecase.get().interactedBy(actor);
+InteractResult<?, ResponseDirective> result = usecase.get().interactedBy(actor);
 ```
 
 気をつける所:
 
-- **完了のログ（`CompletionLog`）**: `Completion` を渡す口は、無い。委譲の `complete(result)` で受ける。全部のユースケースに同じログを付けるなら、委譲を包む委譲を作り、`DelegateProvider` の中で包む。
+- **完了のログ（`CompletionLog`）**: `Completion` を渡す口は、無い。委譲の `complete(result)` で受ける。全部のユースケースに同じログを付けるなら、`interactedBy` の戻りの結果（`complete` が受けるものと同じ）を、呼んだ所で扱うか、`Supplier` を 1 つずつ `ScenarioDelegateWrapper` で包む（`DelegateProvider` は、消した。1 か所で、全部の委譲を包む口は、無い）。
 - **フロントの中だけのユースケース（`FrontendOnlyChoreography`）**: `R` に登録していない名前は、`usecaseFrom` が空を返す。今は、「権限を確かめてから（だれでもない人は 401）、無いシーン（404）」の順。**同じ答えの順を保つには、登録するか、HTTP の層で先に権限を確かめるかを、決める要がある**（6 節の 2）。
-- **型を付けずに流す**: `usecaseFrom` が返すのは `Usecase<?, ?>`。結果も `InteractResult<?, ?>`。指示の型（`ResponseDirective`）で読む所は、今の `Result.Success<?, ResponseDirective>` と同じ扱いが要る。
+- **型**: `R` の `usecaseFrom` が返すのは `Usecase<?, ResponseDirective>`。結果も `InteractResult<?, ResponseDirective>`（シーンの型だけが `?`。指示の型は、残る）。
 - **流す芯の設定**: 上限と時計は、`R` のコンストラクタ（`Robustive(int stepLimit, InstantSource clock)`）で渡す。
 - **試作から動きを変えた所**: 仕様の文書の 5 節の表と、2.4 節（失敗の表）を、今の試作の試験と突き合わせる。答えが変わる所があれば、7 節のとおりに知らせる。
 

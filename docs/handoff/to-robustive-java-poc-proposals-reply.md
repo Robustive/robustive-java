@@ -1,12 +1,12 @@
 # 返事: 試作からの提案への答え（robustive-java-poc 向け）
 
-最終更新: 2026-12-16（雛形の `R` が、型の付いた `usecaseFrom` を持ち、`R.Delegates` が `DelegateProvider` でなくなったのに合わせて、3〜5 節を直した。D-19）
+最終更新: 2026-12-17（ライブラリの、名前から引く口 `Robustive#usecaseFrom` と `DelegateProvider` を消したのに合わせて、1 節、3 節、4 節を直した。試作は、5 か所を書き換える要がある。D-20）
 
 - 宛先: robustive-java-poc のリポジトリで作業する人、エージェント
 - 出どころ: robustive-java（**まだ push も公開もしていない**）
 - もとの文書: 試作の `docs/handoff/to-robustive-java.md`（写しは [from-robustive-java-poc-proposals.md](./from-robustive-java-poc-proposals.md)）
-- この文書の中身は、見本を新しい雛形に合わせたコミット（T-1.13）の時点のコードに合わせてある。正は、このリポジトリの今のコード
-- 正: このリポジトリの `docs/SPEC.md`（D-15〜D-18）
+- この文書の中身は、名前から引く口を消したコミット（T-1.14）の時点のコードに合わせてある。正は、このリポジトリの今のコード
+- 正: このリポジトリの `docs/SPEC.md`（D-15〜D-20）
 
 ## 1. 答え
 
@@ -16,12 +16,13 @@
 | 2. 型の付いた「入口から始める」口 | **入れた。** 名前は `UsecaseFactory#usecaseFrom(course, sceneName, raw)` | D-17 |
 | 3. 包む委譲の見本と、土台のクラス | **入れた。** 名前は `ScenarioDelegateWrapper` | D-18 |
 | 4 節の `.dockerignore` | **置いた**（`build/` と `.gradle/`。`.git` は、入れていない） | — |
+| （提案には無い）ライブラリの、名前から引く口 | **消した。** `Robustive#usecaseFrom` の 2 つと、`DelegateProvider` | D-20 |
 
-どれも、足しただけ。試作の今のコードは、そのままコンパイルできる。
+**最後の行で、試作の今のコードは、コンパイルできなくなる。** 書き換える所は、5 か所（3 節と 4 節）。提案 2 と 3 で、型の残る道ができたので、型の消える道を、公開の前に無くした。
 
 ## 2. 提案 1（見送り）の理由
 
-- 名前から作る口（`Robustive#usecaseFrom`）が返す `Usecase` では、アクターの型が `?` になり、`interactedBy` に、何も渡せなくなる。試作の製品のコードが通る道（Usecase API）では、守りが増えない。
+- 名前から作る口（今は、生成物の `R` の `usecaseFrom`）が返す `Usecase<?, ResponseDirective>` では、シーンの型と並んで、アクターの型も `?` になり、`interactedBy` に、何も渡せなくなる。試作の製品のコードが通る道（Usecase API）では、守りが増えない。
 - robustive-harness-ts の本物の雛形が、`Actor` のまま受ける形で、もう作られている。
 - Robustive-ts も、アクターの型を、クラスに持たせていない。
 
@@ -34,13 +35,13 @@
 public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);
 ```
 
-- 動きは、`Robustive#usecaseFrom` で作ったものと同じ（最初の 1 歩で、委譲の `entry`。コースとシーンの名前は、流したときに確かめる）。違いは、型が残ること。
-- 提案書の名前（`startingFromEntry`）とは、違う。ユーザーが、`Robustive#usecaseFrom` と揃えた。
+- 最初の 1 歩で、委譲の `entry`。コースとシーンの名前は、流したときに確かめる。`Usecase<S, D>` が返るので、型の付いた委譲を `set` できる。
+- 提案書の名前（`startingFromEntry`）とは、違う（ユーザーが決めた）。
 
-試作の試験の道具 3 か所（`Flows`、`EntryRuns`、`TransactionAcrossScenesPostgresTest`）の、未検査のキャストは、こう消せる。
+試作の試験の道具 3 か所（`Flows`、`EntryRuns`、`TransactionAcrossScenesPostgresTest`）は、こう書き換える（今の口は、消した。未検査のキャストも、要らなくなる）。
 
 ```java
-// 今
+// 今（コンパイルできなくなる）
 typed(robustive.usecaseFrom(domain, usecase, course, sceneName, raw, (d, u) -> behavior).orElseThrow().withId(RUN_ID).interactedBy(actor));
 // 後
 factory.usecaseFrom(course, sceneName, raw).set(behavior).withId(RUN_ID).interactedBy(actor);   // InteractResult<S, ResponseDirective>
@@ -55,8 +56,9 @@ public Optional<Usecase<?, ResponseDirective>> usecaseFrom(
 ```
 
 - 指示の型が残るので、Usecase API の、指示の `instanceof` は、要らなくなる。
-- **`R.Delegates` は、`DelegateProvider` を実装しなくなった**（`delegateFor` は無い。ただの record）。ライブラリの口（`Robustive#usecaseFrom(…, DelegateProvider)`）には、渡せない。ライブラリの口は、ラムダか、手で書いた `DelegateProvider` を渡す口として、残っている（委譲の型は、確かめない）。
-- 同じ名前の口が 2 つ並ぶので、6 つめの引数に、素の `null` を書くと、コンパイルの誤りになる（どちらの口か、決まらない）。
+- **ライブラリの `Robustive#usecaseFrom`（2 つ）と `DelegateProvider` は、消した**（D-20）。名前（文字）から引く口は、生成物の `R` の、上の 1 つだけ。`R.Delegates` は、ただの record（`delegateFor` は無い）。
+- 試作の `UsecaseApiEndpoint` は、`options.robustive().usecaseFrom(…, options.completion().around(options.delegates(), started))` を、`R` の `usecaseFrom(…, delegates)` に書き換える（完了のログは、4 節）。
+- 試作の手で書いた `R`（`R.Delegates implements DelegateProvider`）は、`scaffold` の `R` に切り替えるか、同じ形（`switch` で振り分けて、`factory.usecaseFrom(…).set(…)`）に書き換える。手本は、こちらの `examples/consumer/src/main/java/example/R.java`。
 
 ## 4. 提案 3: `ScenarioDelegateWrapper`
 
@@ -83,21 +85,27 @@ private static final class Logging<S extends Scene, D> extends ScenarioDelegateW
 - ライブラリが持つ理由: `entry`、`authorize`、`complete` には、既定の実装がある。手で包んで、回し忘れても、コンパイルが通る（`authorize` を忘れると、権限の確かめが、いつも通る）。ライブラリが、`ScenarioDelegate` にメソッドを足すときは、このクラスも、同じコミットで直す。
 - Robustive-ts にも、同じ名前の型が入った（1.4.0 の予定。未公開）。
 
-**気をつける所: 全部のユースケースを、1 か所で包む書き方が、変わる。** 試作の今の形（`DelegateProvider` を包む `CompletionLog#around`）は、`R.Delegates` が `DelegateProvider` でなくなるので、`scaffold` の `R.Delegates` には、そのまま使えない。今、書ける形は、2 つ。
+**気をつける所: 全部のユースケースを、1 か所で包む書き方が、無くなった。** 試作の今の形（`DelegateProvider` を包む `CompletionLog#around`）は、`DelegateProvider` を消したので、書けない。書ける形は、2 つ。
 
 ```java
-// (1) 型の付いた口。Supplier を、ユースケースごとに包む（包み忘れても、コンパイルは通る）
-new R.Delegates(new R.Delegates.Messaging(
-    () -> logging(new ListConversationsBehavior(deps), started),
-    () -> logging(new PostMessageBehavior(deps), started)));
+// (1) 委譲を包まない。interactedBy の戻りの結果で、同じ 1 行を出す（呼ぶ所は、UsecaseApiEndpoint の 1 か所）
+InteractResult<?, ResponseDirective> result =
+    options.scope().runWithAutoClose(() -> {
+      var r = usecase.interactedBy(actor);
+      CompletionLog.line(r, started).ifPresent(sink);   // line は、今も、結果と始め方だけを受ける
+      return r;
+    });
 
-// (2) ライブラリの口。手で書いた DelegateProvider を、1 か所で包む（今の試作の形。指示の型は、残らない）
-DelegateProvider wrapped = (domain, usecase) -> logging(provider.delegateFor(domain, usecase), started);
+// (2) Supplier を、ユースケースごとに、ScenarioDelegateWrapper で包む（包み忘れても、コンパイルは通る）
+new R.Delegates(new R.Delegates.Messaging(
+    () -> new Logging<>(new ListConversationsBehavior(deps), started),
+    () -> new Logging<>(new PostMessageBehavior(deps), started)));
 ```
 
-1 か所で、型の付いたまま包む口（生成物の `R.Delegates` に、全部の `Supplier` を包んだものを返すメソッドを作る）を足すかは、まだ決まっていない（こちらのユーザーに、確かめている）。決まったら、知らせる。
-
-- 見本: `examples/consumer/src/main/java/example/CompletionRecorder.java`（(1) の形）と、`Main.java` の (5)。
+- こちらの勧めは (1)。`complete(result)` に渡る結果と、`interactedBy` が返す結果は、同じもの（ライブラリは、結果を作り、`complete` を 1 回呼んでから、それを返す）。
+- (1) は、試作のコードを読んで書いた形で、試作では流していない。`complete` と違うのは、呼ばれる時（`interactedBy` が返ったあと）と、`interactedBy` が例外で抜けたとき（`complete` が投げた、`Error`）に、行が出ないこと。
+- 「1 か所で、型の付いたまま、全部の委譲を包む」口（`DelegateWrapping` と、生成物の `R.Delegates#wrappedBy`）は、案としてはあるが、足していない。(1) でも (2) でも書けない場面（`next` の前後や `authorize` に、全ユースケースで割り込む）が出たら、知らせてほしい。
+- 見本: `examples/consumer/src/main/java/example/CompletionRecorder.java`（(2) の形）と、`Main.java`。
 
 ## 5. 3 節（生成物の形）について
 
@@ -107,10 +115,10 @@ DelegateProvider wrapped = (domain, usecase) -> logging(provider.delegateFor(dom
 
 ## 6. 確かめたこと、確かめていないこと
 
-- **確かめた**: こちらの試験（根 136 件、見本 16 件。失敗 0、飛ばし 0）。
-- **確かめていない**: 試作の側で、3 節と 4 節の書き換えをして、試作の試験が通ること（試作は、読むだけで、直していない）。提案書の「Robustive-ts と見比べた」のは 1.2.0。こちらが揃えた先は 1.3.0（`usecaseFrom` と `delegateProvider`）。
+- **確かめた**: こちらの試験（根 120 件、見本 15 件。失敗 0、飛ばし 0）。
+- **確かめていない**: 試作の側で、3 節と 4 節の書き換えをして、試作の試験が通ること（試作は、読むだけで、直していない）。4 節の (1) の形。
 
 ## 7. 知らせてほしいこと
 
-- 3 節と 4 節の書き換えで、困った所。
+- 3 節と 4 節の書き換えで、困った所（特に、名前から引く口を消したことで、書けなくなったもの）。
 - `ScenarioDelegateWrapper` に、足りない口（今は、中の委譲を取り出す口を、置いていない）。
