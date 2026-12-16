@@ -1,6 +1,6 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-16（名前から作る口を `R.usecaseFrom(…)` の 1 つにまとめた（D-13）。公開の前の下書き）
+最終更新: 2026-12-16（`register` が返す型を `Robustive.UsecaseFactory` に改名した。公開の前の下書き）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。まだ push していない。ユーザーの手元では `robustive-java/`）
@@ -50,7 +50,7 @@ implementation("io.github.robustive:robustive-java:0.1.0")
 | `Actor#isAuthorizedTo(Usecase)` | `Actor#isAuthorizedTo(String domain, String usecase)`（既定は `true`） |
 | `NotWritten` | `NotImplementedYet` |
 | `FailureReason.NotWrittenYet` | `FailureReason.NotImplementedYet` |
-| （無い） | `Robustive`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>` |
+| （無い） | `Robustive`、`Scenario<S, D>`（振る舞いを持つ側）、`ScenarioFactory<S, D>`、`Robustive.UsecaseFactory<S, D>`（`register` の返り値。コースの型が受ける） |
 | `Scene`、`Course`、`Context`、`RawValues`、`RawValue`、`SceneNotFound`、`ShouldNotRunHere`、`@Omittable`、`@Discriminator`、`FailureReason`（ほかの顔ぶれ） | 同じ |
 
 シグネチャは、仕様の文書の 2 節。

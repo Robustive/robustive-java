@@ -7,14 +7,14 @@ import io.github.robustive.Usecase;
 /** sample.countdown のコース。{@code R.sample.countdown.basics.シーン(値)} */
 public final class CountdownCourses {
 
-  private final Robustive.Registration<Countdown, ResponseDirective> registration;
+  private final Robustive.UsecaseFactory<Countdown, ResponseDirective> usecaseFactory;
 
   public final Basics basics = new Basics();
   public final Alternatives alternatives = new Alternatives();
   public final Goals goals = new Goals();
 
-  public CountdownCourses(Robustive.Registration<Countdown, ResponseDirective> registration) {
-    this.registration = registration;
+  public CountdownCourses(Robustive.UsecaseFactory<Countdown, ResponseDirective> usecaseFactory) {
+    this.usecaseFactory = usecaseFactory;
   }
 
   /** basics のシーン */
@@ -22,7 +22,7 @@ public final class CountdownCourses {
     private Basics() {}
 
     public Usecase<Countdown, ResponseDirective> システムは数を減らす(long count) {
-      return registration.startingWith(new Countdown.システムは数を減らす(count));
+      return usecaseFactory.startingWith(new Countdown.システムは数を減らす(count));
     }
   }
 
@@ -31,7 +31,7 @@ public final class CountdownCourses {
     private Alternatives() {}
 
     public Usecase<Countdown, ResponseDirective> 不吉な数の場合_システムは数えるのをやめる(long count) {
-      return registration.startingWith(new Countdown.不吉な数の場合_システムは数えるのをやめる(count));
+      return usecaseFactory.startingWith(new Countdown.不吉な数の場合_システムは数えるのをやめる(count));
     }
   }
 
@@ -40,7 +40,7 @@ public final class CountdownCourses {
     private Goals() {}
 
     public Usecase<Countdown, ResponseDirective> システムは数え終わったことを伝える() {
-      return registration.startingWith(new Countdown.システムは数え終わったことを伝える());
+      return usecaseFactory.startingWith(new Countdown.システムは数え終わったことを伝える());
     }
   }
 }

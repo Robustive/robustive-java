@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（名前から作る口を、Robustive-ts 2.0.0 と同じ `R.usecaseFrom(…)` の 1 つにまとめた）
+最終更新: 2026-12-16（`register` が返す型を、`Registration` から `UsecaseFactory` に改名した）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -201,7 +201,7 @@ public abstract class Robustive {
   protected Robustive(int stepLimit, InstantSource clock);
 
   // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException。空の名前は IllegalArgumentException
-  protected final <S extends Scene, D> Registration<S, D> register(String domain, String usecase, ScenarioFactory<S, D> factory);
+  protected final <S extends Scene, D> UsecaseFactory<S, D> register(String domain, String usecase, ScenarioFactory<S, D> scenarioFactory);
 
   // 名前と、生の値から、ユースケースを作る（HTTP の層が使う。Robustive-ts 2.0.0 の usecaseFrom に当たる）。
   // ドメインかユースケースの名前が登録に無ければ、空（投げない）。コースとシーンの名前は、ここでは確かめない
@@ -211,7 +211,8 @@ public abstract class Robustive {
   public final Set<String> domains();
   public final Set<String> usecasesOf(String domain);
 
-  public static final class Registration<S extends Scene, D> {
+  // 1 つのユースケースの Usecase を作るもの（生成物が使う。ScenarioFactory は Scenario を、UsecaseFactory は Usecase を作る）
+  public static final class UsecaseFactory<S extends Scene, D> {
     public String domain();
     public String usecase();
     public Usecase<S, D> startingWith(S scene);                                   // シーンから
@@ -256,7 +257,7 @@ public final class ListConversationsCourses {
 
 - シーンの型（sealed interface と record）は、今のまま。ただし、名前の組の定数（`USECASE`）は、持たない。ドメインとユースケースの名前は、`scenario.domain()`、`scenario.usecase()` から取り、場所の文字は `Usecase.pathOf(domain, usecase, scene)` で作る。
 - `Requirements` は、全部のユースケースの `ScenarioFactory` を並べた record。`plain()`（全部、素の `Scenario`）と、ユースケースごとの `with<ドメイン>_<ユースケース>(factory)` を持つ。
-- コースの型（`<Usecase>Courses`）は、`Registration` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
+- コースの型（`<Usecase>Courses`）は、`Robustive.UsecaseFactory` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。プロダクトのアクターの型で受ける形は、決めていない。7 節）。
 - 枠の `authorize` は、`actor.isAuthorizedTo(domain, usecase)` を返す。
 - **名前から引いた `Usecase<?, ?>`（`R.usecaseFrom(…)`）には、型の付いた委譲を `set` できない**（未検査のキャストが要る）。HTTP の層から流すユースケースは、`Requirements` で、振る舞いを持つ `Scenario` の作り方を登録しておく（README の形）。

@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * 生成物の {@code R} の土台（Robustive-ts の {@code Robustive}）。ユースケースの登録と、名前からの引きと、流す設定（回数の上限、時計）を持つ。
  *
- * <p>生成物の {@code R} が、これを継ぎ、コンストラクタで、ユースケースごとに {@link #register} を呼び、返った {@link Registration}
+ * <p>生成物の {@code R} が、これを継ぎ、コンストラクタで、ユースケースごとに {@link #register} を呼び、返った {@link UsecaseFactory}
  * を、ドメインとユースケースとコースの型（補完の効く {@code R.ドメイン.ユースケース.コース.シーン(値)}）に渡す。
  *
  * <pre>{@code
@@ -38,7 +38,8 @@ public abstract class Robustive {
 
   private final int stepLimit;
   private final InstantSource clock;
-  private final Map<String, Map<String, Registration<?, ?>>> registrations = new LinkedHashMap<>();
+  private final Map<String, Map<String, UsecaseFactory<?, ?>>> usecaseFactories =
+      new LinkedHashMap<>();
 
   /** 既定の上限（{@link #DEFAULT_STEP_LIMIT}）と、系の時計で作る */
   protected Robustive() {
@@ -64,28 +65,28 @@ public abstract class Robustive {
    *
    * @param domain ドメインの名前（空にできない）
    * @param usecase ユースケースの名前（空にできない）
-   * @param factory {@link Scenario} の作り方（素の {@code Scenario} でよいときは {@code Scenario::new}）
+   * @param scenarioFactory {@link Scenario} の作り方（素の {@code Scenario} でよいときは {@code Scenario::new}）
    * @throws IllegalStateException 同じドメインとユースケースを、2 回登録した
    */
-  protected final <S extends Scene, D> Registration<S, D> register(
-      String domain, String usecase, ScenarioFactory<S, D> factory) {
+  protected final <S extends Scene, D> UsecaseFactory<S, D> register(
+      String domain, String usecase, ScenarioFactory<S, D> scenarioFactory) {
     Objects.requireNonNull(domain, "domain");
     Objects.requireNonNull(usecase, "usecase");
-    Objects.requireNonNull(factory, "factory");
+    Objects.requireNonNull(scenarioFactory, "scenarioFactory");
     if (domain.isEmpty() || usecase.isEmpty()) {
       throw new IllegalArgumentException("ドメインと、ユースケースの名前は、空にできない");
     }
-    Registration<S, D> registration =
-        new Registration<>(domain, usecase, factory, stepLimit, clock);
-    synchronized (registrations) {
-      Map<String, Registration<?, ?>> usecases =
-          registrations.computeIfAbsent(domain, key -> new LinkedHashMap<>());
+    UsecaseFactory<S, D> usecaseFactory =
+        new UsecaseFactory<>(domain, usecase, scenarioFactory, stepLimit, clock);
+    synchronized (usecaseFactories) {
+      Map<String, UsecaseFactory<?, ?>> usecases =
+          usecaseFactories.computeIfAbsent(domain, key -> new LinkedHashMap<>());
       if (usecases.containsKey(usecase)) {
         throw new IllegalStateException("同じユースケースを、2 回登録した: " + domain + "." + usecase);
       }
-      usecases.put(usecase, registration);
+      usecases.put(usecase, usecaseFactory);
     }
-    return registration;
+    return usecaseFactory;
   }
 
   /**
@@ -112,28 +113,28 @@ public abstract class Robustive {
    */
   public final Optional<Usecase<?, ?>> usecaseFrom(
       String domain, String usecase, String course, String sceneName, RawValues raw) {
-    Registration<?, ?> registration;
-    synchronized (registrations) {
-      Map<String, Registration<?, ?>> usecases = registrations.get(domain);
-      registration = usecases == null ? null : usecases.get(usecase);
+    UsecaseFactory<?, ?> usecaseFactory;
+    synchronized (usecaseFactories) {
+      Map<String, UsecaseFactory<?, ?>> usecases = usecaseFactories.get(domain);
+      usecaseFactory = usecases == null ? null : usecases.get(usecase);
     }
-    if (registration == null) {
+    if (usecaseFactory == null) {
       return Optional.empty();
     }
-    return Optional.of(registration.fromEntry(course, sceneName, raw));
+    return Optional.of(usecaseFactory.fromEntry(course, sceneName, raw));
   }
 
   /** 登録したドメインの名前（登録した順。変えられない写し） */
   public final Set<String> domains() {
-    synchronized (registrations) {
-      return Collections.unmodifiableSet(new LinkedHashSet<>(registrations.keySet()));
+    synchronized (usecaseFactories) {
+      return Collections.unmodifiableSet(new LinkedHashSet<>(usecaseFactories.keySet()));
     }
   }
 
   /** ドメインに登録したユースケースの名前（登録した順。変えられない写し）。知らないドメインなら、空 */
   public final Set<String> usecasesOf(String domain) {
-    synchronized (registrations) {
-      Map<String, Registration<?, ?>> usecases = registrations.get(domain);
+    synchronized (usecaseFactories) {
+      Map<String, UsecaseFactory<?, ?>> usecases = usecaseFactories.get(domain);
       return usecases == null
           ? Set.of()
           : Collections.unmodifiableSet(new LinkedHashSet<>(usecases.keySet()));
@@ -141,29 +142,29 @@ public abstract class Robustive {
   }
 
   /**
-   * 登録した 1 つのユースケース。{@link Usecase} を作る口（Robustive-ts の {@code CourseSelector} に当たる。コースとシーンの名前で選ぶ所は、
-   * 生成物が、型とメソッドで持つ）。
+   * 1 つのユースケースの {@link Usecase} を作るもの（{@link #register} が返す。{@link Scenario} を作る {@link ScenarioFactory}
+   * と対になる）。Robustive-ts の {@code CourseSelector} に当たる（コースとシーンの名前で選ぶ所は、生成物が、型とメソッドで持つ）。
    *
    * @param <S> ユースケースのシーンの型
    * @param <D> 指示の型
    */
-  public static final class Registration<S extends Scene, D> {
+  public static final class UsecaseFactory<S extends Scene, D> {
 
     private final String domain;
     private final String usecase;
-    private final ScenarioFactory<S, D> factory;
+    private final ScenarioFactory<S, D> scenarioFactory;
     private final int stepLimit;
     private final InstantSource clock;
 
-    private Registration(
+    private UsecaseFactory(
         String domain,
         String usecase,
-        ScenarioFactory<S, D> factory,
+        ScenarioFactory<S, D> scenarioFactory,
         int stepLimit,
         InstantSource clock) {
       this.domain = domain;
       this.usecase = usecase;
-      this.factory = factory;
+      this.scenarioFactory = scenarioFactory;
       this.stepLimit = stepLimit;
       this.clock = clock;
     }
@@ -191,8 +192,8 @@ public abstract class Robustive {
       return Usecase.fromEntry(this, course, sceneName, raw);
     }
 
-    ScenarioFactory<S, D> factory() {
-      return factory;
+    ScenarioFactory<S, D> scenarioFactory() {
+      return scenarioFactory;
     }
 
     int stepLimit() {

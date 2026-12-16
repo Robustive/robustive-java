@@ -39,8 +39,8 @@ public final class R extends Robustive {
     }
 
     public Requirements withMessaging_listConversations(
-        ScenarioFactory<ListConversations, ResponseDirective> factory) {
-      return new Requirements(factory);
+        ScenarioFactory<ListConversations, ResponseDirective> scenarioFactory) {
+      return new Requirements(scenarioFactory);
     }
   }
 

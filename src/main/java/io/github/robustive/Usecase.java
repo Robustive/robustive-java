@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
  * {@code R.ドメイン.ユースケース.コース.シーン(値)} が返す、1 回分のユースケース（Robustive-ts の {@code Usecase}。実体は {@code
  * UsecaseImple}）。{@link #interactedBy} で流す。
  *
- * <p>作るのは、{@link Robustive.Registration#startingWith}（シーンから）と {@link Robustive#usecaseFrom}（名前と生の値から。入口から）
+ * <p>作るのは、{@link Robustive.UsecaseFactory#startingWith}（シーンから）と {@link Robustive#usecaseFrom}（名前と生の値から。入口から）
  * だけ。作るたびに、新しい id（{@link UUID}）と、新しい {@link Scenario} を持つ。決まった id で流すときは {@link #withId}。
  *
  * <p>{@link #interactedBy} は、いつも、始めのシーン（か入口）から流す。1 つを 2 回流してもよい（実行の状態を、持ち越さない）。
@@ -38,7 +38,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class Usecase<S extends Scene, D> {
 
-  private final Robustive.Registration<S, D> registration;
+  private final Robustive.UsecaseFactory<S, D> usecaseFactory;
   private final String id;
   private final Scenario<S, D> scenario;
 
@@ -55,13 +55,13 @@ public final class Usecase<S extends Scene, D> {
   private ScenarioDelegate<S, D> setDelegate;
 
   private Usecase(
-      Robustive.Registration<S, D> registration,
+      Robustive.UsecaseFactory<S, D> usecaseFactory,
       String id,
       S initialScene,
       String course,
       String sceneName,
       RawValues raw) {
-    this.registration = registration;
+    this.usecaseFactory = usecaseFactory;
     this.id = Objects.requireNonNull(id, "id");
     this.initialScene = initialScene;
     this.course = course;
@@ -69,23 +69,28 @@ public final class Usecase<S extends Scene, D> {
     this.raw = raw;
     this.scenario =
         Objects.requireNonNull(
-            registration.factory().create(registration.domain(), registration.usecase(), id),
+            usecaseFactory
+                .scenarioFactory()
+                .create(usecaseFactory.domain(), usecaseFactory.usecase(), id),
             "ScenarioFactory が null を返した");
   }
 
   /** シーンから始める */
   static <S extends Scene, D> Usecase<S, D> startingWith(
-      Robustive.Registration<S, D> registration, S scene) {
+      Robustive.UsecaseFactory<S, D> usecaseFactory, S scene) {
     Objects.requireNonNull(scene, "scene");
     return new Usecase<>(
-        registration, newId(), scene, Scene.courseOf(scene).name(), Scene.nameOf(scene), null);
+        usecaseFactory, newId(), scene, Scene.courseOf(scene).name(), Scene.nameOf(scene), null);
   }
 
   /** 入口から始める */
   static <S extends Scene, D> Usecase<S, D> fromEntry(
-      Robustive.Registration<S, D> registration, String course, String sceneName, RawValues raw) {
+      Robustive.UsecaseFactory<S, D> usecaseFactory,
+      String course,
+      String sceneName,
+      RawValues raw) {
     return new Usecase<>(
-        registration,
+        usecaseFactory,
         newId(),
         null,
         Objects.requireNonNull(course, "course"),
@@ -104,12 +109,12 @@ public final class Usecase<S extends Scene, D> {
 
   /** ドメインの名前（Robustive-ts の {@code Usecase.domain}） */
   public String domain() {
-    return registration.domain();
+    return usecaseFactory.domain();
   }
 
   /** ユースケースの名前（Robustive-ts の {@code Usecase.name}） */
   public String name() {
-    return registration.usecase();
+    return usecaseFactory.usecase();
   }
 
   /** 始めのコースの名前（Robustive-ts の {@code Usecase.course}）。入口からなら、外から来たまま（確かめていない） */
@@ -132,7 +137,7 @@ public final class Usecase<S extends Scene, D> {
    * は、変わらない。
    */
   public Usecase<S, D> withId(String id) {
-    Usecase<S, D> copy = new Usecase<>(registration, id, initialScene, course, sceneName, raw);
+    Usecase<S, D> copy = new Usecase<>(usecaseFactory, id, initialScene, course, sceneName, raw);
     if (setDelegate != null) {
       copy.set(setDelegate);
     }
@@ -172,7 +177,7 @@ public final class Usecase<S extends Scene, D> {
    */
   public InteractResult<S, D> interactedBy(Actor actor) {
     Objects.requireNonNull(actor, "actor");
-    InstantSource clock = registration.clock();
+    InstantSource clock = usecaseFactory.clock();
     Instant startAt = clock.instant();
     long began = System.nanoTime();
     List<Context<S, D>> performed = new ArrayList<>();
@@ -218,7 +223,7 @@ public final class Usecase<S extends Scene, D> {
 
   /** 流して、通ったコンテキストを {@code performed} に足す。成功なら {@code null}、失敗なら、その種類 */
   private FailureReason walk(Actor actor, List<Context<S, D>> performed) {
-    int stepLimit = registration.stepLimit();
+    int stepLimit = usecaseFactory.stepLimit();
     try {
       if (!scenario.authorize(actor)) {
         return new FailureReason.NotAuthorized();

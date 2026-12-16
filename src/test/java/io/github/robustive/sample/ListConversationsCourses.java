@@ -7,14 +7,14 @@ import io.github.robustive.Usecase;
 /** messaging.listConversations のコース。{@code R.messaging.listConversations.basics.シーン(値)} */
 public final class ListConversationsCourses {
 
-  private final Robustive.Registration<ListConversations, ResponseDirective> registration;
+  private final Robustive.UsecaseFactory<ListConversations, ResponseDirective> usecaseFactory;
 
   public final Basics basics = new Basics();
   public final Goals goals = new Goals();
 
   public ListConversationsCourses(
-      Robustive.Registration<ListConversations, ResponseDirective> registration) {
-    this.registration = registration;
+      Robustive.UsecaseFactory<ListConversations, ResponseDirective> usecaseFactory) {
+    this.usecaseFactory = usecaseFactory;
   }
 
   /** basics のシーン */
@@ -22,12 +22,12 @@ public final class ListConversationsCourses {
     private Basics() {}
 
     public Usecase<ListConversations, ResponseDirective> ユーザは会話の一覧を開く() {
-      return registration.startingWith(new ListConversations.ユーザは会話の一覧を開く());
+      return usecaseFactory.startingWith(new ListConversations.ユーザは会話の一覧を開く());
     }
 
     public Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
         AccountId accountId) {
-      return registration.startingWith(new ListConversations.システムは参加している会話の一覧を取得する(accountId));
+      return usecaseFactory.startingWith(new ListConversations.システムは参加している会話の一覧を取得する(accountId));
     }
   }
 
@@ -37,11 +37,11 @@ public final class ListConversationsCourses {
 
     public Usecase<ListConversations, ResponseDirective> システムは会話の一覧を表示する(
         java.util.List<ConversationSummary> conversations) {
-      return registration.startingWith(new ListConversations.システムは会話の一覧を表示する(conversations));
+      return usecaseFactory.startingWith(new ListConversations.システムは会話の一覧を表示する(conversations));
     }
 
     public Usecase<ListConversations, ResponseDirective> サインインしていない場合_システムはサインインを求める() {
-      return registration.startingWith(new ListConversations.サインインしていない場合_システムはサインインを求める());
+      return usecaseFactory.startingWith(new ListConversations.サインインしていない場合_システムはサインインを求める());
     }
   }
 }
