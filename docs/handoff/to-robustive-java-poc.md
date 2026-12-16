@@ -100,7 +100,7 @@ switch (result) {
 | 型 | 役 |
 | --- | --- |
 | `Robustive` | `R` の親。`register(domain, usecase, scenarioFactory)`（生成物が呼ぶ）、`usecaseFrom(…)`、`domains()`、`usecasesOf(domain)` |
-| `Robustive.UsecaseFactory<S, D>` | `register` の返り値。1 つのユースケースの `Usecase` を作る（`startingWith(scene)`）。生成物のコースの型が使う |
+| `Robustive.UsecaseFactory<S, D>` | `register` の返り値。1 つのユースケースの `Usecase` を作る（シーンから `startingWith(scene)`、生の値から `usecaseFrom(course, sceneName, raw)`。どちらも型が残る）。生成物のコースの型が使う |
 | `Usecase<S, D>` | 流せる実体。`set(delegate)`、`interactedBy(actor)`、`interactedByAsync(actor)`、`withId(id)`、`id()`、`domain()`、`name()`、`course()`、`scene()`、`startsFromEntry()` |
 | `Scenario<S, D>` | 振る舞いを持つ側。素のものは、委譲に回す。継いで、`next`、`entry`、`authorize`、`complete` を書いてもよい |
 | `ScenarioDelegate<S, D>` | 委譲（振る舞い）。`next(to, actor, scenario)`、`entry(course, sceneName, raw, actor, scenario)`（既定は、どの名前も `SceneNotFound`）、`authorize(actor, domain, usecase)`（既定は `true`）、`complete(result)` |

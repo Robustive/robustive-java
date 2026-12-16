@@ -9,7 +9,9 @@
  *       io.github.robustive.Scenario} の作り方（{@link io.github.robustive.ScenarioFactory}）を登録する。
  *   <li>{@code R.ドメイン.ユースケース.コース.シーン(値)} で、{@link io.github.robustive.Usecase} を得る（呼ぶたびに、新しい id と、新しい
  *       {@link io.github.robustive.Scenario}）。外から来た名前と生の値からは、{@link io.github.robustive.Robustive#usecaseFrom}（入口から。
- *       知らないドメインかユースケースなら、空）。
+ *       知らないドメインかユースケースなら、空）。ユースケースが型で決まっている所（{@link io.github.robustive.Robustive#register}
+ *       の結果を持つ所）では、{@link io.github.robustive.Robustive.UsecaseFactory#usecaseFrom}（コースとシーンの名前と生の値から。入口から。
+ *       型の付いた {@code Usecase<S, D>} が返り、型の付いた委譲を {@link io.github.robustive.Usecase#set} できる）。
  *   <li>振る舞い（{@link io.github.robustive.ScenarioDelegate}）は、{@link io.github.robustive.Scenario} を継いだクラスが持つか、流す前に
  *       {@link io.github.robustive.Usecase#set} で渡す。名前から作るときは、{@link io.github.robustive.DelegateProvider}（生成物の
  *       {@code R.Delegates}）を {@code usecaseFrom} に渡してもよい（Robustive-ts 1.3.0 の {@code delegateProvider}。こちらは、名前が

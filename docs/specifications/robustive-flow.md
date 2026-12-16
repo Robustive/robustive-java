@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-16（3 節: `Requirements` と `Delegates` を、ドメインごとに入れ子の形に直した。D-15）
+最終更新: 2026-12-16（2.8 節: `UsecaseFactory#usecaseFrom` を足した。D-17）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12
@@ -223,6 +223,7 @@ public abstract class Robustive {
     public String domain();
     public String usecase();
     public Usecase<S, D> startingWith(S scene);                                   // シーンから
+    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);   // 生の値から（入口から）。型が残る。D-17
   }
 }
 ```

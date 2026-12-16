@@ -13,8 +13,9 @@ import java.util.concurrent.CompletableFuture;
  * {@code R.ドメイン.ユースケース.コース.シーン(値)} が返す、1 回分のユースケース（Robustive-ts の {@code Usecase}。実体は {@code
  * UsecaseImple}）。{@link #interactedBy} で流す。
  *
- * <p>作るのは、{@link Robustive.UsecaseFactory#startingWith}（シーンから）と {@link Robustive#usecaseFrom}（名前と生の値から。入口から）
- * だけ。作るたびに、新しい id（{@link UUID}）と、新しい {@link Scenario} を持つ。決まった id で流すときは {@link #withId}。
+ * <p>作るのは、{@link Robustive.UsecaseFactory#startingWith}（シーンから）と、{@link Robustive.UsecaseFactory#usecaseFrom}
+ * （コースとシーンの名前と生の値から。入口から。型の付いた {@code Usecase<S, D>} が返る）と、{@link Robustive#usecaseFrom}（ドメインと
+ * ユースケースの名前も含めて、名前と生の値から。入口から。{@code Usecase<?, ?>} が返る）だけ。作るたびに、新しい id（{@link UUID}）と、新しい {@link Scenario} を持つ。決まった id で流すときは {@link #withId}。
  *
  * <p>{@link #interactedBy} は、いつも、始めのシーン（か入口）から流す。1 つを 2 回流してもよい（実行の状態を、持ち越さない）。
  *

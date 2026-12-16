@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-16（D-16: アクターの型引数は、足さない）
+最終更新: 2026-12-16（D-17: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にする）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -222,6 +222,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: 枠を持たない利用者は、振る舞いごとに `instanceof` を書く。違うアクターを渡した誤りは、流したときに分かる。
 - **測っていないもの**: なし。
 - 覆す条件: 枠を使わずに、手で委譲を書く利用者が出て、アクターの取り違えが、実際に起きたとき。
+
+### D-17: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にする（試作からの提案 2）
+
+- 日付: 2026-12-16
+- 決定: `Robustive.UsecaseFactory<S, D>` に、公開の `Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw)` を置く（今の、パッケージの中だけの `fromEntry` を、公開にして、名前を変える）。動きは、`Robustive#usecaseFrom` で作った `Usecase` と同じ（入口から始める。コースとシーンの名前は、作るときには確かめず、流したときの失敗 `NoSuchScene` になる。D-13）。`Robustive#usecaseFrom`（名前が全部、文字の口）は、残す。
+- 理由: ユースケースが、コンパイルのときに決まっている所（`register` の結果を持つ所）で、入口から流すと、型（`S`、`D`）が残る。試作の試験の道具の、未検査のキャストが消える。生成物の `R` が、ドメインとユースケースの名前で振り分けたあと、型の付いたまま、委譲を `set` できる（ライブラリの中の未検査のキャストを通らず、指示の型 `D` が、全部のユースケースで同じなら、振り分けの外まで残る）。名前は、ユーザーが決めた（`Robustive#usecaseFrom` と揃える）。
+- 却下した案: 名前を `startingFromEntry`（`startingWith` と対になるが、`usecaseFrom` と揃わない）。`Robustive#usecaseFrom` に、型の引数を付ける（呼ぶ側が型を言い張るだけで、守りが増えない）。`Class` の印を渡して、実行時に確かめる（`register` のシグネチャが変わる）。見送る。
+- 代償: 公開のメソッドが 1 つ増える。今の雛形のコースの型は、`UsecaseFactory` を `private` で持つので、`R.ドメイン.ユースケース` からは、呼べない（雛形の側の直しが要る）。
+- **測っていないもの**: 生成物の `R` に、型の付いた振り分けを作る形が、robustive-harness-ts の道具で、作りやすいか。
+- 覆す条件: なし（足すだけ）。
 
 ## 5. 未決事項
 

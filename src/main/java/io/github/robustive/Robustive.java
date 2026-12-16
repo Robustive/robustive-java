@@ -120,7 +120,7 @@ public abstract class Robustive {
   public final Optional<Usecase<?, ?>> usecaseFrom(
       String domain, String usecase, String course, String sceneName, RawValues raw) {
     return usecaseFactoryOf(domain, usecase)
-        .map(usecaseFactory -> usecaseFactory.fromEntry(course, sceneName, raw));
+        .map(usecaseFactory -> usecaseFactory.usecaseFrom(course, sceneName, raw));
   }
 
   /**
@@ -233,8 +233,29 @@ public abstract class Robustive {
       return Usecase.startingWith(this, scene);
     }
 
-    /** 入口から始める {@link Usecase} を作る（{@link Robustive#usecaseFrom} が使う）。名前は、ここでは確かめない */
-    Usecase<S, D> fromEntry(String course, String sceneName, RawValues raw) {
+    /**
+     * コースとシーンの名前と生の値から、入口から始める {@link Usecase} を作る。呼ぶたびに、新しい id と、新しい {@link Scenario}。決まった id で
+     * 流すときは、返った {@code Usecase} の {@link Usecase#withId}。
+     *
+     * <p>{@link #startingWith} との違い: シーン（record）からではなく、外から来た名前と生の値（{@link RawValues}）から始める。流したときの最初の
+     * 1 歩で、委譲の {@link ScenarioDelegate#entry} が呼ばれ、生の値を確かめて、始めのシーンを作る（{@link Usecase#startsFromEntry()} が
+     * {@code true}）。
+     *
+     * <p>{@link Robustive#usecaseFrom(String, String, String, String, RawValues)} との違い: ユースケースが型で決まっている（{@link
+     * Robustive#register} の結果を持つ所で呼ぶ）ので、{@code Usecase<?, ?>} でなく {@code Usecase<S, D>} が返り、型の付いた委譲を
+     * {@link Usecase#set} できる（未検査のキャストが要らない）。ドメインとユースケースの名前で引かないので、空を返すことは無い。流したときの動きは、
+     * 同じ名前と生の値で {@link Robustive#usecaseFrom(String, String, String, String, RawValues)} が作ったものと同じ。
+     *
+     * <p>コースとシーンの名前は、ここでは確かめない。入口の無い名前は、流したときに、振る舞いの {@link ScenarioDelegate#entry} が {@link
+     * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる。
+     *
+     * @param course 始めのコースの名前（外から来たまま。確かめない）
+     * @param sceneName 入口のシーンの名前（外から来たまま。確かめない）
+     * @param raw 本文の生の値
+     * @throws NullPointerException {@code course}、{@code sceneName}、{@code raw} のどれかが {@code null}。登録した {@link
+     *     ScenarioFactory} が {@code null} を返した
+     */
+    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw) {
       return Usecase.fromEntry(this, course, sceneName, raw);
     }
 
@@ -244,7 +265,7 @@ public abstract class Robustive {
      */
     Usecase<S, D> fromEntry(
         String course, String sceneName, RawValues raw, DelegateProvider delegateProvider) {
-      Usecase<S, D> created = fromEntry(course, sceneName, raw);
+      Usecase<S, D> created = usecaseFrom(course, sceneName, raw);
       ScenarioDelegate<?, ?> provided =
           Objects.requireNonNull(
               delegateProvider.delegateFor(domain, usecase),
