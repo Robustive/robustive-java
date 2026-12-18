@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-18（D-22: 確かめる関数の名前は `Authorizer#canAuthorize(actor, course, sceneName)`。残りのシグネチャは未決（5 節の 10、11））
+最終更新: 2026-12-19（D-22: `register` は、4 引数（`Authorizer` が必須）だけにする。残りは、5 節の 10、11）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -276,7 +276,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-22: 権限の表と `kind` は、生成物が持つ。`register` に、確かめる関数を渡し、ライブラリが AND を取る
 
 - 日付: 2026-12-18
-- 決定: ライブラリは、アクターの `kind` も、表の形も、知らない。生成物（雛形）が、`kind`（enum）と、表（種別 → コースごとの、入口のシーン）を持ち、ユースケースを `register` するときに、「このアクターが、このコースのこのシーンから、始めてよいか」を確かめる関数を渡す。ライブラリは、流す頭で、その関数と、委譲の `authorize` の両方を呼び、AND を取る（委譲は、表の拒否を、覆せない）。関数の型は `Authorizer`、メソッドは `boolean canAuthorize(Actor actor, String course, String sceneName)`（ユーザーが決めた）。`register` の形は、5 節の 11。**実装は、まだしない**（D-21）。
+- 決定: ライブラリは、アクターの `kind` も、表の形も、知らない。生成物（雛形）が、`kind`（enum）と、表（種別 → コースごとの、入口のシーン）を持ち、ユースケースを `register` するときに、「このアクターが、このコースのこのシーンから、始めてよいか」を確かめる関数を渡す。ライブラリは、流す頭で、その関数と、委譲の `authorize` の両方を呼び、AND を取る（委譲は、表の拒否を、覆せない）。関数の型は `Authorizer`、メソッドは `boolean canAuthorize(Actor actor, String course, String sceneName)`（ユーザーが決めた）。`register` は、4 引数（`register(domain, usecase, scenarioFactory, authorizer)`）だけにし、3 引数の形は消す（ユーザーが決めた、2026-12-19。書き忘れを、コンパイルで止める。Robustive-ts が、表を必須にしたのと同じ。だれでも通すときは、`(actor, course, sceneName) -> true` と書く。「だれでも通す」の定数は、置かない。要ると分かったら、足す）。**実装は、まだしない**（D-21）。
 - 理由: `Usecase` は、必ず `register` の結果から作られるので、どの道（`R.…シーン(値)`、`R` の `usecaseFrom`、`UsecaseFactory` を直に）で流しても、表が効く。`kind` を enum のままにできる。
 - 却下した案: (i) ライブラリの `Actor` に `String kind()` を足し、`register` に表を渡す（Robustive-ts と同じ作り。`kind` が文字になり、表の形が、公開の型になる）。(ii) 生成物の `R` が、委譲を、表を引く包みでくるむ（足すものは最小。`R` の `usecaseFrom` を通らない道には、表が効かない）。
 - 代償: 公開の型が 1 つ増える（Robustive-ts には無い型）。`register` の引数が増え、雛形の `R` が変わる。
@@ -298,7 +298,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [ ] 8. 入口から始めて、権限で拒否されたときの、通ったシーンの並び（D-21）。Java は、値を確かめる前に、シーンの record を作れない。案: 並びは `[goal]` だけにし、始めようとした名前は、別に持つ（`entry` を先に呼ぶ案は、権限の無い相手に、値の確かめが先に走るので、勧めない）。robustive-harness-ts の検査は、この形で通る、とのこと（2026-12-18。robustive-ts のセッション経由の、又聞き。検査は、通った並びを見ず、定義と、ソースから読んだ線を比べる。要るのは、入口 X の行き先を書く場所が、ソースの上で X に結びついていること）。robustive-harness-ts からも、同じ返事が直に来た（[handoff/to-robustive-harness-ts-authorization.md](./handoff/to-robustive-harness-ts-authorization.md) の 5 節）。
 - [x] 9. `kind` と、権限の表の置き場 → D-22。
 - [ ] 10. `Actor#isAuthorizedTo` を消すか（D-21。Robustive-ts 1.5.0 は、消した）。
-- [ ] 11. 足す口の名前とシグネチャ（D-21）: `ScenarioDelegate#authorize(actor, domain, usecase, course, sceneName)`、`ScenarioDelegate#unauthorized(course, sceneName, actor, scenario)`、`InteractResult.Success` の印 `unauthorized`。8〜10 が決まってから。 決まったもの: 確かめる関数は `Authorizer#canAuthorize(actor, course, sceneName)`（D-22）。残り: `register` の 3 引数の形を残すか、`unauthorized` の引数の順、結果の印。
+- [ ] 11. 足す口の名前とシグネチャ（D-21）: `ScenarioDelegate#authorize(actor, domain, usecase, course, sceneName)`、`ScenarioDelegate#unauthorized(course, sceneName, actor, scenario)`、`InteractResult.Success` の印 `unauthorized`。8〜10 が決まってから。 決まったもの: 確かめる関数は `Authorizer#canAuthorize(actor, course, sceneName)`（D-22）。`register` は、4 引数だけ（D-22）。残り: `authorize` の 5 引数、`unauthorized` の引数の順、結果の印。
 
 ---
 
