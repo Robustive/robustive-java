@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-19（D-22: `register` は、4 引数（`Authorizer` が必須）だけにする。残りは、5 節の 10、11）
+最終更新: 2026-12-19（D-23: `Actor#isAuthorizedTo` を消す。残りは、5 節の 8、11）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -284,6 +284,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 追記（2026-12-18）: Robustive-ts が、開始のルールを変えた（先方の `614cbe8`。開始のシーンは、その `kind` が必ず挙げていること。途中で着いたシーンは、`kind` の鍵があるかだけ）。Java は、ルールが生成物の関数の中にあり、ライブラリが関数を呼ぶのは、流す頭の 1 回（始めのシーンの名前で）だけなので、ライブラリの形は、変わらない。表に、フロントが始めるシーンも入るので、雛形の枠の `entry` が知る「外から受けるシーン」の一覧とは、別のものになる。
 - 覆す条件: robustive-harness-ts の側で、関数を生成物として作れない事情が出たとき。
 
+### D-23: `Actor#isAuthorizedTo` を消す
+
+- 日付: 2026-12-19
+- 決定: `Actor#isAuthorizedTo(String domain, String usecase)` を消す。`Actor` は、印だけの interface になる。権限を確かめる口は、`Authorizer`（D-22）と、委譲の `authorize` の 2 つ。**実装は、まだしない**（D-21。ほかの変更と、同じ回に入れる）。
+- 理由: Robustive-ts 1.5.0 が消した。役目は、`Authorizer` に移る。残すと、既定が `true` で、ライブラリは呼ばず、だれが呼ぶかも決まっていない口が残る。
+- 却下した案: 残す（今のコードが、そのまま動く。権限を確かめる口が、3 つ並ぶ）。
+- 代償: 試作の手書きのアクターと、雛形の枠・`FrontendOnlyDelegate`（どちらも、今これを呼んでいる）を、直す要がある。robustive-harness-ts は、「消して困らない」と返事した。生成物は、アクターから種別を取る口を、プロダクトのアクターの型に、約束として置くことになる。
+- **測っていないもの**: 試作と雛形の側の、直しの量。
+- 覆す条件: なし（足し直すのは、壊さない）。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -297,7 +307,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 7. M1 の完了条件 → D-9。
 - [ ] 8. 入口から始めて、権限で拒否されたときの、通ったシーンの並び（D-21）。Java は、値を確かめる前に、シーンの record を作れない。案: 並びは `[goal]` だけにし、始めようとした名前は、別に持つ（`entry` を先に呼ぶ案は、権限の無い相手に、値の確かめが先に走るので、勧めない）。robustive-harness-ts の検査は、この形で通る、とのこと（2026-12-18。robustive-ts のセッション経由の、又聞き。検査は、通った並びを見ず、定義と、ソースから読んだ線を比べる。要るのは、入口 X の行き先を書く場所が、ソースの上で X に結びついていること）。robustive-harness-ts からも、同じ返事が直に来た（[handoff/to-robustive-harness-ts-authorization.md](./handoff/to-robustive-harness-ts-authorization.md) の 5 節）。
 - [x] 9. `kind` と、権限の表の置き場 → D-22。
-- [ ] 10. `Actor#isAuthorizedTo` を消すか（D-21。Robustive-ts 1.5.0 は、消した）。
+- [x] 10. `Actor#isAuthorizedTo` を消すか → D-23（消す）。
 - [ ] 11. 足す口の名前とシグネチャ（D-21）: `ScenarioDelegate#authorize(actor, domain, usecase, course, sceneName)`、`ScenarioDelegate#unauthorized(course, sceneName, actor, scenario)`、`InteractResult.Success` の印 `unauthorized`。8〜10 が決まってから。 決まったもの: 確かめる関数は `Authorizer#canAuthorize(actor, course, sceneName)`（D-22）。`register` は、4 引数だけ（D-22）。残り: `authorize` の 5 引数、`unauthorized` の引数の順、結果の印。
 
 ---
