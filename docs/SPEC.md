@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-19（5 節の 8: 入口から拒否されたときは、`entry` を先に呼んで、並びを `[X, goal]` にする。`entry` が失敗したときの扱いは未決）
+最終更新: 2026-12-19（D-25: 権限まわりの形が決まった。入口から始めたときは、`entry` → 権限の順。実装は、robustive-harness-ts と時を合わせてから）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -304,6 +304,45 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: なし。
 - 覆す条件: なし。
 
+### D-25: 権限まわりの形（`entry` を先に呼び、拒否されたら `[X, goal]`。`entry` の失敗は、そのまま返す）
+
+- 日付: 2026-12-19
+- 決定: D-21〜D-24 をまとめた、公開の形と、流す頭の順。**実装は、まだしない**（D-21。robustive-harness-ts と、入れる時を合わせる）。
+
+  ```java
+  @FunctionalInterface
+  public interface Authorizer { boolean canAuthorize(Actor actor, String course, String sceneName); }   // D-22
+
+  public interface Actor {}                                                                             // D-23
+
+  // Robustive（3 引数の register は、消す。D-22）
+  protected final <S extends Scene, D> UsecaseFactory<S, D> register(
+      String domain, String usecase, ScenarioFactory<S, D> scenarioFactory, Authorizer authorizer);
+
+  // ScenarioDelegate<S, D>（ScenarioDelegateWrapper と Scenario にも、同じ口）
+  Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario);                                          // 変えない
+  default Context<S, D> entry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario);   // 順を変える。D-24
+  default boolean authorize(Actor actor, String domain, String usecase, String course, String sceneName);              // 既定は true
+  default Context<S, D> unauthorized(Actor actor, String course, String sceneName, Scenario<S, D> scenario);           // 既定は null
+  default void complete(InteractResult<S, D> result);                                                                  // 変えない
+
+  // InteractResult.Success<S, D>
+  boolean unauthorized();   // 拒否されて、goal で終えたとき true
+  ```
+
+  流す頭の順:
+  1. 始めのシーン X を決める。シーンから始めたときは、そのシーン。入口から始めたときは、委譲の `entry` を呼ぶ（**権限の確かめより先**）。`entry` が失敗したら（知らない名前、値が壊れている、投げた）、権限を確かめずに、その失敗（`Failure`。今と同じ種類）を返す。
+  2. `authorizer.canAuthorize(actor, course, sceneName)` と、`authorize(actor, domain, usecase, course, sceneName)` の AND（先が false なら、あとは呼ばない）。
+  3. 通れば、X から、今までどおり進む。
+  4. 通らなければ、`unauthorized(actor, course, sceneName, scenario)` を呼ぶ。goal（コースが goals のシーン）を返したら、`Success`（`unauthorized() == true`）で、通った並びは `[X, goal]`。null か、goal でないものなら、`Failure(NotAuthorized)`。
+  5. どの場合も、`complete` は、ちょうど 1 回。
+- 理由: 通った並びを、Robustive-ts 1.5.0 と同じ `[始めようとしたシーン, goal]` にする（ユーザーが決めた）。Java は、値を確かめる前にシーンの record を作れないので、`entry` を、権限の確かめより先に呼ぶ。`entry` の失敗は、そのまま返す（ユーザーが決めた。仕組みが単純）。
+- 却下した案: 並びは `[goal]` だけ（権限の無い相手の値に触らないが、TS と並びが揃わない）。`entry` が失敗しても、権限の答えを先にする（「拒否が先」を保てるが、仕組みが込み入る）。
+- 代償: (1) 権限の無い相手にも、`entry`（値の確かめと、手で書いた入口の処理）が走る。(2) 権限の無い相手にも、名前の有無と、値の形が合っているかが、答えから分かる。(3) **今の動きから変わる**: 今は、権限の無い相手には、名前や値に関わらず、拒否（`NotAuthorized`）が先。これからは、知らない名前は `NoSuchScene`、壊れた値は値の失敗が先。雛形の `FrontendOnlyDelegate`（`entry` を書かない）は、権限の無い相手にも `NoSuchScene` になる。(4) 値が壊れているとき、Robustive-ts は `[X, goal]`（値を確かめない）、Java は値の失敗。
+- こちらで決めた細かい所（公開でない）: 2 と 4 に渡す名前は、入口から始めたときは、外から来たコースとシーンの名前（`entry` が返したシーンの名前ではない）。`Failure(NotAuthorized)` のときの通った並びは、`[X]`（今は、空）。始めようとした名前は、結果には足さない（X が並びに入る。`Usecase#course()`／`scene()` でも読める）。
+- **測っていないもの**: この形を、コンパイルも、実行もしていない。試作の、TypeScript と Java を比べる試験が、「拒否が先」の順を見ているか。`unauthorized` が投げたときの扱い（実装のときに決めて、ここに書く）。
+- 覆す条件: 権限の無い相手に `entry` が走ることが、利用側で困ると分かったとき（「権限の答えを先にする」案に戻す。公開の型は、変わらない）。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -315,10 +354,10 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 5. `NotImplementedYet` の形 → D-8。
 - [x] 6. 試作の切り替えの時期 → D-9。
 - [x] 7. M1 の完了条件 → D-9。
-- [ ] 8. 入口から始めて、権限で拒否されたときの、通ったシーンの並び（D-21）。**決まったこと（ユーザー、2026-12-19）: `entry` を先に呼んで、始めようとしたシーン X を作ってから、権限を確かめる。並びは、Robustive-ts と同じ `[X, goal]`。** 見送った案: 並びは `[goal]` だけ（権限の無い相手の値に触らないが、TS と並びが揃わない）。代償: 権限の無い相手にも、`entry`（値の確かめと、手で書いた入口の処理）が走る。**残り: `entry` が失敗したとき（知らない名前、値が壊れている）に、権限の無い相手へ、どちらを返すか。** 決まったら、決定記録に移す。
+- [x] 8. 入口から始めて、権限で拒否されたときの並び → D-25（`entry` を先に呼んで `[X, goal]`。`entry` の失敗は、そのまま返す）。
 - [x] 9. `kind` と、権限の表の置き場 → D-22。
 - [x] 10. `Actor#isAuthorizedTo` を消すか → D-23（消す）。
-- [ ] 11. 足す口の名前とシグネチャ（D-21）: `ScenarioDelegate#authorize(actor, domain, usecase, course, sceneName)`、`ScenarioDelegate#unauthorized(actor, course, sceneName, scenario)`、`InteractResult.Success` の印 `unauthorized`。8〜10 が決まってから。 決まったもの: 確かめる関数は `Authorizer#canAuthorize(actor, course, sceneName)`（D-22）。`register` は、4 引数だけ（D-22）。`unauthorized` の引数の順は、Robustive-ts と同じ `unauthorized(actor, course, sceneName, scenario)`（ユーザーが決めた、2026-12-19。原則は、TS に揃える）。`authorize` は `authorize(actor, domain, usecase, course, sceneName)`（TS と同じ順）。残り: 結果の印、始めようとした名前の読み方（8 と合わせて）。
+- [x] 11. 足す口の名前とシグネチャ → D-25。
 
 ---
 

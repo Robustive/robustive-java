@@ -1,6 +1,6 @@
 # 相談: 権限まわりを Robustive-ts 1.5.0 に合わせる、Java の形（robustive-harness-ts 向け）
 
-最終更新: 2026-12-18（5 節に、先方の返事の要点を足した）
+最終更新: 2026-12-19（6 節: 形が決まった。2〜3 節の案と食い違う所は、6 節が正）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形を作るセッション）
 - 出どころ: robustive-java（master。**push も公開もしていない**）
@@ -84,3 +84,35 @@ TS は消した。Java も消すと、`Actor` は、印だけの interface に�
 | 3.4 行き先 | 足りる。`actor` を渡すのは、要る。手で書くメソッドが null を返せる（その種別には、行き先を作らない）形にしてほしい |
 | 3.5 入口でないシーン | どちらでも、検査は変わらない。作る時点で空にするなら、`R` の `switch` に段を足す（道具の直しは、小さい）。違いは、権限の無い相手が、入口でない名前で来たときの返り（TS は「無い」） |
 | 時 | 道具は、1.5.0 への合わせを始めたところ。Java の層は、そのあと。いつ、とは、まだ言えない。こちらの形が決まったら、知らせてほしい。道具は Java をコンパイルできないので、生成物の確かめは、試作のセッションに頼る |
+
+## 6. 決まった形（こちらのユーザー、2026-12-18〜19。SPEC の D-21〜D-25）
+
+**2〜3 節は、決まる前の案。食い違う所は、ここが正。実装は、まだしていない**（そちらと、入れる時を合わせる）。
+
+```java
+@FunctionalInterface
+public interface Authorizer { boolean canAuthorize(Actor actor, String course, String sceneName); }
+
+public interface Actor {}   // isAuthorizedTo は、消す
+
+// Robustive。3 引数の register は、消す（Authorizer が必須）
+protected final <S extends Scene, D> UsecaseFactory<S, D> register(
+    String domain, String usecase, ScenarioFactory<S, D> scenarioFactory, Authorizer authorizer);
+
+// ScenarioDelegate<S, D>
+Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario);                                          // 変えない
+default Context<S, D> entry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario);   // 引数の順が変わる（アクターが先）
+default boolean authorize(Actor actor, String domain, String usecase, String course, String sceneName);              // 既定は true
+default Context<S, D> unauthorized(Actor actor, String course, String sceneName, Scenario<S, D> scenario);           // 既定は null（TS と同じ順）
+
+// InteractResult.Success<S, D>
+boolean unauthorized();
+```
+
+- **`kind` と表は、生成物が持つ**（3.2 の (i) でも (ii) でもない、3 つめの形）。ライブラリは `kind` を知らない。生成物が、`register` の 4 つめに、「このアクターが、このコースのこのシーンから、始めてよいか」を答える関数を渡す。ライブラリが、流す頭で 1 回、それと委譲の `authorize` の AND を取る。`Usecase` は、必ず `register` の結果から作られるので、`R` を通らない道でも、枠を継がない委譲でも、表が効く（3.2 の穴は、ふさがる。包みを生成する要は無い）。Robustive-ts の開始のルール（`614cbe8`）は、関数の中に書く。
+- **流す頭の順**: 入口から始めたときは、**`entry` を先に呼んで**、始めようとしたシーン X を作ってから、権限を確かめる。拒否されて、`unauthorized` が goal を返せば、並びは TS と同じ `[X, goal]`（3.1 の案 `[Y]` は、採らなかった）。
+- **`entry` が失敗したら、権限を確かめずに、その失敗を返す。** 今と変わる所: 権限の無い相手にも、知らない名前は `NoSuchScene`、壊れた値は値の失敗が、拒否より先に返る。**そちらの `FrontendOnlyDelegate`（`entry` を書かない）は、権限の無いアクターにも `NoSuchScene` になる**（今は `NotAuthorized`）。「権限の無い人には拒否」を保ちたければ、`FrontendOnlyDelegate` が、`entry` で、何かのシーンを返す形が要る（そちらの決め）。
+- 権限の無い相手のためにも、枠の `entry`（手で書いた入口のメソッド）が走る。
+- `Failure(NotAuthorized)` のときの並びは、`[X]`。
+- フロントの中だけのユースケースも、`register` に `Authorizer` を渡す（必須）。
+- `unauthorized` が null を返せる（その種別には、行き先を作らない）。
