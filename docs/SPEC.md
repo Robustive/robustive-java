@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-19（5 節の 11: `unauthorized` の引数の順は、Robustive-ts と同じ。残りは、5 節の 8、11）
+最終更新: 2026-12-19（D-24: `entry` の引数の順を、`unauthorized` に合わせて、アクターを先にする。残りは、5 節の 8、11）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -293,6 +293,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: 試作の手書きのアクターと、雛形の枠・`FrontendOnlyDelegate`（どちらも、今これを呼んでいる）を、直す要がある。robustive-harness-ts は、「消して困らない」と返事した。生成物は、アクターから種別を取る口を、プロダクトのアクターの型に、約束として置くことになる。
 - **測っていないもの**: 試作と雛形の側の、直しの量。
 - 覆す条件: なし（足し直すのは、壊さない）。
+
+### D-24: `entry` の引数の順を変える（アクターを先に）
+
+- 日付: 2026-12-19
+- 決定: `ScenarioDelegate#entry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)`、`Scenario#entry(Actor actor, String course, String sceneName, RawValues raw)` にする（今は、`actor` が `raw` のあと）。`ScenarioDelegateWrapper#entry` も同じ。**実装は、まだしない**（D-21。ほかの変更と、同じ回に入れる）。
+- 理由: `authorize(actor, domain, usecase, course, sceneName)` と `unauthorized(actor, course, sceneName, scenario)` を、Robustive-ts と同じ順（アクターが先、シナリオが最後）にしたので、Java だけの `entry` も、同じ並びに揃える（ユーザーの案）。
+- 却下した案: 今のまま（`entry` だけ、アクターの位置が違う）。
+- 代償: 雛形の枠（`entry` を実装している）と、試作と、包む委譲を、直す要がある。`authorize` の引数が変わる回に、どのみち直すので、同じ回に入れる。`next(to, actor, scenario)` は、Robustive-ts と同じ順のままで、アクターは 2 つめ（変えない）。
+- **測っていないもの**: なし。
+- 覆す条件: なし。
 
 ## 5. 未決事項
 
