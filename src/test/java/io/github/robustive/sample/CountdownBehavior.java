@@ -42,10 +42,10 @@ public final class CountdownBehavior implements ScenarioDelegate<Countdown, Resp
 
   @Override
   public Context<Countdown, ResponseDirective> entry(
+      Actor actor,
       String course,
       String sceneName,
       RawValues raw,
-      Actor actor,
       Scenario<Countdown, ResponseDirective> scenario) {
     calls.incrementAndGet();
     return switch (course + "/" + sceneName) {

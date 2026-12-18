@@ -16,7 +16,8 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
- * 利用側の見本の {@code R}。ドメインは messaging。{@code R.<ドメイン>.<ユースケース>.<コース>.<シーン>(値)} で、流せる {@code Usecase}
+ * 利用側の見本の {@code R}。ドメインは messaging。ユースケースごとに、見本の確かめる関数（{@link SampleAuthorizer}）を {@code register}
+ * に渡す。{@code R.<ドメイン>.<ユースケース>.<コース>.<シーン>(値)} で、流せる {@code Usecase}
  * を作る。名前と生の値からは {@code usecaseFrom}（振る舞いは {@link Delegates} で渡す。返る {@code Usecase} は、指示の型が付いたまま）
  */
 public final class R extends Robustive {
@@ -132,7 +133,11 @@ public final class R extends Robustive {
 
     private Messaging(Requirements.Messaging requirements) {
       this.listConversationsFactory =
-          register("messaging", "listConversations", requirements.listConversations());
+          register(
+              "messaging",
+              "listConversations",
+              requirements.listConversations(),
+              new SampleAuthorizer());
       this.listConversations = new ListConversationsCourses(this.listConversationsFactory);
     }
   }

@@ -21,7 +21,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流す。振る舞いの持たせ方は 3 通り（{@code set}
+ * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流し、最後に、権限の無いアクターで流す（権限が無いときの行き先
+ * （{@code unauthorized}）で終える）。振る舞いの持たせ方は 3 通り（{@code set}
  * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前と生の値から作るときに、{@code R} の型の付いた {@code usecaseFrom} に
  * {@code R.Delegates} で渡す形）。{@code R.Delegates} の {@code Supplier} を {@link CompletionRecorder} で包んで、後始末を付ける形も、1 つ置く。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
@@ -75,6 +76,19 @@ public final class Main {
     print(fromScene(new R(), actor, skeleton));
     System.out.println("(2) 同じ入口から流す。振る舞いは Delegates で、その場で渡す");
     print(fromEntryWith(new R(), actor, ListConversationsSkeleton::new));
+
+    System.out.println("[権限が無い] messaging.listConversations");
+    System.out.println(
+        "(1) サインインしていない人が、入口 "
+            + COURSE
+            + "/"
+            + ENTRY
+            + " から流す。表が断り、振る舞いの unauthorized が返したゴールで終える（入口は、権限の確かめより先に呼ばれる）");
+    print(
+        fromEntryWith(
+            new R(),
+            new SampleActor.Nobody(),
+            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
   }
 
   /** 振る舞いを、Scenario を継いだクラスが持つ形の R */
@@ -170,7 +184,8 @@ public final class Main {
   private static void printCompletion(InteractResult<?, ?> result) {
     String outcome =
         switch (result) {
-          case InteractResult.Success<?, ?> success -> "成功";
+          case InteractResult.Success<?, ?> success ->
+              success.unauthorized() ? "成功（権限が無く、行き先で終えた）" : "成功";
           case InteractResult.Failure<?, ?> failure -> "失敗（" + kindOf(failure.reason()) + "）";
         };
     System.out.println("  後始末: " + result.domain() + "." + result.usecase() + " を終えた。" + outcome);
@@ -186,7 +201,11 @@ public final class Main {
     }
     switch (result) {
       case InteractResult.Success<?, ?> success ->
-          System.out.println("  結果: 成功。着いた所 = " + describe(success.lastSceneContext()));
+          System.out.println(
+              "  結果: 成功"
+                  + (success.unauthorized() ? "（権限が無く、行き先で終えた。unauthorized() = true）" : "")
+                  + "。着いた所 = "
+                  + describe(success.lastSceneContext()));
       case InteractResult.Failure<?, ?> failure -> {
         System.out.println("  結果: 失敗。種類 = " + kindOf(failure.reason()));
         if (failure.reason() instanceof FailureReason.NotImplementedYet(var error)) {

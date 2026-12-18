@@ -15,6 +15,7 @@ import io.github.robustive.sample.R;
 import io.github.robustive.sample.R.Requirements;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
+import io.github.robustive.sample.SampleAuthorizer;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -28,7 +29,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-/** {@link Usecase#interactedBy} の流れ（権限、入口、ゴールまで、失敗の種類、上限、時計、{@link Scenario#complete}） */
+/**
+ * {@link Usecase#interactedBy} の流れ（入口、権限、権限が無いときの行き先、ゴールまで、失敗の種類、上限、時計、{@link Scenario#complete}）
+ */
 class UsecaseTest {
 
   private static final String ENTRY = "システムは参加している会話の一覧を取得する";
@@ -81,10 +84,18 @@ class UsecaseTest {
    * の結果を外に出さないので、ここで持つ
    */
   private final class Entries extends Robustive {
-    final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
-        register("messaging", "listConversations", recording());
-    final UsecaseFactory<Countdown, ResponseDirective> countdown =
-        register("sample", "countdown", recording());
+    final UsecaseFactory<ListConversations, ResponseDirective> listConversations;
+    final UsecaseFactory<Countdown, ResponseDirective> countdown;
+
+    /** 見本の {@code R} と同じ表（{@link SampleAuthorizer}） */
+    Entries() {
+      this(new SampleAuthorizer());
+    }
+
+    Entries(Authorizer authorizer) {
+      this.listConversations = register("messaging", "listConversations", recording(), authorizer);
+      this.countdown = register("sample", "countdown", recording(), authorizer);
+    }
   }
 
   private final Entries entries = new Entries();
@@ -258,7 +269,7 @@ class UsecaseTest {
   // ---- 失敗
 
   @Test
-  void 権限が無いと_振る舞いを呼ばずに断る() {
+  void 権限が無いと_入口のあと_次の振る舞いを呼ばずに断る() {
     var called = new AtomicInteger();
     var result =
         runEntry(
@@ -271,8 +282,16 @@ class UsecaseTest {
             ENTRY);
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
-    assertThat(result.performedScenario()).isEmpty();
-    assertThat(((InteractResult.Failure<?, ?>) result).failedSceneContext()).isEmpty();
+    // 入口は、権限の確かめより先に呼ばれる（サインインしていないので、入口が 401 のゴールを返した）。並びは、その 1 つ
+    var signIn =
+        Context.<ListConversations, ResponseDirective>withDirective(
+            new ListConversations.サインインしていない場合_システムはサインインを求める(),
+            new ResponseDirective.responseWith(401));
+    assertThat(result.performedScenario()).containsExactly(signIn);
+    assertThat(
+            ((InteractResult.Failure<ListConversations, ResponseDirective>) result)
+                .failedSceneContext())
+        .contains(signIn);
     assertThat(called).hasValue(0);
   }
 
@@ -292,44 +311,32 @@ class UsecaseTest {
             .interactedBy(new SampleActor.Nobody());
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
-    assertThat(result.performedScenario()).isEmpty();
+    assertThat(result.performedScenario())
+        .extracting(Context::scene)
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
     assertThat(called).hasValue(0);
   }
 
   @Test
-  void 権限が無いと_入口も呼ばない() {
+  void 委譲の権限が断ると_入口は呼ぶが_次の振る舞いは呼ばない() {
     var behavior = new CountdownBehavior();
-    // 既定（だれでも可）を、アクターに聞く形に変える
     var refusing =
-        new ScenarioDelegate<Countdown, ResponseDirective>() {
+        new ScenarioDelegateWrapper<Countdown, ResponseDirective>(behavior) {
           @Override
-          public Context<Countdown, ResponseDirective> next(
-              Context<Countdown, ResponseDirective> to,
-              Actor actor,
-              Scenario<Countdown, ResponseDirective> scenario) {
-            return behavior.next(to, actor, scenario);
-          }
-
-          @Override
-          public Context<Countdown, ResponseDirective> entry(
-              String course,
-              String sceneName,
-              RawValues raw,
-              Actor actor,
-              Scenario<Countdown, ResponseDirective> scenario) {
-            return behavior.entry(course, sceneName, raw, actor, scenario);
-          }
-
-          @Override
-          public boolean authorize(Actor actor, String domain, String usecase) {
-            return actor.isAuthorizedTo(domain, usecase);
+          public boolean authorize(
+              Actor actor, String domain, String usecase, String course, String sceneName) {
+            return false;
           }
         };
 
-    var result = countdownEntry(1).set(refusing).interactedBy(new SampleActor.Nobody());
+    var result = countdownEntry(1).set(refusing).interactedBy(new SampleActor.SignedIn(ME));
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
-    assertThat(behavior.calls()).isZero();
+    assertThat(result.performedScenario())
+        .extracting(Context::scene)
+        .containsExactly(new Countdown.システムは数を減らす(1));
+    // 入口の 1 回だけ
+    assertThat(behavior.calls()).isEqualTo(1);
   }
 
   @Test
@@ -351,15 +358,16 @@ class UsecaseTest {
                   }
 
                   @Override
-                  public boolean authorize(Actor actor, String domain, String usecase) {
-                    asked.add(domain + "." + usecase);
+                  public boolean authorize(
+                      Actor actor, String domain, String usecase, String course, String sceneName) {
+                    asked.add(domain + "." + usecase + "." + course + "." + sceneName);
                     return true;
                   }
                 })
             .interactedBy(new SampleActor.SignedIn(ME));
 
     assertThat(result).isInstanceOf(InteractResult.Success.class);
-    assertThat(asked).containsExactly("sample.countdown");
+    assertThat(asked).containsExactly("sample.countdown.basics.システムは数を減らす");
   }
 
   @Test
@@ -549,10 +557,10 @@ class UsecaseTest {
 
                   @Override
                   public Context<Countdown, ResponseDirective> entry(
+                      Actor actor,
                       String course,
                       String sceneName,
                       RawValues raw,
-                      Actor actor,
                       Scenario<Countdown, ResponseDirective> scenario) {
                     return null;
                   }
@@ -561,6 +569,440 @@ class UsecaseTest {
 
     assertThat(((FailureReason.BehaviorThrew) reasonOf(result)).error())
         .isInstanceOf(NullPointerException.class);
+  }
+
+  // ---- 権限（Authorizer と委譲の authorize の AND、入口との順、権限が無いときの行き先）
+
+  /** 呼ばれた順（入口、表、委譲の権限、行き先、次、complete）を書き留める */
+  private final List<String> calls = new CopyOnWriteArrayList<>();
+
+  /** 書き留める表。受けた名前を {@code calls} に書き、決めた答えを返す */
+  private Authorizer table(boolean answer) {
+    return (actor, course, sceneName) -> {
+      calls.add("canAuthorize " + course + "/" + sceneName);
+      return answer;
+    };
+  }
+
+  /**
+   * 書き留める、数を数える委譲。入口と次は、見本の {@link CountdownBehavior} に回す。委譲の権限と、行き先と、入口の返り値は、試験ごとに決める
+   */
+  private final class Probe extends ScenarioDelegateWrapper<Countdown, ResponseDirective> {
+    boolean authorizeReturns = true;
+    Context<Countdown, ResponseDirective> unauthorizedReturns;
+    Exception throwsFromUnauthorized;
+
+    /** {@code null} でなければ、入口は、見本に回さずに、これを返す */
+    Context<Countdown, ResponseDirective> entryReturns;
+
+    Exception throwsFromEntry;
+
+    Probe() {
+      super(new CountdownBehavior());
+    }
+
+    @Override
+    public Context<Countdown, ResponseDirective> next(
+        Context<Countdown, ResponseDirective> to,
+        Actor actor,
+        Scenario<Countdown, ResponseDirective> scenario)
+        throws Exception {
+      calls.add("next");
+      return super.next(to, actor, scenario);
+    }
+
+    @Override
+    public Context<Countdown, ResponseDirective> entry(
+        Actor actor,
+        String course,
+        String sceneName,
+        RawValues raw,
+        Scenario<Countdown, ResponseDirective> scenario)
+        throws Exception {
+      calls.add("entry");
+      if (throwsFromEntry != null) {
+        throw throwsFromEntry;
+      }
+      return entryReturns != null
+          ? entryReturns
+          : super.entry(actor, course, sceneName, raw, scenario);
+    }
+
+    @Override
+    public boolean authorize(
+        Actor actor, String domain, String usecase, String course, String sceneName) {
+      calls.add("authorize " + domain + "." + usecase + "." + course + "/" + sceneName);
+      return authorizeReturns;
+    }
+
+    @Override
+    public Context<Countdown, ResponseDirective> unauthorized(
+        Actor actor,
+        String course,
+        String sceneName,
+        Scenario<Countdown, ResponseDirective> scenario)
+        throws Exception {
+      calls.add("unauthorized " + course + "/" + sceneName);
+      if (throwsFromUnauthorized != null) {
+        throw throwsFromUnauthorized;
+      }
+      return unauthorizedReturns;
+    }
+
+    @Override
+    public void complete(InteractResult<Countdown, ResponseDirective> result) {
+      calls.add("complete");
+    }
+  }
+
+  private static final String COUNT = "システムは数を減らす";
+  private static final Context<Countdown, ResponseDirective> COUNTED =
+      Context.just(new Countdown.システムは数え終わったことを伝える());
+
+  /** 表を変えて、入口から、数を数える */
+  private Usecase<Countdown, ResponseDirective> countdownEntry(Authorizer table, long count) {
+    return new Entries(table)
+        .countdown.usecaseFrom("basics", COUNT, RawValues.of(Map.of("count", count)));
+  }
+
+  /** 表を変えて、シーンから、数を数える */
+  private Usecase<Countdown, ResponseDirective> countdownFrom(Authorizer table, Countdown scene) {
+    return new Entries(table).countdown.startingWith(scene);
+  }
+
+  @Test
+  void 表が断ると_委譲の権限を呼ばずに断る() {
+    var probe = new Probe();
+
+    var result = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.SignedIn(ME));
+
+    assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(calls)
+        .containsExactly(
+            "entry", "canAuthorize basics/" + COUNT, "unauthorized basics/" + COUNT, "complete");
+  }
+
+  @Test
+  void 表が通しても_委譲の権限が断れば断る_委譲は表の拒否を覆せない() {
+    var probe = new Probe();
+    probe.authorizeReturns = false;
+
+    var result = runOnce(countdownEntry(table(true), 2).set(probe), new SampleActor.SignedIn(ME));
+
+    assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(calls)
+        .containsExactly(
+            "entry",
+            "canAuthorize basics/" + COUNT,
+            "authorize sample.countdown.basics/" + COUNT,
+            "unauthorized basics/" + COUNT,
+            "complete");
+
+    // 委譲が true でも、表が false なら断る
+    calls.clear();
+    probe.authorizeReturns = true;
+    var refused = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.SignedIn(ME));
+    assertThat(reasonOf(refused)).isEqualTo(new FailureReason.NotAuthorized());
+  }
+
+  @Test
+  void 表と委譲の権限が通れば_行き先を呼ばずに流れ_ふつうの成功の印はfalse() {
+    var probe = new Probe();
+
+    var result = runOnce(countdownEntry(table(true), 1).set(probe), new SampleActor.SignedIn(ME));
+
+    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isFalse();
+    assertThat(calls)
+        .containsExactly(
+            "entry",
+            "canAuthorize basics/" + COUNT,
+            "authorize sample.countdown.basics/" + COUNT,
+            "next",
+            "next",
+            "complete");
+  }
+
+  @Test
+  void 入口から始めると_表と委譲の権限には_外から来た名前が渡る_入口が返したシーンの名前ではない() {
+    var probe = new Probe();
+    // 入口が、名前の違うシーン（ゴール）を返す
+    probe.entryReturns = COUNTED;
+
+    var result = runOnce(countdownEntry(table(true), 1).set(probe), new SampleActor.SignedIn(ME));
+
+    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(calls)
+        .containsExactly(
+            "entry",
+            "canAuthorize basics/" + COUNT,
+            "authorize sample.countdown.basics/" + COUNT,
+            "complete");
+  }
+
+  @Test
+  void シーンから始めると_表と委譲の権限と行き先には_そのシーンのコースと名前が渡る() {
+    var probe = new Probe();
+    probe.authorizeReturns = false;
+
+    runOnce(
+        countdownFrom(table(true), new Countdown.不吉な数の場合_システムは数えるのをやめる(13)).set(probe),
+        new SampleActor.SignedIn(ME));
+
+    assertThat(calls)
+        .containsExactly(
+            "canAuthorize alternatives/不吉な数の場合_システムは数えるのをやめる",
+            "authorize sample.countdown.alternatives/不吉な数の場合_システムは数えるのをやめる",
+            "unauthorized alternatives/不吉な数の場合_システムは数えるのをやめる",
+            "complete");
+  }
+
+  @Test
+  void 入口が失敗すると_表も委譲の権限も呼ばずに_その失敗を返す_権限の無いアクターでも() {
+    var nobody = new SampleActor.Nobody();
+
+    // 知らない名前
+    var probe = new Probe();
+    var unknown =
+        runOnce(
+            new Entries(table(false))
+                .countdown
+                .usecaseFrom("basics", "無い", RawValues.empty())
+                .set(probe),
+            nobody);
+    assertThat(reasonOf(unknown)).isInstanceOf(FailureReason.NoSuchScene.class);
+    assertThat(unknown.performedScenario()).isEmpty();
+
+    // 投げた
+    var thrown = new IOException("読めない");
+    probe.throwsFromEntry = thrown;
+    var threw = runOnce(countdownEntry(table(false), 1).set(probe), nobody);
+    assertThat(reasonOf(threw)).isEqualTo(new FailureReason.BehaviorThrew(thrown));
+    assertThat(threw.performedScenario()).isEmpty();
+
+    // まだ書いていない
+    var notYet = new NotImplementedYet("sample.countdown.endpoints.basics." + COUNT);
+    probe.throwsFromEntry = notYet;
+    var skeleton = runOnce(countdownEntry(table(false), 1).set(probe), nobody);
+    assertThat(reasonOf(skeleton)).isEqualTo(new FailureReason.NotImplementedYet(notYet));
+
+    // 値が壊れている（見本の入口は、count が整数でないと投げる）
+    probe.throwsFromEntry = null;
+    var broken =
+        runOnce(
+            new Entries(table(false))
+                .countdown
+                .usecaseFrom("basics", COUNT, RawValues.of(Map.of("count", "壊れた")))
+                .set(probe),
+            nobody);
+    assertThat(((FailureReason.BehaviorThrew) reasonOf(broken)).error())
+        .isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(calls)
+        .containsExactly(
+            "entry", "complete", "entry", "complete", "entry", "complete", "entry", "complete");
+  }
+
+  @Test
+  void 入口がnullを返すと_表も委譲の権限も呼ばずに失敗する() {
+    var result =
+        runOnce(
+            countdownEntry(table(false), 1)
+                .set(
+                    new ScenarioDelegate<>() {
+                      @Override
+                      public Context<Countdown, ResponseDirective> next(
+                          Context<Countdown, ResponseDirective> to,
+                          Actor actor,
+                          Scenario<Countdown, ResponseDirective> scenario) {
+                        throw new AssertionError("呼ばれない");
+                      }
+
+                      @Override
+                      public Context<Countdown, ResponseDirective> entry(
+                          Actor actor,
+                          String course,
+                          String sceneName,
+                          RawValues raw,
+                          Scenario<Countdown, ResponseDirective> scenario) {
+                        return null;
+                      }
+
+                      @Override
+                      public boolean authorize(
+                          Actor actor,
+                          String domain,
+                          String usecase,
+                          String course,
+                          String sceneName) {
+                        throw new AssertionError("呼ばれない");
+                      }
+                    }),
+            new SampleActor.Nobody());
+
+    assertThat(((FailureReason.BehaviorThrew) reasonOf(result)).error())
+        .isInstanceOf(NullPointerException.class);
+    assertThat(calls).isEmpty();
+  }
+
+  @Test
+  void 行き先がgoalを返すと_入口から始めても_成功で印はtrue_並びは始めのシーンとgoal_completeは1回() {
+    var probe = new Probe();
+    probe.unauthorizedReturns = COUNTED;
+
+    var result = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+
+    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    var success = (InteractResult.Success<Countdown, ResponseDirective>) result;
+    assertThat(success.unauthorized()).isTrue();
+    assertThat(success.performedScenario())
+        .containsExactly(Context.just(new Countdown.システムは数を減らす(2)), COUNTED);
+    assertThat(success.lastSceneContext()).isSameAs(COUNTED);
+    assertThat(calls).filteredOn("complete"::equals).hasSize(1);
+    assertThat(calls).doesNotContain("next");
+  }
+
+  @Test
+  void 行き先がgoalを返すと_シーンから始めても_成功で印はtrue_並びは始めのシーンとgoal() {
+    var probe = new Probe();
+    probe.authorizeReturns = false;
+    var goal =
+        Context.<Countdown, ResponseDirective>withDirective(
+            new Countdown.システムは数え終わったことを伝える(), new ResponseDirective.responseWith(401));
+    probe.unauthorizedReturns = goal;
+
+    var result =
+        runOnce(
+            countdownFrom(table(true), new Countdown.システムは数を減らす(5)).set(probe),
+            new SampleActor.SignedIn(ME));
+
+    var success = (InteractResult.Success<Countdown, ResponseDirective>) result;
+    assertThat(success.unauthorized()).isTrue();
+    assertThat(success.performedScenario())
+        .containsExactly(Context.just(new Countdown.システムは数を減らす(5)), goal);
+    assertThat(calls).filteredOn("complete"::equals).hasSize(1);
+    assertThat(calls).doesNotContain("next");
+  }
+
+  @Test
+  void 行き先がnullなら_NotAuthorizedで_並びは始めのシーンだけ_completeは1回() {
+    var probe = new Probe();
+
+    var result = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+
+    assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(result.performedScenario())
+        .containsExactly(Context.just(new Countdown.システムは数を減らす(2)));
+    assertThat(calls).filteredOn("complete"::equals).hasSize(1);
+  }
+
+  @Test
+  void 行き先がgoalsでないシーンなら_指示が付いていても_NotAuthorized() {
+    var probe = new Probe();
+
+    probe.unauthorizedReturns = Context.just(new Countdown.システムは数を減らす(0));
+    var basics = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+    assertThat(reasonOf(basics)).isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(basics.performedScenario())
+        .containsExactly(Context.just(new Countdown.システムは数を減らす(2)));
+
+    probe.unauthorizedReturns =
+        Context.withDirective(
+            new Countdown.不吉な数の場合_システムは数えるのをやめる(2), new ResponseDirective.responseWith(401));
+    var directed = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+    assertThat(reasonOf(directed)).isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(directed.performedScenario()).hasSize(1);
+  }
+
+  @Test
+  void 行き先が投げると_nextが投げたときと同じ種類の失敗() {
+    var probe = new Probe();
+
+    var notYet = new NotImplementedYet("sample.countdown.unauthorized");
+    probe.throwsFromUnauthorized = notYet;
+    var skeleton = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+    assertThat(reasonOf(skeleton)).isEqualTo(new FailureReason.NotImplementedYet(notYet));
+    assertThat(skeleton.performedScenario())
+        .containsExactly(Context.just(new Countdown.システムは数を減らす(2)));
+
+    var thrown = new IOException("つなげない");
+    probe.throwsFromUnauthorized = thrown;
+    var threw = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+    assertThat(reasonOf(threw)).isEqualTo(new FailureReason.BehaviorThrew(thrown));
+
+    var notFound = new SceneNotFound("sample.countdown.unauthorized");
+    probe.throwsFromUnauthorized = notFound;
+    var missing = runOnce(countdownEntry(table(false), 2).set(probe), new SampleActor.Nobody());
+    assertThat(reasonOf(missing)).isEqualTo(new FailureReason.NoSuchScene(notFound));
+  }
+
+  @Test
+  void 包んだ委譲でも_中の行き先が使われる() {
+    var probe = new Probe();
+    probe.unauthorizedReturns = COUNTED;
+    var wrapped = new ScenarioDelegateWrapper<Countdown, ResponseDirective>(probe) {};
+
+    var result = runOnce(countdownEntry(table(false), 2).set(wrapped), new SampleActor.Nobody());
+
+    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isTrue();
+    assertThat(result.performedScenario().getLast()).isSameAs(COUNTED);
+  }
+
+  @Test
+  void Scenarioを継いだクラスが_権限と行き先を上書きできる() {
+    List<String> asked = new ArrayList<>();
+    var robustive =
+        new Robustive() {
+          final UsecaseFactory<Countdown, ResponseDirective> countdown =
+              register(
+                  "sample",
+                  "countdown",
+                  (domain, usecase, id) ->
+                      new Scenario<Countdown, ResponseDirective>(domain, usecase, id) {
+                        @Override
+                        public boolean authorize(Actor actor, String course, String sceneName) {
+                          asked.add("authorize " + course + "/" + sceneName);
+                          return false;
+                        }
+
+                        @Override
+                        public Context<Countdown, ResponseDirective> unauthorized(
+                            Actor actor, String course, String sceneName) {
+                          asked.add("unauthorized " + course + "/" + sceneName);
+                          return COUNTED;
+                        }
+                      },
+                  (actor, course, sceneName) -> true);
+        };
+
+    var result =
+        robustive
+            .countdown
+            .startingWith(new Countdown.システムは数を減らす(3))
+            .interactedBy(new SampleActor.SignedIn(ME));
+
+    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isTrue();
+    assertThat(asked).containsExactly("authorize basics/" + COUNT, "unauthorized basics/" + COUNT);
+  }
+
+  @Test
+  void 権限が無く行き先へ進むときも_入口の1歩だけを上限の回数に数える() {
+    var probe = new Probe();
+    probe.unauthorizedReturns = COUNTED;
+    var limited =
+        new Robustive(1, InstantSource.system()) {
+          final UsecaseFactory<Countdown, ResponseDirective> countdown =
+              register("sample", "countdown", Scenario::new, (actor, course, sceneName) -> false);
+        };
+
+    var result =
+        limited
+            .countdown
+            .usecaseFrom("basics", COUNT, RawValues.of(Map.of("count", 2)))
+            .set(probe)
+            .interactedBy(new SampleActor.Nobody());
+
+    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isTrue();
   }
 
   // ---- 委譲が無いとき
@@ -592,8 +1034,20 @@ class UsecaseTest {
   }
 
   @Test
-  void 委譲が無いと_権限はだれでも可() {
-    // だれでもない人でも、委譲が無ければ、断らない。ゴールから始めるので、振る舞いは要らない
+  void 委譲が無いと_委譲の権限はだれでも可() {
+    // 表がだれでも通すなら、だれでもない人でも、委譲が無ければ、断らない。ゴールから始めるので、振る舞いは要らない
+    var result =
+        new Entries((actor, course, sceneName) -> true)
+            .listConversations
+            .startingWith(new ListConversations.サインインしていない場合_システムはサインインを求める())
+            .interactedBy(new SampleActor.Nobody());
+
+    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isFalse();
+  }
+
+  @Test
+  void 委譲が無くても_表が断れば断る() {
     var result =
         R.messaging
             .listConversations
@@ -601,7 +1055,7 @@ class UsecaseTest {
             .サインインしていない場合_システムはサインインを求める()
             .interactedBy(new SampleActor.Nobody());
 
-    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
   }
 
   // ---- 振る舞いの持たせ方
@@ -847,7 +1301,7 @@ class UsecaseTest {
     var limited =
         new Robustive(1, InstantSource.system()) {
           final UsecaseFactory<Countdown, ResponseDirective> countdown =
-              register("sample", "countdown", Scenario::new);
+              register("sample", "countdown", Scenario::new, new SampleAuthorizer());
         };
 
     var result =

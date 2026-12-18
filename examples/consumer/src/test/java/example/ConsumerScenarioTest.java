@@ -37,6 +37,7 @@ class ConsumerScenarioTest {
   private static void assertReachedList(InteractResult<?, ?> result) {
     assertThat(result).isInstanceOf(InteractResult.Success.class);
     var success = (InteractResult.Success<?, ?>) result;
+    assertThat(success.unauthorized()).isFalse();
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
@@ -207,17 +208,62 @@ class ConsumerScenarioTest {
     assertThat(completed).hasSize(1);
     assertThat(completed.getLast()).isSameAs(success);
 
-    var refused =
+    var askedToSignIn =
         R.messaging
             .listConversations
             .basics
             .システムは参加している会話の一覧を取得する(ME)
             .set(written())
             .interactedBy(new SampleActor.Nobody());
+    assertThat(((InteractResult.Success<?, ?>) askedToSignIn).unauthorized()).isTrue();
+    assertThat(completed).hasSize(2);
+    assertThat(completed.getLast()).isSameAs(askedToSignIn);
+
+    // 骨組みは、行き先（unauthorized）を書いていないので、断る
+    var refused =
+        R.messaging
+            .listConversations
+            .basics
+            .システムは参加している会話の一覧を取得する(ME)
+            .set(new ListConversationsSkeleton())
+            .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(completed).hasSize(2);
+    assertThat(completed).hasSize(3);
     assertThat(completed.getLast()).isSameAs(refused);
+  }
+
+  @Test
+  void サインインしていない人が入口から流すと_表が断り_振る舞いのunauthorizedが返したゴールで終える() {
+    InteractResult<?, ResponseDirective> result =
+        Main.fromEntryWith(new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written);
+
+    var success = (InteractResult.Success<?, ResponseDirective>) result;
+    assertThat(success.unauthorized()).isTrue();
+    var signIn = new ListConversations.サインインしていない場合_システムはサインインを求める();
+    // 入口は、権限の確かめより先に呼ばれる。サインインしていないので、入口も、同じゴールを返している（それが始めのシーン）
+    assertThat(success.performedScenario())
+        .extracting(context -> (Object) context.scene())
+        .containsExactly(signIn, signIn);
+    assertThat(success.lastSceneContext().directive())
+        .isEqualTo(new ResponseDirective.responseWith(401));
+  }
+
+  @Test
+  void 権限が無く_行き先を書いていなければ_シーンから始めても_NotAuthorized() {
+    var refused =
+        new R()
+            .messaging
+            .listConversations
+            .basics
+            .システムは参加している会話の一覧を取得する(ME)
+            .set(new ListConversationsSkeleton())
+            .interactedBy(new SampleActor.Nobody());
+    assertThat(((InteractResult.Failure<?, ?>) refused).reason())
+        .isInstanceOf(FailureReason.NotAuthorized.class);
+    assertThat(refused.performedScenario())
+        .extracting(context -> (Object) context.scene())
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
   }
 
   @Test
@@ -235,16 +281,16 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void DelegatesのSupplierを後始末で包んでも_権限の確かめは外れない() {
+  void DelegatesのSupplierを後始末で包んでも_権限の確かめと行き先は外れない() {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
 
     var refused =
         Main.fromEntryWithCompletion(
             new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written, completed::add);
 
-    assertThat(((InteractResult.Failure<?, ?>) refused).reason())
-        .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(refused.performedScenario()).isEmpty();
+    assertThat(((InteractResult.Success<?, ?>) refused).unauthorized()).isTrue();
+    assertThat(refused.performedScenario().getLast().scene())
+        .isEqualTo(new ListConversations.サインインしていない場合_システムはサインインを求める());
     assertThat(completed).hasSize(1);
     assertThat(completed.getFirst()).isSameAs(refused);
   }

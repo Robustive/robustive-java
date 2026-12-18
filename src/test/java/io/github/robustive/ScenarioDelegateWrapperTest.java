@@ -65,9 +65,11 @@ class ScenarioDelegateWrapperTest {
     final List<Object> args = new ArrayList<>();
     Context<ListConversations, ResponseDirective> nextReturns;
     Context<ListConversations, ResponseDirective> entryReturns;
+    Context<ListConversations, ResponseDirective> unauthorizedReturns;
     boolean authorizeReturns;
     Exception throwsFromNext;
     Exception throwsFromEntry;
+    Exception throwsFromUnauthorized;
     RuntimeException throwsFromAuthorize;
     RuntimeException throwsFromComplete;
     int completeCalls;
@@ -87,13 +89,13 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> entry(
+        Actor actor,
         String course,
         String sceneName,
         RawValues raw,
-        Actor actor,
         Scenario<ListConversations, ResponseDirective> scenario)
         throws Exception {
-      args.addAll(List.of(course, sceneName, raw, actor, scenario));
+      args.addAll(List.of(actor, course, sceneName, raw, scenario));
       if (throwsFromEntry != null) {
         throw throwsFromEntry;
       }
@@ -101,12 +103,27 @@ class ScenarioDelegateWrapperTest {
     }
 
     @Override
-    public boolean authorize(Actor actor, String domain, String usecase) {
-      args.addAll(List.of(actor, domain, usecase));
+    public boolean authorize(
+        Actor actor, String domain, String usecase, String course, String sceneName) {
+      args.addAll(List.of(actor, domain, usecase, course, sceneName));
       if (throwsFromAuthorize != null) {
         throw throwsFromAuthorize;
       }
       return authorizeReturns;
+    }
+
+    @Override
+    public Context<ListConversations, ResponseDirective> unauthorized(
+        Actor actor,
+        String course,
+        String sceneName,
+        Scenario<ListConversations, ResponseDirective> scenario)
+        throws Exception {
+      args.addAll(List.of(actor, course, sceneName, scenario));
+      if (throwsFromUnauthorized != null) {
+        throw throwsFromUnauthorized;
+      }
+      return unauthorizedReturns;
     }
 
     @Override
@@ -143,18 +160,29 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> entry(
+        Actor actor,
         String course,
         String sceneName,
         RawValues raw,
-        Actor actor,
         Scenario<ListConversations, ResponseDirective> scenario)
         throws Exception {
-      return behavior.entry(course, sceneName, raw, actor, scenario);
+      return behavior.entry(actor, course, sceneName, raw, scenario);
     }
 
     @Override
-    public boolean authorize(Actor actor, String domain, String usecase) {
-      return behavior.authorize(actor, domain, usecase);
+    public boolean authorize(
+        Actor actor, String domain, String usecase, String course, String sceneName) {
+      return behavior.authorize(actor, domain, usecase, course, sceneName);
+    }
+
+    @Override
+    public Context<ListConversations, ResponseDirective> unauthorized(
+        Actor actor,
+        String course,
+        String sceneName,
+        Scenario<ListConversations, ResponseDirective> scenario)
+        throws Exception {
+      return behavior.unauthorized(actor, course, sceneName, scenario);
     }
 
     @Override
@@ -216,14 +244,14 @@ class ScenarioDelegateWrapperTest {
     var raw = RawValues.of(Map.of("k", "v"));
     var scenario = scenario();
 
-    var returned = new Plain<>(spy).entry(course, sceneName, raw, actor, scenario);
+    var returned = new Plain<>(spy).entry(actor, course, sceneName, raw, scenario);
 
     assertThat(returned).isSameAs(spy.entryReturns);
     assertThat(spy.args).hasSize(5);
-    assertThat(spy.args.get(0)).isSameAs(course);
-    assertThat(spy.args.get(1)).isSameAs(sceneName);
-    assertThat(spy.args.get(2)).isSameAs(raw);
-    assertThat(spy.args.get(3)).isSameAs(actor);
+    assertThat(spy.args.get(0)).isSameAs(actor);
+    assertThat(spy.args.get(1)).isSameAs(course);
+    assertThat(spy.args.get(2)).isSameAs(sceneName);
+    assertThat(spy.args.get(3)).isSameAs(raw);
     assertThat(spy.args.get(4)).isSameAs(scenario);
   }
 
@@ -232,16 +260,38 @@ class ScenarioDelegateWrapperTest {
     var spy = new Spy();
     var domain = new String("messaging");
     var usecase = new String("listConversations");
+    var course = new String("basics");
+    var sceneName = new String(ENTRY);
 
     spy.authorizeReturns = true;
-    assertThat(new Plain<>(spy).authorize(actor, domain, usecase)).isTrue();
+    assertThat(new Plain<>(spy).authorize(actor, domain, usecase, course, sceneName)).isTrue();
     spy.authorizeReturns = false;
-    assertThat(new Plain<>(spy).authorize(actor, domain, usecase)).isFalse();
+    assertThat(new Plain<>(spy).authorize(actor, domain, usecase, course, sceneName)).isFalse();
 
-    assertThat(spy.args).hasSize(6);
+    assertThat(spy.args).hasSize(10);
     assertThat(spy.args.get(0)).isSameAs(actor);
     assertThat(spy.args.get(1)).isSameAs(domain);
     assertThat(spy.args.get(2)).isSameAs(usecase);
+    assertThat(spy.args.get(3)).isSameAs(course);
+    assertThat(spy.args.get(4)).isSameAs(sceneName);
+  }
+
+  @Test
+  void unauthorizedは_引数をそのまま中へ渡し_中の返り値をそのまま返す() throws Exception {
+    var spy = new Spy();
+    spy.unauthorizedReturns = Context.just(new ListConversations.サインインしていない場合_システムはサインインを求める());
+    var course = new String("basics");
+    var sceneName = new String(ENTRY);
+    var scenario = scenario();
+
+    var returned = new Plain<>(spy).unauthorized(actor, course, sceneName, scenario);
+
+    assertThat(returned).isSameAs(spy.unauthorizedReturns);
+    assertThat(spy.args).hasSize(4);
+    assertThat(spy.args.get(0)).isSameAs(actor);
+    assertThat(spy.args.get(1)).isSameAs(course);
+    assertThat(spy.args.get(2)).isSameAs(sceneName);
+    assertThat(spy.args.get(3)).isSameAs(scenario);
   }
 
   @Test
@@ -275,12 +325,12 @@ class ScenarioDelegateWrapperTest {
     var spy = new Spy();
     spy.throwsFromEntry = new Exception("entry で失敗");
     assertThatThrownBy(
-            () -> new Plain<>(spy).entry("basics", ENTRY, RawValues.empty(), actor, scenario()))
+            () -> new Plain<>(spy).entry(actor, "basics", ENTRY, RawValues.empty(), scenario()))
         .isSameAs(spy.throwsFromEntry);
 
     spy.throwsFromEntry = new SceneNotFound("messaging.listConversations.endpoints.basics.知らない");
     assertThatThrownBy(
-            () -> new Plain<>(spy).entry("basics", "知らない", RawValues.empty(), actor, scenario()))
+            () -> new Plain<>(spy).entry(actor, "basics", "知らない", RawValues.empty(), scenario()))
         .isSameAs(spy.throwsFromEntry);
   }
 
@@ -290,10 +340,23 @@ class ScenarioDelegateWrapperTest {
     spy.throwsFromAuthorize = new IllegalStateException("authorize で失敗");
     spy.throwsFromComplete = new IllegalStateException("complete で失敗");
 
-    assertThatThrownBy(() -> new Plain<>(spy).authorize(actor, "messaging", "listConversations"))
+    assertThatThrownBy(() ->
+            new Plain<>(spy).authorize(actor, "messaging", "listConversations", "basics", ENTRY))
         .isSameAs(spy.throwsFromAuthorize);
     assertThatThrownBy(() -> new Plain<>(spy).complete(refusedResult()))
         .isSameAs(spy.throwsFromComplete);
+  }
+
+  @Test
+  void unauthorizedで中が投げた検査例外とNotImplementedYetは_そのまま通る() {
+    var spy = new Spy();
+    spy.throwsFromUnauthorized = new Exception("unauthorized で失敗");
+    assertThatThrownBy(() -> new Plain<>(spy).unauthorized(actor, "basics", ENTRY, scenario()))
+        .isSameAs(spy.throwsFromUnauthorized);
+
+    spy.throwsFromUnauthorized = new NotImplementedYet("messaging.listConversations.unauthorized");
+    assertThatThrownBy(() -> new Plain<>(spy).unauthorized(actor, "basics", ENTRY, scenario()))
+        .isSameAs(spy.throwsFromUnauthorized);
   }
 
   // 3. 既定の実装に、すり替わらない
@@ -303,7 +366,17 @@ class ScenarioDelegateWrapperTest {
     var spy = new Spy();
     spy.authorizeReturns = false;
 
-    assertThat(new Plain<>(spy).authorize(actor, "messaging", "listConversations")).isFalse();
+    assertThat(new Plain<>(spy).authorize(actor, "messaging", "listConversations", "basics", ENTRY))
+        .isFalse();
+  }
+
+  @Test
+  void 中のunauthorizedがgoalを返すなら_包んだものも返し_既定のnullにならない() throws Exception {
+    var spy = new Spy();
+    spy.unauthorizedReturns = Context.just(new ListConversations.サインインしていない場合_システムはサインインを求める());
+
+    assertThat(new Plain<>(spy).unauthorized(actor, "basics", ENTRY, scenario()))
+        .isSameAs(spy.unauthorizedReturns);
   }
 
   @Test
@@ -313,7 +386,7 @@ class ScenarioDelegateWrapperTest {
 
     assertThatCode(() ->
             assertThat(
-                    new Plain<>(spy).entry("basics", ENTRY, RawValues.empty(), actor, scenario()))
+                    new Plain<>(spy).entry(actor, "basics", ENTRY, RawValues.empty(), scenario()))
                 .isSameAs(spy.entryReturns))
         .doesNotThrowAnyException();
   }
@@ -387,7 +460,10 @@ class ScenarioDelegateWrapperTest {
         .isInstanceOf(FailureReason.NotAuthorized.class);
     assertThat(((InteractResult.Failure<?, ?>) wrapped).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(wrapped.performedScenario()).isEqualTo(plain.performedScenario()).isEmpty();
+    assertThat(wrapped.performedScenario())
+        .isEqualTo(plain.performedScenario())
+        .extracting(context -> (Object) context.scene())
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
     assertThat(log).containsExactly("中の complete", "足した処理");
   }
 
@@ -434,7 +510,7 @@ class ScenarioDelegateWrapperTest {
             .toList();
     assertThat(methods)
         .extracting(Method::getName)
-        .contains("next", "entry", "authorize", "complete");
+        .contains("next", "entry", "authorize", "unauthorized", "complete");
 
     for (Method method : methods) {
       assertThatCode(

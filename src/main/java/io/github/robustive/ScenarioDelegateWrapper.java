@@ -8,9 +8,10 @@ import java.util.Objects;
  * そのまま返す。
  *
  * <p><b>なぜライブラリが持つか</b>: {@link ScenarioDelegate} の {@link ScenarioDelegate#entry}、{@link
- * ScenarioDelegate#authorize}、{@link ScenarioDelegate#complete} には、既定の実装がある。包む委譲を手で書くと、中へ回し忘れても、
- * コンパイルが通り、既定の動きにすり替わる（{@code authorize} を忘れると、権限の確かめが、いつも通る。{@code entry} を忘れると、
- * どの入口も {@link SceneNotFound} になる）。あとで {@link ScenarioDelegate} にメソッドが足されたときも、手で書いた包みは、
+ * ScenarioDelegate#authorize}、{@link ScenarioDelegate#unauthorized}、{@link ScenarioDelegate#complete} には、既定の実装がある。
+ * 包む委譲を手で書くと、中へ回し忘れても、コンパイルが通り、既定の動きにすり替わる（{@code authorize} を忘れると、委譲の権限の確かめが、
+ * いつも通る。{@code entry} を忘れると、どの入口も {@link SceneNotFound} になる。{@code unauthorized} を忘れると、権限が無いときの
+ * 行き先が消え、{@link FailureReason.NotAuthorized} になる）。あとで {@link ScenarioDelegate} にメソッドが足されたときも、手で書いた包みは、
  * 回し忘れた形になる。この型は、{@link ScenarioDelegate} の全部のメソッドを、中へ回す。
  *
  * <pre>{@code
@@ -66,15 +67,23 @@ public abstract class ScenarioDelegateWrapper<S extends Scene, D>
   /** 中の {@link ScenarioDelegate#entry} を呼び、その結果を、そのまま返す。 */
   @Override
   public Context<S, D> entry(
-      String course, String sceneName, RawValues raw, Actor actor, Scenario<S, D> scenario)
+      Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)
       throws Exception {
-    return wrapped.entry(course, sceneName, raw, actor, scenario);
+    return wrapped.entry(actor, course, sceneName, raw, scenario);
   }
 
   /** 中の {@link ScenarioDelegate#authorize} を呼び、その結果を、そのまま返す。 */
   @Override
-  public boolean authorize(Actor actor, String domain, String usecase) {
-    return wrapped.authorize(actor, domain, usecase);
+  public boolean authorize(
+      Actor actor, String domain, String usecase, String course, String sceneName) {
+    return wrapped.authorize(actor, domain, usecase, course, sceneName);
+  }
+
+  /** 中の {@link ScenarioDelegate#unauthorized} を呼び、その結果を、そのまま返す。 */
+  @Override
+  public Context<S, D> unauthorized(
+      Actor actor, String course, String sceneName, Scenario<S, D> scenario) throws Exception {
+    return wrapped.unauthorized(actor, course, sceneName, scenario);
   }
 
   /** 中の {@link ScenarioDelegate#complete} を呼ぶ。 */

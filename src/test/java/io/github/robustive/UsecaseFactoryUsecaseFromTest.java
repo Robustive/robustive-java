@@ -10,6 +10,7 @@ import io.github.robustive.sample.ListConversations;
 import io.github.robustive.sample.ListConversationsBehavior;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
+import io.github.robustive.sample.SampleAuthorizer;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -37,10 +38,10 @@ class UsecaseFactoryUsecaseFromTest {
   private static final class Typed extends Robustive {
 
     final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
-        register("messaging", "listConversations", Scenario::new);
+        register("messaging", "listConversations", Scenario::new, new SampleAuthorizer());
 
     final UsecaseFactory<Countdown, ResponseDirective> countdown =
-        register("sample", "countdown", Scenario::new);
+        register("sample", "countdown", Scenario::new, new SampleAuthorizer());
   }
 
   @Test

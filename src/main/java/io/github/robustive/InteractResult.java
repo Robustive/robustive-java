@@ -12,7 +12,10 @@ import java.util.Optional;
  *
  * <p>{@link #performedScenario()} は、通ったコンテキストの並び。シーンから始めたときは、最初の要素が、そのシーン。入口から始めたときは、
  * 入口が返したコンテキストが最初（外から来た生の値は、シーンの型にできないので、入らない）。入口からか、その名前は、流した {@link Usecase}
- * （{@link Usecase#startsFromEntry()}、{@link Usecase#course()}、{@link Usecase#scene()}）で分かる。
+ * （{@link Usecase#startsFromEntry()}、{@link Usecase#course()}、{@link Usecase#scene()}）で分かる。権限が無かったときは、
+ * 始めのシーン（入口からなら、入口が返したもの）までが入る: 行き先（{@link ScenarioDelegate#unauthorized}）があれば {@code
+ * [始めのシーン, 行き先]}（{@link Success#unauthorized()} が {@code true}）、無ければ {@code [始めのシーン]}（{@link
+ * FailureReason.NotAuthorized}）。
  *
  * <p><b>Robustive-ts と変えている所</b>: 失敗の中身は、Robustive-ts の {@code error: Error} でなく、{@link FailureReason}（sealed）。
  * {@code switch} で、漏れなく扱えるように。かかった時間は、Robustive-ts の {@code elapsedTimeMs}（ミリ秒の数）でなく、単調な時計で測った
@@ -51,6 +54,8 @@ public sealed interface InteractResult<S extends Scene, D> {
    * ゴールか、指示のあるコンテキストに着いた（Robustive-ts の {@code InteractResultType.success}）。
    *
    * @param performedScenario 空でない。最後が、着いたコンテキスト
+   * @param unauthorized 権限が無く、委譲の {@link ScenarioDelegate#unauthorized} が返した goal で終えたとき {@code true}
+   *     （Robustive-ts 1.5.0 の {@code unauthorized}）。ふつうに流れて着いたときは {@code false}
    */
   record Success<S extends Scene, D>(
       String id,
@@ -60,7 +65,8 @@ public sealed interface InteractResult<S extends Scene, D> {
       List<Context<S, D>> performedScenario,
       Instant startAt,
       Instant endAt,
-      Duration elapsed)
+      Duration elapsed,
+      boolean unauthorized)
       implements InteractResult<S, D> {
 
     public Success {
@@ -113,7 +119,8 @@ public sealed interface InteractResult<S extends Scene, D> {
     }
 
     /**
-     * 失敗する前に、最後に通ったコンテキスト（Robustive-ts の {@code failedSceneContext}）。入口で失敗したときと、権限で断ったときは、空。
+     * 失敗する前に、最後に通ったコンテキスト（Robustive-ts の {@code failedSceneContext}）。入口で失敗したときは、空。権限で断ったときは、
+     * 始めのシーン。
      */
     public Optional<Context<S, D>> failedSceneContext() {
       return performedScenario.isEmpty()

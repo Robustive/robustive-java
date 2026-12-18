@@ -13,6 +13,7 @@ import io.github.robustive.sample.R;
 import io.github.robustive.sample.R.Delegates;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
+import io.github.robustive.sample.SampleAuthorizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -239,9 +240,9 @@ class RTypedUsecaseFromTest {
   /** 見本の R と同じ名前で登録し、{@link Robustive.UsecaseFactory} を、型の付いたまま持つ */
   private static final class Direct extends Robustive {
     final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
-        register("messaging", "listConversations", Scenario::new);
+        register("messaging", "listConversations", Scenario::new, new SampleAuthorizer());
     final UsecaseFactory<Countdown, ResponseDirective> countdown =
-        register("sample", "countdown", Scenario::new);
+        register("sample", "countdown", Scenario::new, new SampleAuthorizer());
   }
 
   @Test

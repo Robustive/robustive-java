@@ -24,10 +24,14 @@ import java.util.concurrent.CompletableFuture;
  * <ul>
  *   <li>{@link #interactedBy} は、止めて待つ形（同期）。結果を、そのまま返す。呼び手を止めたくないときは、{@link #interactedByAsync}
  *       （仮想スレッド）。振る舞いを、非同期の型に染めないため。
- *   <li>権限が無いときは、投げずに、失敗の結果（{@link FailureReason.NotAuthorized}）を返し、{@link Scenario#complete} を呼ぶ
- *       （Robustive-ts は {@code ActorNotAuthorizedToInteractIn} を投げ、{@code complete} を呼ばない）。失敗の扱いを 1 か所にし、
- *       断ったことを、ログに残すため。
+ *   <li>権限が無く、行き先（{@link ScenarioDelegate#unauthorized}）も無いときは、投げずに、失敗の結果（{@link
+ *       FailureReason.NotAuthorized}）を返し、{@link Scenario#complete} を呼ぶ（Robustive-ts は {@code
+ *       ActorNotAuthorizedToInteractIn} を投げ、{@code complete} を呼ばない）。失敗の扱いを 1 か所にし、断ったことを、ログに残すため。
+ *   <li>権限の表とアクターの種別は、ライブラリが持たない。生成物が、表を引く関数（{@link Authorizer}）を {@link Robustive#register}
+ *       に渡す（Robustive-ts 1.5.0 は、シナリオの {@code static authorizations} と、アクターの {@code kind} を、ライブラリが引く）。
  *   <li>入口から始められる（{@link Robustive.UsecaseFactory#usecaseFrom}）。外から来た、型の付いていない値を、シーンの record に入れられないため。
+ *       入口から始めたときは、入口（{@link ScenarioDelegate#entry}）を、権限の確かめより先に呼ぶ（値を確かめる前に、始めのシーンの record を
+ *       作れないため）。入口が失敗したら、権限を確かめずに、その失敗を返す（Robustive-ts には入口が無く、権限の確かめが先）。
  *   <li>振る舞いを呼ぶ回数に、上限がある（{@link Robustive#DEFAULT_STEP_LIMIT}。変えられる）。回り続けないための止め。
  *   <li>{@link #set} は、自分を返す（つなげて書くため）。
  *   <li>Robustive-ts の {@code progress}（1 歩ずつ進める）と {@code currentContext}、{@code interactedBy} の {@code
@@ -160,14 +164,23 @@ public final class Usecase<S extends Scene, D> {
    * 順に呼び、終わってから返る。
    *
    * <ol>
-   *   <li>{@link Scenario#authorize} が {@code false} なら、振る舞いを 1 つも呼ばずに {@link FailureReason.NotAuthorized}。
-   *   <li>シーンから始めるときは、そのシーンが最初のコンテキスト。入口から始めるときは、最初の 1 歩で {@link Scenario#entry} を呼ぶ。
-   *   <li>コンテキストが止まる（{@link Context#isTerminal()}: goals か、指示がある）まで、{@link Scenario#next} を呼ぶ。
-   *   <li>振る舞いを呼んだ回数（入口を含む）が上限に着いても止まらなければ、{@link FailureReason.StepLimitExceeded}。
+   *   <li>始めのシーン（X）を決める。シーンから始めるときは、そのシーン。入口から始めるときは、最初の 1 歩で {@link Scenario#entry}
+   *       を呼び、返ったもの（<b>権限の確かめより先</b>）。入口が失敗したら（{@link SceneNotFound}、投げた、{@code null} を返した）、
+   *       権限を確かめずに、その失敗で終える（通った並びは空）。
+   *   <li>{@link Robustive#register} に渡した {@link Authorizer#canAuthorize} と、{@link Scenario#authorize} の AND を取る
+   *       （{@link Authorizer} が {@code false} なら、{@link Scenario#authorize} は呼ばない）。渡すコースとシーンの名前は、{@link
+   *       #course()} と {@link #scene()}（入口から始めたときは、外から来たまま。入口が返したシーンの名前ではない）。
+   *   <li>通らなければ、{@link Scenario#unauthorized} を呼ぶ。goals のシーン（{@link Scene#courseOf} が {@link Course#goals}）の
+   *       コンテキストが返れば、成功（{@link InteractResult.Success#unauthorized()} が {@code true}）で、通った並びは {@code [X,
+   *       返ったもの]}。{@code null} か、goals でないシーンなら、{@link FailureReason.NotAuthorized} で、通った並びは {@code [X]}。
+   *       どちらも、{@link Scenario#next} は呼ばない。
+   *   <li>通れば、X から、コンテキストが止まる（{@link Context#isTerminal()}: goals か、指示がある）まで、{@link Scenario#next} を呼ぶ。
+   *   <li>振る舞いを呼んだ回数（入口を含む。{@link Scenario#unauthorized} は含まない）が上限に着いても止まらなければ、{@link
+   *       FailureReason.StepLimitExceeded}。
    *   <li>結果を作り、{@link Scenario#complete} を、ちょうど 1 回呼んでから、返す。
    * </ol>
    *
-   * <p>振る舞いが投げた {@link Exception} は、種類に分けて {@link InteractResult.Failure} にする（{@link SceneNotFound}、{@link
+   * <p>振る舞い（入口、{@link Scenario#unauthorized}、{@link Authorizer} を含む）が投げた {@link Exception} は、種類に分けて {@link InteractResult.Failure} にする（{@link SceneNotFound}、{@link
    * ShouldNotRunHere}、{@link NotImplementedYet} は、それぞれの種類。ほかは {@link FailureReason.BehaviorThrew}。もとの例外を持つ）。
    * {@link InterruptedException} は、スレッドの割り込みの印を立て直してから、{@link FailureReason.BehaviorThrew} にする。{@link
    * Error}（メモリが尽きた、など）は、捕まえない（そのまま出る。{@link Scenario#complete} は、呼ばない）。{@link Scenario#complete}
@@ -182,16 +195,24 @@ public final class Usecase<S extends Scene, D> {
     Instant startAt = clock.instant();
     long began = System.nanoTime();
     List<Context<S, D>> performed = new ArrayList<>();
-    FailureReason failure = walk(actor, performed);
+    Walked walked = walk(actor, performed);
     Duration elapsed = Duration.ofNanos(System.nanoTime() - began);
     Instant endAt = clock.instant();
 
     InteractResult<S, D> result =
-        failure == null
+        walked.failure() == null
             ? new InteractResult.Success<>(
-                id, domain(), name(), actor, performed, startAt, endAt, elapsed)
+                id,
+                domain(),
+                name(),
+                actor,
+                performed,
+                startAt,
+                endAt,
+                elapsed,
+                walked.unauthorized())
             : new InteractResult.Failure<>(
-                id, domain(), name(), actor, performed, startAt, endAt, elapsed, failure);
+                id, domain(), name(), actor, performed, startAt, endAt, elapsed, walked.failure());
     scenario.complete(result);
     return result;
   }
@@ -222,13 +243,26 @@ public final class Usecase<S extends Scene, D> {
     return future;
   }
 
-  /** 流して、通ったコンテキストを {@code performed} に足す。成功なら {@code null}、失敗なら、その種類 */
-  private FailureReason walk(Actor actor, List<Context<S, D>> performed) {
+  /**
+   * {@link #walk} の結果。
+   *
+   * @param failure 成功なら {@code null}、失敗なら、その種類
+   * @param unauthorized 権限が無く、{@link Scenario#unauthorized} が返した goal で終えたか
+   */
+  private record Walked(FailureReason failure, boolean unauthorized) {
+
+    static final Walked SUCCEEDED = new Walked(null, false);
+    static final Walked SUCCEEDED_UNAUTHORIZED = new Walked(null, true);
+
+    static Walked failed(FailureReason failure) {
+      return new Walked(failure, false);
+    }
+  }
+
+  /** 流して、通ったコンテキストを {@code performed} に足す */
+  private Walked walk(Actor actor, List<Context<S, D>> performed) {
     int stepLimit = usecaseFactory.stepLimit();
     try {
-      if (!scenario.authorize(actor)) {
-        return new FailureReason.NotAuthorized();
-      }
       int steps = 0;
       Context<S, D> current;
       if (initialScene != null) {
@@ -236,30 +270,47 @@ public final class Usecase<S extends Scene, D> {
       } else {
         steps++;
         current =
-            returned(scenario.entry(course, sceneName, raw, actor), entryPathOf(course, sceneName));
+            returned(scenario.entry(actor, course, sceneName, raw), entryPathOf(course, sceneName));
       }
       performed.add(current);
+      if (!isAuthorized(actor)) {
+        Context<S, D> goal = scenario.unauthorized(actor, course, sceneName);
+        if (goal == null || Scene.courseOf(goal.scene()) != Course.goals) {
+          return Walked.failed(new FailureReason.NotAuthorized());
+        }
+        performed.add(goal);
+        return Walked.SUCCEEDED_UNAUTHORIZED;
+      }
       while (!current.isTerminal()) {
         if (steps >= stepLimit) {
-          return new FailureReason.StepLimitExceeded(stepLimit);
+          return Walked.failed(new FailureReason.StepLimitExceeded(stepLimit));
         }
         steps++;
         current = returned(scenario.next(current, actor), pathOf(current.scene()));
         performed.add(current);
       }
-      return null;
+      return Walked.SUCCEEDED;
     } catch (SceneNotFound error) {
-      return new FailureReason.NoSuchScene(error);
+      return Walked.failed(new FailureReason.NoSuchScene(error));
     } catch (ShouldNotRunHere error) {
-      return new FailureReason.NotRunHere(error);
+      return Walked.failed(new FailureReason.NotRunHere(error));
     } catch (NotImplementedYet error) {
-      return new FailureReason.NotImplementedYet(error);
+      return Walked.failed(new FailureReason.NotImplementedYet(error));
     } catch (InterruptedException error) {
       Thread.currentThread().interrupt();
-      return new FailureReason.BehaviorThrew(error);
+      return Walked.failed(new FailureReason.BehaviorThrew(error));
     } catch (Exception error) {
-      return new FailureReason.BehaviorThrew(error);
+      return Walked.failed(new FailureReason.BehaviorThrew(error));
     }
+  }
+
+  /**
+   * 登録した {@link Authorizer} と、{@link Scenario#authorize} の AND。{@link Authorizer} が {@code false} なら、{@link
+   * Scenario#authorize} は呼ばない。名前は、始めのコースとシーンの名前（入口からなら、外から来たまま）
+   */
+  private boolean isAuthorized(Actor actor) {
+    return usecaseFactory.authorizer().canAuthorize(actor, course, sceneName)
+        && scenario.authorize(actor, course, sceneName);
   }
 
   private static <S extends Scene, D> Context<S, D> returned(Context<S, D> next, String where) {

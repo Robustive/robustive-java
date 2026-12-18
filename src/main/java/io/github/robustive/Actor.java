@@ -2,24 +2,13 @@ package io.github.robustive;
 
 /**
  * ユースケースを実行する者（Robustive-ts の {@code IActor}）。利用側（プロダクト）が、アクターの種類（たとえば、だれでもない人、
- * サインインした人）ごとに、これを実装する。
+ * サインインした人）ごとに、これを実装する。メソッドを持たない、印だけの型。
  *
- * <p>{@link Usecase#interactedBy} は、これを直には呼ばない（Robustive-ts と同じ）。権限は、委譲の {@link
- * ScenarioDelegate#authorize} が決める。雛形の振る舞いの枠は、そこで {@link #isAuthorizedTo} を返す。ここで見るのは、ユースケース ×
- * アクターの粒度まで。引数に対する権限は、入口と、振る舞いが確かめる。
+ * <p>権限を確かめるのは、{@link Robustive#register} に渡した {@link Authorizer} と、委譲の {@link
+ * ScenarioDelegate#authorize} の 2 つ（{@link Usecase#interactedBy} が、流す頭で、両方の AND を取る）。アクターから種別を取る口は、
+ * 利用側（生成物）が、自分のアクターの型に置く。ここで見るのは、始めのシーン × アクターの粒度まで。引数に対する権限は、入口と、振る舞いが確かめる。
  *
- * <p>Robustive-ts の {@code IActor} の {@code user} と {@code canAccessPage} は、置いていない（バックエンドの実行の仕組みには、
- * 要らない。アクターの持つ値は、実装する側が、自分の部品で持つ）。
+ * <p><b>Robustive-ts と変えている所</b>: Robustive-ts の {@code IActor} の {@code user}、{@code canAccessPage}、{@code
+ * kind} は、置いていない（バックエンドの実行の仕組みには、要らない。アクターの持つ値と種別は、実装する側が、自分の部品で持つ）。
  */
-public interface Actor {
-
-  /**
-   * このユースケースを、始めてよいか（Robustive-ts の {@code IActor.isAuthorizedTo}）。既定は、だれでも可。
-   *
-   * @param domain ドメインの名前
-   * @param usecase ユースケースの名前
-   */
-  default boolean isAuthorizedTo(String domain, String usecase) {
-    return true;
-  }
-}
+public interface Actor {}

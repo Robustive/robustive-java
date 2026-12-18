@@ -26,6 +26,9 @@ class RobustiveTest {
   private static final List<ConversationSummary> MINE =
       List.of(new ConversationSummary("conversation-1", "はじめての会話"));
 
+  /** だれでも通す */
+  private static final Authorizer ANYONE = (actor, course, sceneName) -> true;
+
   private final R R = new R();
 
   private static ListConversationsBehavior listing() {
@@ -45,7 +48,8 @@ class RobustiveTest {
                         new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
                     scenario.setDelegate(listing());
                     return scenario;
-                  });
+                  },
+                  ANYONE);
         };
 
     InteractResult<ListConversations, ResponseDirective> result =
@@ -76,7 +80,8 @@ class RobustiveTest {
                         new Scenario<ListConversations, ResponseDirective>(domain, usecase, id);
                     created.add(scenario);
                     return scenario;
-                  });
+                  },
+                  ANYONE);
         };
 
     var first = robustive.listConversations.usecaseFrom("basics", ENTRY, RawValues.empty());
@@ -94,7 +99,7 @@ class RobustiveTest {
     var robustive =
         new Robustive() {
           final UsecaseFactory<ListConversations, ResponseDirective> listConversations =
-              register("messaging", "listConversations", Scenario::new);
+              register("messaging", "listConversations", Scenario::new, ANYONE);
         };
     var factory = robustive.listConversations;
 
@@ -121,8 +126,8 @@ class RobustiveTest {
     assertThatThrownBy(() ->
             new Robustive() {
               {
-                register("a", "b", Scenario::new);
-                register("a", "b", Scenario::new);
+                register("a", "b", Scenario::new, ANYONE);
+                register("a", "b", Scenario::new, ANYONE);
               }
             })
         .isInstanceOf(IllegalStateException.class)
@@ -133,8 +138,10 @@ class RobustiveTest {
   void ドメインが違えば_同じユースケースの名前を登録できる() {
     var robustive =
         new Robustive() {
-          final UsecaseFactory<Countdown, ResponseDirective> ab = register("a", "b", Scenario::new);
-          final UsecaseFactory<Countdown, ResponseDirective> cb = register("c", "b", Scenario::new);
+          final UsecaseFactory<Countdown, ResponseDirective> ab =
+              register("a", "b", Scenario::new, ANYONE);
+          final UsecaseFactory<Countdown, ResponseDirective> cb =
+              register("c", "b", Scenario::new, ANYONE);
         };
 
     var ab = robustive.ab.usecaseFrom("basics", "x", RawValues.empty());
@@ -152,17 +159,29 @@ class RobustiveTest {
     assertThatThrownBy(() ->
             new Robustive() {
               {
-                register("", "b", Scenario::new);
+                register("", "b", Scenario::new, ANYONE);
               }
             })
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new Robustive() {
               {
-                register("a", "", Scenario::new);
+                register("a", "", Scenario::new, ANYONE);
               }
             })
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void 確かめる関数がnullなら_登録できない() {
+    assertThatThrownBy(() ->
+            new Robustive() {
+              {
+                register("a", "b", Scenario::new, null);
+              }
+            })
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("authorizer");
   }
 
   @Test
@@ -170,7 +189,7 @@ class RobustiveTest {
     var robustive =
         new Robustive() {
           final UsecaseFactory<Countdown, ResponseDirective> ab =
-              register("a", "b", (domain, usecase, id) -> null);
+              register("a", "b", (domain, usecase, id) -> null, ANYONE);
         };
 
     assertThatThrownBy(() -> robustive.ab.usecaseFrom("basics", "x", RawValues.empty()))

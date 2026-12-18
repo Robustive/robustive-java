@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * 1 つのユースケースの振る舞いを持つ側（Robustive-ts の {@code Scenario}）。{@link Usecase} が、流すときに、これの {@link
- * #authorize}、{@link #entry}、{@link #next}、{@link #complete} を呼ぶ。
+ * #entry}、{@link #authorize}、{@link #unauthorized}、{@link #next}、{@link #complete} を呼ぶ。
  *
  * <p>{@code R.…シーン(値)} を呼ぶたびに、登録した作り方（{@link ScenarioFactory}）で、新しく 1 つ作る（Robustive-ts の {@code new
  * scenario(domain, usecase, id)} と同じ）。振る舞いの持たせ方は 2 通り（Robustive-ts と同じ）:
@@ -18,7 +18,8 @@ import java.util.Objects;
  * 両方あるときは、あとから渡したもの（{@link Usecase#set}）が勝つ。
  *
  * <p>委譲が無いとき: {@link #next} と {@link #entry} は {@link IllegalStateException}（流すと {@link
- * FailureReason.BehaviorThrew}）。{@link #authorize} は {@code true}（だれでも可。Robustive-ts と同じ）。{@link #complete} は、何もしない。
+ * FailureReason.BehaviorThrew}）。{@link #authorize} は {@code true}（だれでも可。Robustive-ts と同じ。{@link Authorizer}
+ * は、委譲が無くても呼ばれる）。{@link #unauthorized} は {@code null}（行き先なし）。{@link #complete} は、何もしない。
  *
  * <p><b>Robustive-ts と変えている所</b>: {@link #next}、{@link #just}、{@link #withDirective} は、{@code Promise} でなく、
  * コンテキストを、そのまま返す（振る舞いを、非同期の型に染めないため）。入口（{@link #entry}）を足した（型の付いていない値を、シーンの
@@ -86,22 +87,32 @@ public class Scenario<S extends Scene, D> {
   /**
    * 入口（Robustive-ts には無い）。委譲があれば、委譲の {@link ScenarioDelegate#entry}。無ければ {@link IllegalStateException}。
    */
-  public Context<S, D> entry(String course, String sceneName, RawValues raw, Actor actor)
+  public Context<S, D> entry(Actor actor, String course, String sceneName, RawValues raw)
       throws Exception {
     ScenarioDelegate<S, D> current = delegate;
     if (current == null) {
       throw noDelegate();
     }
-    return current.entry(course, sceneName, raw, actor, this);
+    return current.entry(actor, course, sceneName, raw, this);
   }
 
   /**
-   * このアクターが、このユースケースを始めてよいか（Robustive-ts の {@code Scenario.authorize}）。委譲があれば、委譲の {@link
-   * ScenarioDelegate#authorize}。無ければ {@code true}（だれでも可）。
+   * このアクターが、このコースのこのシーンから、このユースケースを始めてよいか（Robustive-ts の {@code Scenario.authorize}）。委譲があれば、
+   * 委譲の {@link ScenarioDelegate#authorize}。無ければ {@code true}（だれでも可）。{@link Robustive#register} に渡した {@link
+   * Authorizer} が {@code false} のときは、呼ばれない。
    */
-  public boolean authorize(Actor actor) {
+  public boolean authorize(Actor actor, String course, String sceneName) {
     ScenarioDelegate<S, D> current = delegate;
-    return current == null || current.authorize(actor, domain, usecase);
+    return current == null || current.authorize(actor, domain, usecase, course, sceneName);
+  }
+
+  /**
+   * 権限が無かったときの行き先（Robustive-ts 1.5.0 の {@code Scenario.unauthorized}）。委譲があれば、委譲の {@link
+   * ScenarioDelegate#unauthorized}。無ければ {@code null}（行き先なし）。
+   */
+  public Context<S, D> unauthorized(Actor actor, String course, String sceneName) throws Exception {
+    ScenarioDelegate<S, D> current = delegate;
+    return current == null ? null : current.unauthorized(actor, course, sceneName, this);
   }
 
   /**

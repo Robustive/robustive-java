@@ -11,8 +11,9 @@ import java.util.Set;
 /**
  * 生成物の {@code R} の土台（Robustive-ts の {@code Robustive}）。ユースケースの登録と、流す設定（回数の上限、時計）を持つ。
  *
- * <p>生成物の {@code R} が、これを継ぎ、コンストラクタで、ユースケースごとに {@link #register} を呼び、返った {@link UsecaseFactory}
- * を、ドメインとユースケースとコースの型（補完の効く {@code R.ドメイン.ユースケース.コース.シーン(値)}）に渡す。
+ * <p>生成物の {@code R} が、これを継ぎ、コンストラクタで、ユースケースごとに {@link #register} を呼び（{@link Scenario}
+ * の作り方と、始めてよいかを確かめる {@link Authorizer} を渡す）、返った {@link UsecaseFactory} を、ドメインとユースケースとコースの型
+ * （補完の効く {@code R.ドメイン.ユースケース.コース.シーン(値)}）に渡す。
  *
  * <pre>{@code
  * var R = new R();                         // 振る舞いは、あとで set で渡す
@@ -27,7 +28,7 @@ import java.util.Set;
  *
  * <p><b>Robustive-ts と変えている所</b>: Robustive-ts は、{@code Proxy}（実行時）で {@code R.ドメイン.ユースケース.コース.シーン}
  * を作る。Java には、同じ仕組みが無いので、生成物（型とメソッド）が持つ。登録するのは、{@code Scenario} のコンストラクタでなく、作り方
- * （{@link ScenarioFactory}）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前（文字）からユースケースを引く口
+ * （{@link ScenarioFactory}）と、権限の表を引く関数（{@link Authorizer}。Robustive-ts は、表をライブラリが持つ）。振る舞いを呼ぶ回数に、上限を置く（回り続けないための止め）。名前（文字）からユースケースを引く口
  * （Robustive-ts の {@code Robustive#usecaseFrom}）と、委譲を作るもの（{@code usecaseFrom} の引数 {@code delegateProvider}）は、置いていない。名前から引くのは、
  * 生成物の {@code R} の {@code usecaseFrom(…, R.Delegates)} が受け持つ（ドメインとユースケースの名前で振り分け、{@link
  * UsecaseFactory#usecaseFrom} を呼び、型の付いたまま委譲を {@link Usecase#set} する）。Robustive-ts の {@code keys} と {@code
@@ -65,21 +66,33 @@ public abstract class Robustive {
    * ユースケースを登録する。生成物（{@code R}）が、コンストラクタで呼ぶ（Robustive-ts で、{@code requirements} にユースケースを書く所に
    * 当たる）。
    *
+   * <p>{@code authorizer} は、このユースケースを、どのアクターが、どのコースのどのシーンから始めてよいかを確かめる関数（生成物が、
+   * 権限の表から作る）。流す頭で、委譲の {@link ScenarioDelegate#authorize} と AND を取る（{@link Usecase#interactedBy}）。だれでも
+   * 通すときは、{@code (actor, course, sceneName) -> true} と書く。
+   *
+   * <p><b>Robustive-ts と変えている所</b>: Robustive-ts 1.5.0 は、権限の表（シナリオの {@code static authorizations}）と、アクターの
+   * {@code kind} を、ライブラリが持ち、ライブラリが表を引く。Java は、生成物が、種別と表を持ち、表を引く関数（{@link Authorizer}）を、
+   * ここに渡す。
+   *
    * @param domain ドメインの名前（空にできない）
    * @param usecase ユースケースの名前（空にできない）
    * @param scenarioFactory {@link Scenario} の作り方（素の {@code Scenario} でよいときは {@code Scenario::new}）
+   * @param authorizer 始めてよいかを確かめる関数（{@code null} にできない）
+   * @throws NullPointerException 引数のどれかが {@code null}
+   * @throws IllegalArgumentException ドメインか、ユースケースの名前が空
    * @throws IllegalStateException 同じドメインとユースケースを、2 回登録した
    */
   protected final <S extends Scene, D> UsecaseFactory<S, D> register(
-      String domain, String usecase, ScenarioFactory<S, D> scenarioFactory) {
+      String domain, String usecase, ScenarioFactory<S, D> scenarioFactory, Authorizer authorizer) {
     Objects.requireNonNull(domain, "domain");
     Objects.requireNonNull(usecase, "usecase");
     Objects.requireNonNull(scenarioFactory, "scenarioFactory");
+    Objects.requireNonNull(authorizer, "authorizer");
     if (domain.isEmpty() || usecase.isEmpty()) {
       throw new IllegalArgumentException("ドメインと、ユースケースの名前は、空にできない");
     }
     UsecaseFactory<S, D> usecaseFactory =
-        new UsecaseFactory<>(domain, usecase, scenarioFactory, stepLimit, clock);
+        new UsecaseFactory<>(domain, usecase, scenarioFactory, authorizer, stepLimit, clock);
     synchronized (usecaseFactories) {
       Map<String, UsecaseFactory<?, ?>> usecases =
           usecaseFactories.computeIfAbsent(domain, key -> new LinkedHashMap<>());
@@ -120,6 +133,7 @@ public abstract class Robustive {
     private final String domain;
     private final String usecase;
     private final ScenarioFactory<S, D> scenarioFactory;
+    private final Authorizer authorizer;
     private final int stepLimit;
     private final InstantSource clock;
 
@@ -127,11 +141,13 @@ public abstract class Robustive {
         String domain,
         String usecase,
         ScenarioFactory<S, D> scenarioFactory,
+        Authorizer authorizer,
         int stepLimit,
         InstantSource clock) {
       this.domain = domain;
       this.usecase = usecase;
       this.scenarioFactory = scenarioFactory;
+      this.authorizer = authorizer;
       this.stepLimit = stepLimit;
       this.clock = clock;
     }
@@ -167,7 +183,8 @@ public abstract class Robustive {
      * 引くのは、生成物の {@code R} の {@code usecaseFrom(…, R.Delegates)} で、中で、これを呼ぶ。
      *
      * <p>コースとシーンの名前は、ここでは確かめない。入口の無い名前は、流したときに、振る舞いの {@link ScenarioDelegate#entry} が {@link
-     * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる。
+     * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる（{@link ScenarioDelegate#entry} は、権限の確かめより先に
+     * 呼ばれるので、権限の無いアクターでも、この失敗になる）。
      *
      * @param course 始めのコースの名前（外から来たまま。確かめない）
      * @param sceneName 入口のシーンの名前（外から来たまま。確かめない）
@@ -181,6 +198,10 @@ public abstract class Robustive {
 
     ScenarioFactory<S, D> scenarioFactory() {
       return scenarioFactory;
+    }
+
+    Authorizer authorizer() {
+      return authorizer;
     }
 
     int stepLimit() {

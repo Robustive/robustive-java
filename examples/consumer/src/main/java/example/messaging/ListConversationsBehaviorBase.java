@@ -26,11 +26,6 @@ public abstract class ListConversationsBehaviorBase
       ListConversations.システムは参加している会話の一覧を取得する scene, Actor actor) throws Exception;
 
   @Override
-  public boolean authorize(Actor actor, String domain, String usecase) {
-    return actor.isAuthorizedTo(domain, usecase);
-  }
-
-  @Override
   public final Context<ListConversations, ResponseDirective> next(
       Context<ListConversations, ResponseDirective> to,
       Actor actor,
@@ -48,10 +43,10 @@ public abstract class ListConversationsBehaviorBase
 
   @Override
   public final Context<ListConversations, ResponseDirective> entry(
+      Actor actor,
       String course,
       String sceneName,
       RawValues raw,
-      Actor actor,
       Scenario<ListConversations, ResponseDirective> scenario)
       throws Exception {
     return switch (course + "/" + sceneName) {

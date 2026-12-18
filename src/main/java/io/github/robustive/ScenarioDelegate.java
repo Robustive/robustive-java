@@ -2,7 +2,7 @@ package io.github.robustive;
 
 /**
  * シナリオの振る舞いを、{@link Scenario} に渡す委譲（Robustive-ts の {@code IScenarioDelegate}）。{@link #next} が要る。{@link
- * #entry}、{@link #authorize}、{@link #complete} は、任意（既定がある）。
+ * #entry}、{@link #authorize}、{@link #unauthorized}、{@link #complete} は、任意（既定がある）。
  *
  * <p>ふつうは、雛形の振る舞いの枠（{@code <Usecase>BehaviorBase}）が実装し、{@link #next} と {@link #entry} を、シーンの型への
  * {@code switch}（{@code default} を書かない）と、入口の名前への {@code switch} の振り分けにする。手書きのクラスが、それを継いで、
@@ -47,33 +47,70 @@ public interface ScenarioDelegate<S extends Scene, D> {
   Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario) throws Exception;
 
   /**
-   * 入口（最初の 1 歩。Robustive-ts には無い）。外から来た、まだ確かめていない値を受けて、形と権限を確かめ、確かめた値で目的のシーンへ進むか、
-   * ゴールを返す。入口の無い名前は、{@link SceneNotFound} を投げる。既定は、どの名前も {@link SceneNotFound}。
+   * 入口（最初の 1 歩。Robustive-ts には無い）。外から来た、まだ確かめていない値を受けて、形と、引数に対する権限を確かめ、確かめた値で
+   * 目的のシーンへ進むか、ゴールを返す。入口の無い名前は、{@link SceneNotFound} を投げる。既定は、どの名前も {@link SceneNotFound}。
    *
+   * <p>入口から始めたときは、<b>権限の確かめ（{@link Authorizer#canAuthorize} と {@link #authorize}）より先</b>に呼ばれる（返したシーンが、
+   * 始めのシーンになる）。権限の無いアクターにも、呼ばれる。ここが失敗する（投げる、{@code null} を返す）と、権限を確かめずに、その失敗で終える。
+   *
+   * @param actor 流しているアクター
    * @param course コースの名前（外から来たまま。確かめていない）
    * @param sceneName シーンの名前（外から来たまま。確かめていない）
    * @param raw 本文の生の値
-   * @param actor 流しているアクター
    * @param scenario この実行の {@link Scenario}
    */
   default Context<S, D> entry(
-      String course, String sceneName, RawValues raw, Actor actor, Scenario<S, D> scenario)
+      Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)
       throws Exception {
     throw new SceneNotFound(
         Usecase.entryPathOf(scenario.domain(), scenario.usecase(), course, sceneName));
   }
 
   /**
-   * このアクターが、このユースケースを始めてよいか（Robustive-ts の {@code IScenarioDelegate.authorize}）。既定は、だれでも可
-   * （Robustive-ts と同じ）。{@code false} なら、{@link Usecase#interactedBy} は、振る舞いを 1 つも呼ばずに {@link
-   * FailureReason.NotAuthorized} で終える。
+   * このアクターが、このコースのこのシーンから、ユースケースを始めてよいか（Robustive-ts の {@code IScenarioDelegate.authorize}）。既定は、
+   * だれでも可（Robustive-ts と同じ）。
+   *
+   * <p>流す頭で、始めのシーンが決まってから、1 回だけ呼ばれる。{@link Robustive#register} に渡した {@link Authorizer} が {@code
+   * false} なら、呼ばれない（ここで {@code true} を返しても、{@link Authorizer} の拒否は覆せない。AND）。{@code false} なら、{@link
+   * #unauthorized} が呼ばれる。
+   *
+   * @param actor 流しているアクター
+   * @param domain ドメインの名前
+   * @param usecase ユースケースの名前
+   * @param course 始めのコースの名前。入口から始めたときは、外から来たまま（{@link #entry} が返したシーンのコースではない）
+   * @param sceneName 始めのシーンの名前。入口から始めたときは、外から来たまま（{@link #entry} が返したシーンの名前ではない）
    */
-  default boolean authorize(Actor actor, String domain, String usecase) {
+  default boolean authorize(
+      Actor actor, String domain, String usecase, String course, String sceneName) {
     return true;
   }
 
   /**
-   * 1 回の実行の終わり（Robustive-ts の {@code IScenarioDelegate.complete}）。成功でも失敗でも（権限で断ったときも）、結果を返す前に、
+   * 権限が無かったときの行き先（Robustive-ts 1.5.0 の {@code IScenarioDelegate.unauthorized}）。{@link Authorizer#canAuthorize}
+   * か {@link #authorize} が {@code false} のときだけ、1 回呼ばれる。既定は {@code null}（行き先なし）。
+   *
+   * <p>goals のシーン（{@link Scene#courseOf} が {@link Course#goals}）のコンテキストを返すと、{@link Usecase#interactedBy}
+   * は、成功（{@link InteractResult.Success#unauthorized()} が {@code true}）で終え、通った並びは {@code [始めのシーン, 返したもの]}。
+   * {@code null} か、goals でないシーン（指示が付いていても）を返すと、{@link FailureReason.NotAuthorized} の失敗で終え、通った並びは
+   * {@code [始めのシーン]}。投げたときは、{@link #next} が投げたときと同じ種類の失敗になる。
+   *
+   * <p><b>Robustive-ts と変えている所</b>: 行き先が無いとき、Robustive-ts は {@code ActorNotAuthorizedToInteractIn} を投げ、{@code
+   * complete} を呼ばない。Java は、{@link FailureReason.NotAuthorized} の失敗を返し、{@link #complete} を呼ぶ。
+   *
+   * @param actor 流しているアクター
+   * @param course 始めのコースの名前（{@link #authorize} に渡したのと同じ）
+   * @param sceneName 始めのシーンの名前（{@link #authorize} に渡したのと同じ）
+   * @param scenario この実行の {@link Scenario}
+   * @return goals のシーンのコンテキスト。行き先が無ければ {@code null}
+   */
+  default Context<S, D> unauthorized(
+      Actor actor, String course, String sceneName, Scenario<S, D> scenario) throws Exception {
+    return null;
+  }
+
+  /**
+   * 1 回の実行の終わり（Robustive-ts の {@code IScenarioDelegate.complete}）。成功でも失敗でも（権限で断ったときも、権限が無く goal で
+   * 終えたときも）、結果を返す前に、
    * ちょうど 1 回、呼ばれる。既定は、何もしない。投げると、{@link Usecase#interactedBy} から、そのまま出る（結果は返らない）。ログには、
    * シーンの名前と、コースと、失敗の種類を出し、シーンの値と、入口の生の値は出さない。
    */

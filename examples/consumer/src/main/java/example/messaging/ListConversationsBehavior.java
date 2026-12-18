@@ -3,9 +3,13 @@ package example.messaging;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.RawValues;
+import io.github.robustive.Scenario;
 import java.util.List;
 
-/** 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受ける。アクターは、シーンごとに受ける */
+/**
+ * 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受ける。アクターは、シーンごとに受ける。権限が無いときは、サインインを
+ * 求めるゴールで終える（{@link #unauthorized}）
+ */
 public final class ListConversationsBehavior extends ListConversationsBehaviorBase {
 
   /** 一覧を引く口（見本では、偽物）。検査される例外を投げてよい */
@@ -29,6 +33,16 @@ public final class ListConversationsBehavior extends ListConversationsBehaviorBa
       return withStatus(new ListConversations.サインインしていない場合_システムはサインインを求める(), 401);
     }
     return just(new ListConversations.システムは参加している会話の一覧を取得する(user.accountId()));
+  }
+
+  /** 権限が無いときの行き先: サインインを求めるゴールに、401 を添える */
+  @Override
+  public Context<ListConversations, ResponseDirective> unauthorized(
+      Actor actor,
+      String course,
+      String sceneName,
+      Scenario<ListConversations, ResponseDirective> scenario) {
+    return withStatus(new ListConversations.サインインしていない場合_システムはサインインを求める(), 401);
   }
 
   @Override

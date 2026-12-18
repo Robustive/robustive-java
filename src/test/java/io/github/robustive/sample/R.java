@@ -183,7 +183,11 @@ public final class R extends Robustive {
 
     private Messaging(Requirements.Messaging requirements) {
       this.listConversationsFactory =
-          register("messaging", "listConversations", requirements.listConversations());
+          register(
+              "messaging",
+              "listConversations",
+              requirements.listConversations(),
+              new SampleAuthorizer());
       this.listConversations = new ListConversationsCourses(this.listConversationsFactory);
     }
   }
@@ -198,7 +202,8 @@ public final class R extends Robustive {
     private final UsecaseFactory<Countdown, ResponseDirective> countdownFactory;
 
     private Sample(Requirements.Sample requirements) {
-      this.countdownFactory = register("sample", "countdown", requirements.countdown());
+      this.countdownFactory =
+          register("sample", "countdown", requirements.countdown(), new SampleAuthorizer());
       this.countdown = new CountdownCourses(this.countdownFactory);
     }
   }
