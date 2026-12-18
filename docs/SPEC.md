@@ -284,7 +284,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 5. `NotImplementedYet` の形 → D-8。
 - [x] 6. 試作の切り替えの時期 → D-9。
 - [x] 7. M1 の完了条件 → D-9。
-- [ ] 8. 入口から始めて、権限で拒否されたときの、通ったシーンの並び（D-21）。Java は、値を確かめる前に、シーンの record を作れない。案: 並びは `[goal]` だけにし、始めようとした名前は、別に持つ（`entry` を先に呼ぶ案は、権限の無い相手に、値の確かめが先に走るので、勧めない）。robustive-harness-ts の検査が、この形で通せるかの返事待ち。
+- [ ] 8. 入口から始めて、権限で拒否されたときの、通ったシーンの並び（D-21）。Java は、値を確かめる前に、シーンの record を作れない。案: 並びは `[goal]` だけにし、始めようとした名前は、別に持つ（`entry` を先に呼ぶ案は、権限の無い相手に、値の確かめが先に走るので、勧めない）。robustive-harness-ts の検査は、この形で通る、とのこと（2026-12-18。robustive-ts のセッション経由の、又聞き。検査は、通った並びを見ず、定義と、ソースから読んだ線を比べる。要るのは、入口 X の行き先を書く場所が、ソースの上で X に結びついていること）。robustive-harness-ts から直の返事は、まだ。
 - [ ] 9. `kind` と、権限の表（`authorizations`）の置き場（D-21）。(i) ライブラリの `Actor` に `kind()` を足し、ライブラリが表を読む。(ii) ライブラリは `kind` を知らず、生成物の枠の `authorize` が表を引く。
 - [ ] 10. `Actor#isAuthorizedTo` を消すか（D-21。Robustive-ts 1.5.0 は、消した）。
 - [ ] 11. 足す口の名前とシグネチャ（D-21）: `ScenarioDelegate#authorize(actor, domain, usecase, course, sceneName)`、`ScenarioDelegate#unauthorized(course, sceneName, actor, scenario)`、`InteractResult.Success` の印 `unauthorized`。8〜10 が決まってから。
