@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-17（D-20: ライブラリの、名前から引く口 `Robustive#usecaseFrom` と `DelegateProvider` を消した）
+最終更新: 2026-12-18（D-21: 権限まわりを、Robustive-ts 1.5.0 に合わせると決めた。形は未決（5 節の 8〜11））
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -263,6 +263,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: こちらでは、試作の試験を流していない。試作のセッションの知らせ（2026-12-17）では、5 か所を書き換え（試作の `e29e9ab`）、こちらの `40f33df` を composite build で読んで、試作の検査が通り、完了のログは `interactedBy` の戻りで、期待を変えずに通った、とのこと（こちらは、試作のコードに `DelegateProvider` が 0 件で、書き換えた形になっていることだけを、読んで確かめた）。
 - 覆す条件: 「1 か所で、型の付いたまま、全部の委譲を包む」が、実際に要ると分かったとき（そのときは、口を戻すのではなく、`DelegateWrapping`（型の引数つきの `wrap`）と、生成物の `R.Delegates#wrappedBy` を足す。足すだけなので、あとからでも壊さない）。
 
+### D-21: 権限まわりを、Robustive-ts 1.5.0 に合わせる（形は、robustive-harness-ts と詰めてから）
+
+- 日付: 2026-12-18
+- 決定: Robustive-ts 1.5.0（先方のブランチ `feature/authorizations` の `4544185`。未公開。先方の SPEC D-22〜D-24）の権限まわりに、Java も合わせる。合わせるもの: (1) `authorize` に、始めようとしたコースとシーンの名前を渡す。(2) 権限が無いときの行き先（goal）を、委譲が作れる（`unauthorized`）。作れば、成功の結果（印つき）で終え、`complete` を呼ぶ。作らなければ、今と同じ `Failure(NotAuthorized)`。**実装は、まだしない。** 形（5 節の 8〜11）を、robustive-harness-ts と詰めてから、雛形の作り直し（権限の表）と同じ回に、1 回で行う。それまで、今のコードは、動いたまま。
+- 理由: 同じ定義から、TS のプロダクトは検査が通り、Java は「コードが進まない」になる（robustive-harness-ts の指摘）。`authorize` の引数が変わると、雛形の枠と試作が、同時に直すまでコンパイルできないので、ばらばらに入れない。
+- 却下した案: 今すぐ実装する（TS の側が、Inspector と robustive-harness-ts の試しの途中で、形が変わると、やり直しになる）。合わせない（食い違いが増える）。
+- 代償: Java の公開（M2）が、その分うしろに下がる。
+- **測っていないもの**: Robustive-ts 1.5.0 のコードを、当てて流していない（読んだのは、proposal と、`src/usecase.ts`、`src/actor.ts` の該当の行）。robustive-harness-ts の検査が、入口から拒否されたときの並び `[goal]` で通せるか。
+- 覆す条件: Robustive-ts 1.5.0 が、公開の前に、形を変えたとき（合わせる先を、読み直す）。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -274,6 +284,10 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 5. `NotImplementedYet` の形 → D-8。
 - [x] 6. 試作の切り替えの時期 → D-9。
 - [x] 7. M1 の完了条件 → D-9。
+- [ ] 8. 入口から始めて、権限で拒否されたときの、通ったシーンの並び（D-21）。Java は、値を確かめる前に、シーンの record を作れない。案: 並びは `[goal]` だけにし、始めようとした名前は、別に持つ（`entry` を先に呼ぶ案は、権限の無い相手に、値の確かめが先に走るので、勧めない）。robustive-harness-ts の検査が、この形で通せるかの返事待ち。
+- [ ] 9. `kind` と、権限の表（`authorizations`）の置き場（D-21）。(i) ライブラリの `Actor` に `kind()` を足し、ライブラリが表を読む。(ii) ライブラリは `kind` を知らず、生成物の枠の `authorize` が表を引く。
+- [ ] 10. `Actor#isAuthorizedTo` を消すか（D-21。Robustive-ts 1.5.0 は、消した）。
+- [ ] 11. 足す口の名前とシグネチャ（D-21）: `ScenarioDelegate#authorize(actor, domain, usecase, course, sceneName)`、`ScenarioDelegate#unauthorized(course, sceneName, actor, scenario)`、`InteractResult.Success` の印 `unauthorized`。8〜10 が決まってから。
 
 ---
 
