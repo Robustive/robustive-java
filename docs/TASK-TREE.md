@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-19（T-1.15: 権限まわりを、別のブランチ `feature/authorization` に実装した。`main` には入れていない）
+最終更新: 2026-12-19（T-1.15: `validateEntry`（D-26）まで、ブランチ `feature/authorization` に実装した）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -48,7 +48,7 @@
 - [~] **T-2.8** robustive-harness-ts への頼み: `R` に、型の付いた `usecaseFrom` を生成する `docs/handoff/to-robustive-harness-ts-typed-usecase-from.md`（先方が作った: `docs/handoff/from-robustive-harness-ts-typed-usecase-from.md`。`R.Delegates` は `DelegateProvider` でなくなった） → D-17、D-19
 - [~] **T-1.13** 見本 2 つの `R` を、新しい雛形に合わせた（型の付いた `usecaseFrom` を足し、`Delegates` から `delegateFor` を外した）。本体は、javadoc だけ。根 136 件、見本 16 件、失敗 0。5 通り壊して、2 つはコンパイルの誤り、3 つは試験が落ちた（壊したのは、サブエージェント）。 残りだった「1 か所で包む書き方」は、T-1.14 で片付いた（足さない）
 - [~] **T-1.14** ライブラリの、名前から引く口（`Robustive#usecaseFrom` の 2 つ）と `DelegateProvider` を消した。本体から、未検査のキャストが無くなった。根 120 件、見本 15 件、失敗 0、飛ばし 0（メインが流した。件数が減ったのは、消した口の試験と、重なる試験を除いたため）。14 通り壊して、どれも落ちた（壊したのは、サブエージェント）。「1 か所で、型の付いたまま、全部の委譲を包む」口（`DelegateWrapping`）は、足していない。試作と robustive-harness-ts には、セッションの間の知らせで伝えた（2026-12-17）。試作は、もう合わせてある（試作の `e29e9ab`。試作の検査が通った、は先方の知らせ。こちらは、コードを読んだだけ）。robustive-harness-ts も、合わせてある（先方の `97b6b97`。こちらの `819981d` のソースと合わせて `javac -Xlint:all` で誤り 0、見本の試験 6 件、は先方の知らせ。`819981d` から今まで、こちらの `src` と `examples` は変わっていない。Gradle と座標で組み立てることは、どちらもしていない） → SPEC D-20
-- [~] **T-1.15** 権限まわりを、Robustive-ts 1.5.0 に合わせる（SPEC D-21〜D-25）。**別のブランチ `feature/authorization`（作業ツリー `../robustive-java-authorization`）に実装した。`main` には、まだ入れていない**（雛形の枠と試作が、同時に直すまでコンパイルできなくなるため。順は、robustive-harness-ts が Java の層を入れる → 試作が確かめる → `main` に入れる）。根 140 件、見本 17 件、失敗 0、飛ばし 0（メインが流した）。15 通り壊して、どれも落ちた（壊したのは、サブエージェント）。残り: (1) 入口のシーンが、アクターの値から作られるとき、権限の無い相手には X を作れず、入口がゴールを返すので、並びが `[ゴール, ゴール]` になる（見本の出力で出た。ユーザーに確かめている）。(2) `docs/specifications/robustive-flow.md` を、新しい形に直す（ブランチの側で）。(3) `unauthorized` の `throws Exception`、`Authorizer` が投げたときは `BehaviorThrew`、`unauthorized` は上限の回数に数えない、を SPEC に書く → SPEC D-21〜D-25
+- [~] **T-1.15** 権限まわりを、Robustive-ts 1.5.0 に合わせる（SPEC D-21〜D-26）。**別のブランチ `feature/authorization`（作業ツリー `../robustive-java-authorization`）に実装した。`main` には、まだ入れていない**（雛形の枠と試作が、同時に直すまでコンパイルできなくなるため。順は、robustive-harness-ts が Java の層を入れる → 試作が確かめる → `main` に入れる）。入れたもの: `Authorizer#canAuthorize`、`register` は 4 引数、`Actor#isAuthorizedTo` を消した、`authorize` の 5 引数、`unauthorized`、`Success#unauthorized()`、`entry` → `validateEntry`（アクターを渡さない）、順は `validateEntry` → 権限。根 143 件、見本 17 件、失敗 0、飛ばし 0（メインが流した）。壊して確かめたのは、サブエージェント（1 回め 15 通り、2 回め 6 通りと、流し直し 12 通り）。残り: `docs/specifications/robustive-flow.md` を、新しい形に直す（ブランチの側で） → SPEC D-21〜D-26
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
