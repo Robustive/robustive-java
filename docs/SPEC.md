@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-19（D-26: `entry` を `validateEntry` に変え、アクターを渡さない。D-24 を置き換えた）
+最終更新: 2026-12-19（D-27: `validateEntry` に、アクターを渡す（D-26 の一部を置き換え）。D-28: `Actor` に `Enum<?> kind()`）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -313,7 +313,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   @FunctionalInterface
   public interface Authorizer { boolean canAuthorize(Actor actor, String course, String sceneName); }   // D-22
 
-  public interface Actor {}                                                                             // D-23
+  public interface Actor { Enum<?> kind(); }                                                            // D-23、D-28
 
   // Robustive（3 引数の register は、消す。D-22）
   protected final <S extends Scene, D> UsecaseFactory<S, D> register(
@@ -321,7 +321,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 
   // ScenarioDelegate<S, D>（ScenarioDelegateWrapper と Scenario にも、同じ口）
   Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario);                                          // 変えない
-  default Context<S, D> validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario);       // 名前を変え、アクターを渡さない。D-26
+  default Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario);   // D-26、D-27
   default boolean authorize(Actor actor, String domain, String usecase, String course, String sceneName);              // 既定は true
   default Context<S, D> unauthorized(Actor actor, String course, String sceneName, Scenario<S, D> scenario);           // 既定は null
   default void complete(InteractResult<S, D> result);                                                                  // 変えない
@@ -343,7 +343,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: この形を、コンパイルも、実行もしていない。試作の、TypeScript と Java を比べる試験が、「拒否が先」の順を見ているか。
 - 覆す条件: 権限の無い相手に `entry` が走ることが、利用側で困ると分かったとき（「権限の答えを先にする」案に戻す。公開の型は、変わらない）。
 
-### D-26: 委譲の `entry` を `validateEntry` に変え、アクターを渡さない（D-24 を置き換える）
+### D-26: 委譲の `entry` を `validateEntry` に変え、アクターを渡さない（D-24 を置き換える）（「アクターを渡さない」は、D-27 で取り消し。名前と、終わりのシーンの扱いは、生きている）
 
 - 日付: 2026-12-19
 - 決定: `ScenarioDelegate#entry` を、`validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario)` にする。`Scenario` は `validateEntry(course, sceneName, raw)`、`ScenarioDelegateWrapper` も同じ。**アクターは、渡さない。** 役目は、外から来た生の値を確かめて、始めのシーンを作ることだけ。権限と、アクターごとの処理は、ここでは書けない（アクターが要る処理は、次のシーンの `next(to, actor, scenario)` で書く）。順は、`validateEntry` → 権限の確かめ（D-25 のまま）。`validateEntry` が、終わりのシーン（ゴール、または指示つき）を返したら、権限を確かめずに、ふつうの成功として終える（`unauthorized() == false`。並びは、そのシーンだけ）。シーンから始めたとき（`R.…シーン(値)`）は、始めのシーンが終わりのシーンでも、権限を確かめる（プロダクトが、アクターを見て作ったシーンでありうるため）。実装は、ブランチ `feature/authorization`。
@@ -352,6 +352,26 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: 雛形の枠（`entry` を実装し、手で書く入口のメソッドにアクターを渡している）と、試作（入口が、初めにアクターの種別を見ている）を、直す要がある。アクターから取る値（会員の id など）を、入口のシーンの record に持たせられない（次のシーンの処理で、アクターから取る）。入口が、値を使って DB を引くことは、ライブラリでは止められない（雛形の規約で書く）。
 - **測っていないもの**: 雛形と試作の入口で、アクターから取った値を、入口のシーンに入れている所の数。
 - 覆す条件: 入口のシーンを作るのに、アクターの値が、どうしても要る場面が出たとき。
+
+### D-27: `validateEntry` に、アクターを渡す（D-26 の「渡さない」を取り消す）
+
+- 日付: 2026-12-19
+- 決定: `ScenarioDelegate#validateEntry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)`、`Scenario#validateEntry(Actor actor, String course, String sceneName, RawValues raw)`。`ScenarioDelegateWrapper` も同じ。順と、終わりのシーンの扱いは、D-26 のまま: 入口から始めたときは、**`validateEntry` を、権限の確かめより先に呼ぶ**。終わりのシーン（ゴールか、指示つき）が返ったら、権限を確かめずに、ふつうの成功で終える（`unauthorized() == false`。並びは、そのシーンだけ。捨てない。`unauthorized` に訊き直さない）。終わりでないシーン X が返ったら、権限（`Authorizer` と `authorize` の AND）を確かめ、無ければ `unauthorized` に訊く（goal なら `[X, goal]` と印、無ければ `Failure(NotAuthorized)`）。`validateEntry` が失敗したら（投げた、知らない名前）、権限を確かめずに、その失敗を返す。
+- 理由: 試作の 17 の入口のうち 7 つは、入口のシーンそのものが、定義（TS の Scenes）の上で、名義（`accountId`）を持ち、入口が、アクターから足している（「名義は、本文から取らない」）。TS のプロダクト（prototype-boilerplate の 1.5.0 用のブランチ）も、同じ書き方（robustive-harness-ts が読んだ）。アクターが渡らないと、そのシーンを作れず、Java のために、定義を変えさせることになる。行き先を書く所は、2 つに分かれる: 入口（X を作れないとき。サインインしていない、値が正しくない）と、`unauthorized`（X は作れたが、表が許していないとき）。
+- 却下した案: アクターを渡さない（D-26。定義 7 つと、TS のバックエンドの直しが要る。道具は、どの値がアクターから決まるかを、確かめられない）。権限を先にして、入口は、権限のある相手だけに呼ぶ（拒否のときの並びが `[Y]` だけになる）。権限の無い相手には、入口のゴールを捨てて、`unauthorized` に訊き直す（仕組みが込み入る。行き先を、同じものを 2 か所に書く）。
+- 代償: (1) 入口が返した「サインインを求める」などには、権限で断った印が付かない（印を見る所は、「入口の断り」と「`unauthorized` の断り」を、読み分ける）。(2) 入口が、アクターを見ずにゴールを返すと、表を通らずに、そのゴールが、だれにでも返る（データを載せたゴールを返す書き方をすると、漏れる。ライブラリでは止められない。雛形の規約に書く）。(3) 入口は、だれに対しても走る（表が許していない相手にも、値の誤りが先に返る。副作用を書かない、を規約に書く）。(4) 表と入口の食い違い（表が許す種別を、入口が扱っていない）は、ライブラリも道具も見つけられない。
+- **測っていないもの**: 試作と雛形を、この形で組み立てて流すこと。
+- 覆す条件: (2) の漏れが、実際のプロダクトで起きたとき（権限を先にする案に戻す）。
+
+### D-28: `Actor` に `Enum<?> kind()` を足す
+
+- 日付: 2026-12-19
+- 決定: `public interface Actor { Enum<?> kind(); }`。プロダクトのアクターは、戻りの型を狭めて書ける（`@Override public ActorKind kind()`）。ライブラリは、どの enum かを知らず、`kind` を、自分では使わない（表を引くのは、生成物の `Authorizer`。D-22 のまま）。
+- 理由: 生成物の `Authorizer` が、ライブラリの `Actor` から、種別を取る口になる（雛形が、プロダクトのアクターの型に、別の約束を置かずに済む。robustive-harness-ts の返事）。enum のままなので、生成物が `switch` で、種別の漏れを、コンパイルに言わせられる。Robustive-ts 1.5.0 の `IActor.kind` と、名前が揃う。
+- 却下した案: `String kind()`（Robustive-ts と同じ型。打ち間違いを、型で止められない）。`Actor<K extends Enum<K>>`（型の引数が、`ScenarioDelegate` などに広がる。D-16 で見送ったのと、同じ種類）。足さない（種別を取る口を、雛形が、別に約束として置く）。
+- 代償: `Actor` を実装する全部（試験の仮のアクターも）が、種別を返すことになる。`Actor` として受けた所では、キャストか `instanceof` が 1 回要る。Robustive-ts の `kind`（文字）とは、型が違う。
+- **測っていないもの**: robustive-harness-ts の側の、生成物の形（先方のユーザーの決めは、まだ、と聞いた）。
+- 覆す条件: なし。
 
 ## 5. 未決事項
 
