@@ -12,6 +12,7 @@ import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
 import example.messaging.SampleActorKind;
 import io.github.robustive.Actor;
+import io.github.robustive.Context;
 import io.github.robustive.Course;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
@@ -211,16 +212,18 @@ class ConsumerScenarioTest {
     assertThat(completed).hasSize(1);
     assertThat(completed.getLast()).isSameAs(success);
 
-    var askedToSignIn =
+    var forbidden =
         R.messaging
             .listConversations
             .basics
             .システムは参加している会話の一覧を取得する(ME)
             .set(written())
             .interactedBy(new SampleActor.Nobody());
-    assertThat(((InteractResult.Success<?, ?>) askedToSignIn).unauthorized()).isTrue();
+    assertThat(((InteractResult.Success<?, ?>) forbidden).unauthorized()).isTrue();
+    assertThat(forbidden.performedScenario().getLast().scene())
+        .isEqualTo(new ListConversations.権限が無い場合_システムはエラー画面を表示する());
     assertThat(completed).hasSize(2);
-    assertThat(completed.getLast()).isSameAs(askedToSignIn);
+    assertThat(completed.getLast()).isSameAs(forbidden);
 
     // 骨組みは、行き先（unauthorized）を書いていないので、断る
     var refused =
@@ -258,13 +261,13 @@ class ConsumerScenarioTest {
 
     var success = (InteractResult.Success<?, ResponseDirective>) result;
     assertThat(success.unauthorized()).isTrue();
-    var signIn = new ListConversations.サインインしていない場合_システムはサインインを求める();
+    var forbidden = new ListConversations.権限が無い場合_システムはエラー画面を表示する();
     // 入口は、権限の確かめより先に呼ばれ、アクターから名義を足して、始めようとしたシーンを作る。並びは、そのシーンと、行き先のゴール
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(guest), signIn);
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(guest), forbidden);
     assertThat(success.lastSceneContext().directive())
-        .isEqualTo(new ResponseDirective.responseWith(401));
+        .isEqualTo(new ResponseDirective.responseWith(403));
   }
 
   @Test
@@ -307,8 +310,11 @@ class ConsumerScenarioTest {
             new R(), new SampleActor.Guest(ME), ConsumerScenarioTest::written, completed::add);
 
     assertThat(((InteractResult.Success<?, ?>) refused).unauthorized()).isTrue();
-    assertThat(refused.performedScenario().getLast().scene())
-        .isEqualTo(new ListConversations.サインインしていない場合_システムはサインインを求める());
+    assertThat(refused.performedScenario().getLast())
+        .isEqualTo(
+            Context.withDirective(
+                new ListConversations.権限が無い場合_システムはエラー画面を表示する(),
+                new ResponseDirective.responseWith(403)));
     assertThat(completed).hasSize(1);
     assertThat(completed.getFirst()).isSameAs(refused);
   }

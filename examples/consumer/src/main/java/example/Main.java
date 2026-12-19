@@ -90,7 +90,7 @@ public final class Main {
             new SampleActor.Nobody(),
             () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
     System.out.println(
-        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。入口は始めのシーンを作るが、表が断り、振る舞いの unauthorized が返したゴールで終える");
+        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。入口は始めのシーンを作るが、表が断り、振る舞いの unauthorized が返したエラー画面のゴール（403）で終える");
     print(
         fromEntryWith(
             new R(),

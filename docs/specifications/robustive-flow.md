@@ -1,6 +1,6 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-19（`validateEntry` にアクターを渡す形と、`Actor#kind` に合わせて、入口の役目、行き先を書く 2 か所、種別の読み方を直した。D-27、D-28）
+最終更新: 2026-12-19（1 節と 3 節: 見本で、表が許していない種別の人の行き先を、新しいゴール「権限が無い場合_システムはエラー画面を表示する」（403）にした）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12。権限まわりは D-21〜D-28
@@ -49,7 +49,7 @@ R.usecaseFrom("messaging", "listConversations", "basics", "システムは参加
 
 // 名義は持つが、表が許していない種別の人が、同じ入口から流す。入口は始めのシーンを作り、表が断り、振る舞いの unauthorized がゴールを返す
 R.usecaseFrom(...).orElseThrow().interactedBy(guest);
-// Success。unauthorized() == true。performedScenario は [システムは参加している会話の一覧を取得する, サインインしていない場合_システムはサインインを求める]
+// Success。unauthorized() == true。performedScenario は [システムは参加している会話の一覧を取得する, 権限が無い場合_システムはエラー画面を表示する（403）]
 ```
 
 ## 2. 型（Robustive-ts との対応）
@@ -337,7 +337,7 @@ public final class ListConversationsCourses {
 - 手で書く入口のメソッド（`入口_<シーン>(RawValues raw, Actor actor)`）は、アクターと値を確かめて、始めのシーンを作る（D-27）。アクターから取る値（名義など）は、ここで、入口のシーンの record に足す（本文からは取らない）。作れないとき（見本では、名義の無い、サインインしていない人）は、そのことを表すゴール（見本では、サインインを求めるゴールに 401）を返す。
 - 見本のアクターは、種別の enum（`SampleActorKind`。サインインしていない人、サインインした人、名義は持つが表が許していない人）を、狭めた型で返す。
 - 権限の表は、`R` が `register` に渡す `Authorizer` が引く。見本の枠は、`authorize` を上書きしない（既定の `true`）。
-- 行き先を書く所は 2 つ。始めのシーンを作れないときは、入口のメソッド。作れたが、表が許していないときは、手で書く振る舞いが `unauthorized` を上書きして書く（見本の `ListConversationsBehavior` は、サインインを求めるゴールに 401 を添えて返す）。`unauthorized` を書かなければ、`FailureReason.NotAuthorized`。
+- 行き先を書く所は 2 つ。始めのシーンを作れないときは、入口のメソッド。作れたが、表が許していないときは、手で書く振る舞いが `unauthorized` を上書きして書く（見本の `ListConversationsBehavior` は、ゴール「権限が無い場合_システムはエラー画面を表示する」に 403 を添えて返す）。`unauthorized` を書かなければ、`FailureReason.NotAuthorized`。
 - `Delegates` は、ドメインごとの record を並べた record。ドメインの record が、そのドメインのユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べる。並びと名前は、`Requirements` と同じ。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。どのフィールドも、null を断る。
 - `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, delegates)` は、名前で振り分けて、見つかったユースケースの `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を呼び、その `Supplier` だけを 1 回呼んで、`set` する。ドメインかユースケースが null か、登録に無ければ、空（`Supplier` は呼ばない）。`delegates` が null なら、名前に関わらず `NullPointerException`。ドメインのクラスが、`register` の結果を、`private` のフィールド（`<ユースケース>Factory`）でも持つ。
 - HTTP の層から流すユースケースの振る舞いは、次のどちらかで持たせる。

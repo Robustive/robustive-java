@@ -7,8 +7,8 @@ import io.github.robustive.Scenario;
 import java.util.List;
 
 /**
- * 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受ける。アクターは、シーンごとに受ける。権限が無いときは、サインインを
- * 求めるゴールで終える（{@link #unauthorized}）
+ * 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受ける。アクターは、シーンごとに受ける。権限が無いときは、エラー画面の
+ * ゴールで終える（{@link #unauthorized}）
  */
 public final class ListConversationsBehavior extends ListConversationsBehaviorBase {
 
@@ -36,14 +36,14 @@ public final class ListConversationsBehavior extends ListConversationsBehaviorBa
     return just(new ListConversations.システムは参加している会話の一覧を取得する(holder.accountId()));
   }
 
-  /** 権限が無いときの行き先: サインインを求めるゴールに、401 を添える */
+  /** 権限が無いときの行き先（始めのシーンは作れたが、表が許していない）: エラー画面のゴールに、403 を添える */
   @Override
   public Context<ListConversations, ResponseDirective> unauthorized(
       Actor actor,
       String course,
       String sceneName,
       Scenario<ListConversations, ResponseDirective> scenario) {
-    return withStatus(new ListConversations.サインインしていない場合_システムはサインインを求める(), 401);
+    return withStatus(new ListConversations.権限が無い場合_システムはエラー画面を表示する(), 403);
   }
 
   @Override

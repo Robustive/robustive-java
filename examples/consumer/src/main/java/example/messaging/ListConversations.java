@@ -21,4 +21,6 @@ public sealed interface ListConversations extends Scene {
   record システムは会話の一覧を表示する(List<ConversationSummary> conversations) implements Goals {}
 
   record サインインしていない場合_システムはサインインを求める() implements Goals {}
+
+  record 権限が無い場合_システムはエラー画面を表示する() implements Goals {}
 }

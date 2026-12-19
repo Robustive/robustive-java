@@ -43,5 +43,9 @@ public final class ListConversationsCourses {
     public Usecase<ListConversations, ResponseDirective> サインインしていない場合_システムはサインインを求める() {
       return usecaseFactory.startingWith(new ListConversations.サインインしていない場合_システムはサインインを求める());
     }
+
+    public Usecase<ListConversations, ResponseDirective> 権限が無い場合_システムはエラー画面を表示する() {
+      return usecaseFactory.startingWith(new ListConversations.権限が無い場合_システムはエラー画面を表示する());
+    }
   }
 }
