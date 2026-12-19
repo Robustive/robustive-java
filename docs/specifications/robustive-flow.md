@@ -1,9 +1,9 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-19（権限まわりの形（`Authorizer`、`validateEntry`、`authorize` の 5 引数、`unauthorized`、4 引数の `register`）に合わせて、全体を直した。D-21〜D-26）
+最終更新: 2026-12-19（`validateEntry` にアクターを渡す形と、`Actor#kind` に合わせて、入口の役目、行き先を書く 2 か所、種別の読み方を直した。D-27、D-28）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
-- もとの決定: [SPEC.md](../SPEC.md) の D-12。権限まわりは D-21〜D-26
+- もとの決定: [SPEC.md](../SPEC.md) の D-12。権限まわりは D-21〜D-28
 - 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)
 - 手本: Robustive-ts 1.2.0 の `src/usecase.ts`、`src/actor.ts`、`README.md`。権限まわりは Robustive-ts 1.5.0（未公開。先方のブランチ `feature/authorizations`。こちらでは、コードを当てて流していない。7 節）
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -39,12 +39,16 @@ InteractResult<?, ResponseDirective> result = usecase.get().interactedBy(actor);
 // コースかシーンの名前が無いときは、流した結果が、失敗（FailureReason.NoSuchScene）
 ```
 
-入口から流すと、最初に委譲の `validateEntry` が、生の値を確かめて、始めのシーンを作る（アクターは渡らない）。そのあとで、権限（`register` に渡した `Authorizer` と、委譲の `authorize` の AND）を確かめる。権限が無ければ、委譲の `unauthorized` が返すゴールで終えるか、断る（2.4 節）。
+入口から流すと、最初に委譲の `validateEntry` が、アクターと生の値を確かめて、始めのシーンを作る（たとえば、アクターから名義を足す）。作れないとき（サインインしていない、値が正しくない）は、入口が、そのことを表すゴールを返し、権限を確かめずに終える。作れたら、権限（`register` に渡した `Authorizer` と、委譲の `authorize` の AND）を確かめる。権限が無ければ、委譲の `unauthorized` が返すゴールで終えるか、断る（2.4 節）。
 
 ```java
-// サインインしていない人が、入口から流す。表が断り、振る舞いの unauthorized が、サインインを求めるゴールを返す
-InteractResult<?, ResponseDirective> result = R.usecaseFrom("messaging", "listConversations", "basics",
-    "システムは参加している会話の一覧を取得する", RawValues.empty(), delegates).orElseThrow().interactedBy(nobody);
+// サインインしていない人が、入口から流す。名義が無いので、入口が、サインインを求めるゴールを返す（表を通らない）
+R.usecaseFrom("messaging", "listConversations", "basics", "システムは参加している会話の一覧を取得する",
+    RawValues.empty(), delegates).orElseThrow().interactedBy(nobody);
+// Success。unauthorized() == false。performedScenario は [サインインしていない場合_システムはサインインを求める]
+
+// 名義は持つが、表が許していない種別の人が、同じ入口から流す。入口は始めのシーンを作り、表が断り、振る舞いの unauthorized がゴールを返す
+R.usecaseFrom(...).orElseThrow().interactedBy(guest);
 // Success。unauthorized() == true。performedScenario は [システムは参加している会話の一覧を取得する, サインインしていない場合_システムはサインインを求める]
 ```
 
@@ -59,7 +63,7 @@ InteractResult<?, ResponseDirective> result = R.usecaseFrom("messaging", "listCo
 | `InteractResult` | `InteractResult<S, D>`（`Success`、`Failure`） | 結果。`Success#unauthorized()`（Robustive-ts 1.5.0 の `unauthorized: true`） |
 | `Context` | `Context<S, D>` | シーンと指示（今のまま） |
 | `Courses` | `Course` | 今のまま |
-| `IActor` | `Actor` | アクター。メソッドを持たない印だけの型（Robustive-ts 1.5.0 の `IActor` は `readonly kind` を持つ。Java は持たない） |
+| `IActor` | `Actor` | アクター。`Enum<?> kind()` だけを持つ（Robustive-ts 1.5.0 の `IActor` の `readonly kind` は文字。Java は enum。D-28） |
 | シナリオの `static authorizations` と、`IActor` の `kind`（1.5.0） | `Authorizer` | 「このアクターが、このコースのこのシーンから始めてよいか」を確かめる関数。表と種別は、生成物が持ち、`register` に関数を渡す（D-22） |
 | （無い） | `ScenarioFactory<S, D>` | `Scenario` の作り方（`(domain, usecase, id) -> Scenario`） |
 | `CourseSelector`、中の `ScenarioFactory` | `Robustive.UsecaseFactory<S, D>` | 1 つのユースケースの `Usecase` を作るもの（`register` の返り値。生成物が使う） |
@@ -83,7 +87,7 @@ public class Scenario<S extends Scene, D> {
 
   // 委譲があれば委譲へ。無ければ、下の「委譲が無いとき」
   public Context<S, D> next(Context<S, D> to, Actor actor) throws Exception;
-  public Context<S, D> validateEntry(String course, String sceneName, RawValues raw) throws Exception;
+  public Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw) throws Exception;
   public boolean authorize(Actor actor, String course, String sceneName);
   public Context<S, D> unauthorized(Actor actor, String course, String sceneName) throws Exception;
   public void complete(InteractResult<S, D> result);
@@ -104,9 +108,9 @@ public class Scenario<S extends Scene, D> {
 public interface ScenarioDelegate<S extends Scene, D> {
   Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario) throws Exception;
 
-  // 入口（Java だけ）。生の値を確かめて、始めのシーンを作るだけ。アクターは渡らない。
+  // 入口（Java だけ）。アクターと生の値を確かめて、始めのシーンを作る。権限の確かめより先に、だれに対しても呼ばれる。
   // 入口の無い名前は SceneNotFound。既定は、どの名前も SceneNotFound
-  default Context<S, D> validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception;
+  default Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception;
 
   // 始めのコースとシーンの名前を受ける。既定は true（だれでも可）
   default boolean authorize(Actor actor, String domain, String usecase, String course, String sceneName) { return true; }
@@ -120,7 +124,8 @@ public interface ScenarioDelegate<S extends Scene, D> {
 
 - 振る舞いは、止めて待つ形（同期）で書く。非同期の型を返さない。
 - 決まった失敗は、例外で表す（今のまま）: `SceneNotFound`、`ShouldNotRunHere`、`NotImplementedYet`。
-- `validateEntry` の役目は、外から来た生の値を確かめて、始めのシーンを作ることだけ（D-26）。アクターは渡らないので、権限と、アクターごとの処理は、ここでは書けない（アクターが要る処理は、次のシーンの `next` で書く）。返すものは、だれが流しても、値が同じなら同じ。値の理由で終えるときは、ゴール（か指示つきのシーン）を返してよい。
+- `validateEntry` の役目は、アクターと、外から来た生の値を確かめて、始めのシーンを作ること（D-27。たとえば、アクターから名義を足して、始めのシーンの record を作る）。権限の確かめより先に、だれに対しても呼ばれる。終わりのシーン（ゴールか、指示つき）を返したら、権限を確かめずに、そのシーンで終える。表を通らないので、ここで返すゴールは、アクターと値の理由のもの（サインインしていない、値が正しくない）だけにする。データを引いて返さない。副作用を書かない（権限の無い相手にも走る）。
+- 行き先を書く所は 2 つ: 入口（始めのシーンを作れないとき）と、`unauthorized`（作れたが、表か `authorize` が許していないとき）。入口が返したゴールには、権限で断った印（`unauthorized()`）は付かない。
 - `authorize` と `unauthorized` に渡るコースとシーンの名前は、始めのシーンのもの。入口から始めたときは、外から来た名前のまま（`validateEntry` が返したシーンの名前ではない）。シーンから始めたときは、そのシーンのコースと名前。
 - `unauthorized` が返したもののコースが goals（`Scene.courseOf` で見る。指示が付いているだけでは、goal としない）なら、行き先として使う。`null` か、goals でないシーンなら、`FailureReason.NotAuthorized`。投げたときは、`next` が投げたときと同じ扱い（`NotImplementedYet` なら `NotImplementedYet`、ほかは種類ごと）。
 
@@ -154,8 +159,8 @@ public final class Usecase<S extends Scene, D> {
 
 ### 2.4 `interactedBy` の手順
 
-1. 始めのシーン X を決める。シーンから始めるときは、そのシーン。入口から始めるときは、最初の 1 歩で `scenario.validateEntry(course, sceneName, raw)` を呼び、返ったもの（**権限の確かめより先**。D-25）。`validateEntry` が失敗したら（`SceneNotFound`、投げた、`null` を返した）、権限を確かめずに、その失敗で終える（通った並びは空）。
-2. 入口から始めて、X が終わりのシーン（`Context#isTerminal()`: goals のシーンか、指示がある）なら、権限を確かめずに（`Authorizer`、`authorize`、`unauthorized` を呼ばずに）、ふつうの成功（`unauthorized() == false`）で終える。通った並びは `[X]`（D-26）。シーンから始めたときは、X が終わりのシーンでも、権限を確かめる。
+1. 始めのシーン X を決める。シーンから始めるときは、そのシーン。入口から始めるときは、最初の 1 歩で `scenario.validateEntry(actor, course, sceneName, raw)` を呼び、返ったもの（**権限の確かめより先**。だれに対しても呼ぶ。D-25、D-27）。`validateEntry` が失敗したら（`SceneNotFound`、投げた、`null` を返した）、権限を確かめずに、その失敗で終える（通った並びは空）。
+2. 入口から始めて、X が終わりのシーン（`Context#isTerminal()`: goals のシーンか、指示がある）なら、権限を確かめずに（`Authorizer`、`authorize`、`unauthorized` を呼ばずに）、ふつうの成功（`unauthorized() == false`）で終える。通った並びは `[X]`（D-26、D-27）。シーンから始めたときは、X が終わりのシーンでも、権限を確かめる。
 3. `register` に渡した `authorizer.canAuthorize(actor, course, sceneName)` と、`scenario.authorize(actor, course, sceneName)` の AND を取る（`Authorizer` が `false` なら、`authorize` は呼ばない。委譲は、表の拒否を覆せない）。名前は、`Usecase` の `course()` と `scene()`。
 4. 通らなければ、`scenario.unauthorized(actor, course, sceneName)` を呼ぶ。goals のシーンのコンテキストが返れば、成功（`unauthorized() == true`）で、通った並びは `[X, 返ったもの]`。`null` か、goals でないシーンなら、失敗（`NotAuthorized`）で、通った並びは `[X]`。どちらも、`next` は呼ばない。
 5. 通れば、X から、コンテキストが止まるまで、`scenario.next(current, actor)` を呼ぶ。
@@ -211,7 +216,9 @@ public sealed interface InteractResult<S extends Scene, D> {
 ### 2.7 `Actor`
 
 ```java
-public interface Actor {}
+public interface Actor {
+  Enum<?> kind();      // 既定の実装は無い。利用側は、戻りの型を狭めて書ける（@Override public ActorKind kind()）
+}
 
 @FunctionalInterface
 public interface Authorizer {
@@ -219,7 +226,7 @@ public interface Authorizer {
 }
 ```
 
-`Actor` は、メソッドを持たない印だけの型（D-23。前は `isAuthorizedTo` を持っていた）。アクターから種別を取る口は、生成物が、プロダクトのアクターの型に置く。
+`Actor` は、種別（`kind()`）だけを持つ（D-28。前は `isAuthorizedTo` を持っていた。D-23 で消した）。ライブラリは、どの enum かを知らず、`kind` を自分では使わない。読むのは、生成物の `Authorizer`（`instanceof` で、生成物の enum かを確かめてから、`switch` で、種別を漏れなく扱う）。
 
 権限を確かめる口は、`Authorizer`（生成物が、権限の表から作り、`register` に渡す。D-22）と、委譲の `authorize` の 2 つ。`interactedBy` は、流す頭で 1 回だけ、両方の AND を取る（途中で着いたシーンでは、呼ばない）。だれでも通すときは、`(actor, course, sceneName) -> true` と書く（「だれでも通す」の定数は、置いていない）。
 
@@ -304,7 +311,10 @@ public final class R extends Robustive {
 
 // 見本の、始めてよいかを確かめる関数（手で書いたもの。雛形の形は、robustive-harness-ts が決める）
 public final class SampleAuthorizer implements Authorizer {
-  public boolean canAuthorize(Actor actor, String course, String sceneName);   // 見本のアクターの種類だけを見る
+  public boolean canAuthorize(Actor actor, String course, String sceneName) {
+    if (!(actor.kind() instanceof SampleActorKind kind)) return false;   // 知らない enum と null は、断る
+    return switch (kind) { case NOBODY -> false; case MEMBER -> true; case GUEST -> false; };   // コースとシーンは見ない
+  }
 }
 
 // ユースケースごと（生成物）
@@ -314,7 +324,7 @@ public final class ListConversationsCourses {
 
   public final class Basics {
     public Usecase<ListConversations, ResponseDirective> ユーザは会話の一覧を開く();
-    public Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する();
+    public Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(AccountId accountId);
   }
   public final class Goals { ... }
 }
@@ -323,10 +333,11 @@ public final class ListConversationsCourses {
 - シーンの型（sealed interface と record）は、今のまま。ただし、名前の組の定数（`USECASE`）は、持たない。ドメインとユースケースの名前は、`scenario.domain()`、`scenario.usecase()` から取り、場所の文字は `Usecase.pathOf(domain, usecase, scene)` で作る。
 - `Requirements` は、ドメインごとの record を並べた record。ドメインの record が、そのドメインのユースケースの `ScenarioFactory` を並べる。どちらも `plain()`（全部、素の `Scenario`）を持ち、外は `with<ドメイン>(UnaryOperator)`、中は `with<Usecase>(factory)` を持つ。どのフィールドも、null を断る。
 - コースの型（`<Usecase>Courses`）は、`Robustive.UsecaseFactory` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
-- 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で、`validateEntry` を、入口の名前への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` の引数で受けて、シーンごとのメソッドに渡す（型は `Actor`。型の引数にしない。プロダクトのアクターの型には、枠か、手で書く側が見分ける。D-15）。
-- 手で書く入口のメソッド（`入口_<シーン>(RawValues raw)`）には、アクターは渡らない（D-26）。アクターから取る値（会員の id など）は、入口のシーンの record に持たせず、そのシーンの処理（`next` の側）で、アクターから取る。
+- 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で、`validateEntry` を、入口の名前への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` と `validateEntry` の引数で受けて、シーンごとのメソッドと、入口のメソッドに渡す（型は `Actor`。型の引数にしない。プロダクトのアクターの型には、枠か、手で書く側が見分ける。D-15）。
+- 手で書く入口のメソッド（`入口_<シーン>(RawValues raw, Actor actor)`）は、アクターと値を確かめて、始めのシーンを作る（D-27）。アクターから取る値（名義など）は、ここで、入口のシーンの record に足す（本文からは取らない）。作れないとき（見本では、名義の無い、サインインしていない人）は、そのことを表すゴール（見本では、サインインを求めるゴールに 401）を返す。
+- 見本のアクターは、種別の enum（`SampleActorKind`。サインインしていない人、サインインした人、名義は持つが表が許していない人）を、狭めた型で返す。
 - 権限の表は、`R` が `register` に渡す `Authorizer` が引く。見本の枠は、`authorize` を上書きしない（既定の `true`）。
-- 権限が無いときの行き先は、手で書く振る舞いが `unauthorized` を上書きして書く（見本の `ListConversationsBehavior` は、サインインを求めるゴールに 401 を添えて返す）。書かなければ、`FailureReason.NotAuthorized`。
+- 行き先を書く所は 2 つ。始めのシーンを作れないときは、入口のメソッド。作れたが、表が許していないときは、手で書く振る舞いが `unauthorized` を上書きして書く（見本の `ListConversationsBehavior` は、サインインを求めるゴールに 401 を添えて返す）。`unauthorized` を書かなければ、`FailureReason.NotAuthorized`。
 - `Delegates` は、ドメインごとの record を並べた record。ドメインの record が、そのドメインのユースケースの、委譲の作り方（`Supplier<ScenarioDelegate<S, D>>`）を並べる。並びと名前は、`Requirements` と同じ。`plain()` や `with…` は、持たない（全部のフィールドを書かせる）。どのフィールドも、null を断る。
 - `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, delegates)` は、名前で振り分けて、見つかったユースケースの `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を呼び、その `Supplier` だけを 1 回呼んで、`set` する。ドメインかユースケースが null か、登録に無ければ、空（`Supplier` は呼ばない）。`delegates` が null なら、名前に関わらず `NullPointerException`。ドメインのクラスが、`register` の結果を、`private` のフィールド（`<ユースケース>Factory`）でも持つ。
 - HTTP の層から流すユースケースの振る舞いは、次のどちらかで持たせる。
@@ -347,8 +358,9 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 - `complete` は、成功でも失敗でも、ちょうど 1 回（`Error` のときを除く）。
 - 失敗は、投げずに、結果で返す（`Error` と、`complete` が投げたときを除く）。
 - 振る舞いを呼ぶ回数は、上限を超えない。
-- 入口（`validateEntry`）は、生の値を確かめて、始めのシーンを作るだけ。アクターは渡さない。権限の確かめより先に呼ぶ。
-- 入口が終わりのシーンを返したら、権限を確かめずに、ふつうの成功で終える。シーンから始めたときは、いつも権限を確かめる。
+- 入口（`validateEntry`）は、アクターと生の値を確かめて、始めのシーンを作る。権限の確かめより先に、だれに対しても呼ぶ。
+- 入口が終わりのシーンを返したら、権限を確かめずに、ふつうの成功で終える（印は付かない）。シーンから始めたときは、いつも権限を確かめる。
+- 入口が返すゴールは、表を通らない。アクターと値の理由のものだけにし、データを引いて返さない。入口に、副作用を書かない（雛形の規約。ライブラリでは止められない）。
 - 権限は、`Authorizer` と委譲の `authorize` の AND。`Authorizer` が断れば、`authorize` は呼ばない。委譲は、表の拒否を覆せない。
 - `Authorizer` と `authorize` と `unauthorized` に渡す名前は、始めのコースとシーンの名前（入口からなら、外から来た名前）。
 - 権限が無く、行き先も無いときも、`complete` を呼ぶ。
@@ -363,11 +375,12 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 | 権限が無い（行き先が無い） | `unauthorized` が無いか `undefined` を返すと、`ActorNotAuthorizedToInteractIn` で reject。`complete` を呼ばない | 失敗の結果（`NotAuthorized`。並びは `[X]`）。`complete` を呼ぶ | 失敗の扱いを 1 か所に。断ったことを、ログに残す |
 | 権限が無い（行き先がある） | `unauthorized` が goal を返すと、`unauthorized: true` の付いた success。`performedScenario` は `[始めようとした scene, goal]`。`complete` を呼ぶ | 同じ（`Success#unauthorized()`。並びは `[X, goal]`。goal かどうかは、コースが goals か、で見る） | 揃えた（D-21、D-25） |
 | 権限の表と種別の置き場 | シナリオの `static authorizations`（全 Scenario で必須。kind → course → その kind が始められる scene の名前の並び）と、`IActor` の `readonly kind`（必須）。ライブラリが表を読み、委譲の `authorize` と AND。開始の scene は、その kind が挙げていること。`usecaseFrom` は、表に挙がった scene だけを作る | 生成物が、種別（enum）と表を持ち、表を引く関数（`Authorizer`）を `register` に渡す。ライブラリは、`Authorizer` と委譲の `authorize` の AND を取る。表に無い名前を、作る時点では断らない | 種別を enum のままにし、表の形を、公開の型にしない（D-22） |
+| 種別の型 | `IActor.kind` は文字 | `Actor#kind()` は `Enum<?>`（狭めて書ける） | 打ち間違いを型で止め、生成物の `switch` で、種別の漏れをコンパイルに言わせる（D-28） |
 | `authorize` の引数 | `authorize(actor, domain, usecase, course, scene)` | 同じ並び（`authorize(actor, domain, usecase, course, sceneName)`） | 揃えた |
-| 入口と権限の順 | 入口が無い。値を確かめずにシーンを作り、権限を先に確かめる | `validateEntry` を、権限の確かめより先に呼ぶ。入口の失敗（知らない名前、壊れた値）は、権限を確かめずに、そのまま返す。入口が終わりのシーンを返したら、権限を確かめない | Java は、値を確かめる前に、シーンの record を作れない（D-25、D-26） |
+| 入口と権限の順 | 入口が無い。値を確かめずにシーンを作り、権限を先に確かめる | `validateEntry`（アクターを受ける）を、権限の確かめより先に、だれに対しても呼ぶ。入口の失敗（知らない名前、壊れた値）は、権限を確かめずに、そのまま返す。入口が終わりのシーンを返したら、権限を確かめず、そのゴールには権限で断った印（`unauthorized`）が付かない | Java は、値とアクターを確かめる前に、シーンの record を作れない（D-25〜D-27） |
 | 値が壊れていて、権限が無い | `[X, goal]`（値を確かめない）か、reject | 値の失敗（入口が投げたもの）。権限の答えは出ない | 同上。権限の無い相手にも、値の形が合っているかが、答えから分かる（D-25 の代償） |
 | 名前から作る口 | ライブラリの `usecaseFrom(domain, usecase, course, scene, values?, id?, delegateProvider?)`（1.3.0）。名前が型なので、コンパイラが、委譲の型を確かめる | ライブラリには無い。生成物の `R` の `usecaseFrom(domain, usecase, course, sceneName, raw, R.Delegates)` が、`switch` で振り分け、`UsecaseFactory#usecaseFrom` を呼ぶ。id は `withId` | 名前が `String` なので、ライブラリで引くと、型が消える（未検査のキャストが要る）。型の見える生成物で引けば、残る（D-17、D-19、D-20） |
-| 生の値の扱い | 最初のコンテキストに、そのまま写す。`delegate.next` の最初の 1 歩で確かめる | 委譲の `validateEntry`（Java だけ。アクターは渡らない）が、`RawValues` から最初のコンテキストを作る | 型の付いていない値を、シーンの record に入れられない |
+| 生の値の扱い | 最初のコンテキストに、そのまま写す。`delegate.next` の最初の 1 歩で確かめる | 委譲の `validateEntry`（Java だけ。アクターを受ける）が、`RawValues` とアクターから最初のコンテキストを作る | 型の付いていない値を、シーンの record に入れられない |
 | コースとシーンの名前が無い | 作る時点で `undefined` | 流したときの失敗（`NoSuchScene`）。権限の無いアクターでも、権限より先に、この失敗 | ライブラリは、シーンの名前を知らない（振る舞いの `validateEntry` が知っている） |
 | 上限 | 無い | 1,000 回（変えられる） | 回り続けないための止め |
 | `R` の作り | `Proxy`（実行時） | 生成物（型とメソッド） | Java に、同じ仕組みが無い |
@@ -385,5 +398,5 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 2. Robustive-ts の `progress`（1 歩ずつ進める）、`currentContext`、`keys`（名前を文字で引く口）、`typeGuards` は、置いていない。求めが出たら足す。
 3. 仮想スレッドで流したとき、振る舞いの中の JDBC などが、スレッドを止めて困らないか（Java 24 から、`synchronized` で仮想スレッドが留まる問題は直っているはず。確かめていない）。
 4. Robustive-ts 1.5.0 は、未公開（先方のブランチ `feature/authorizations`）。5 節に書いた先方の動きは、先方の知らせと文書（と `src/usecase.ts`、`src/actor.ts` の該当の行）から読んだもので、こちらでは、コードを当てて流していない。
-5. 雛形（robustive-harness-ts の `scaffold`）と、試作（robustive-java-poc）は、まだ、この形（`Authorizer`、4 引数の `register`、`validateEntry`、`authorize` の 5 引数、`unauthorized`）に合わせていない。雛形の、表と `Authorizer` の本物の形も、まだ決まっていない。
+5. 雛形（robustive-harness-ts の `scaffold`）と、試作（robustive-java-poc）は、まだ、この形（`Authorizer`、4 引数の `register`、アクターを受ける `validateEntry`、`authorize` の 5 引数、`unauthorized`、`Actor#kind`）に合わせていない。雛形の、表と `Authorizer` の本物の形も、まだ決まっていない。
 6. 権限まわりの実装は、ブランチ `feature/authorization` にあり、`main` には入っていない。

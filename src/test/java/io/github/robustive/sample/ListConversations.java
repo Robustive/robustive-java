@@ -15,8 +15,8 @@ public sealed interface ListConversations extends Scene {
 
   record ユーザは会話の一覧を開く() implements Basics {}
 
-  /** 会員の id は持たない（入口にアクターは渡らない。シーンの処理で、アクターから取る） */
-  record システムは参加している会話の一覧を取得する() implements Basics {}
+  /** 名義（会員の id）は、入口が、アクターから足す（本文からは取らない） */
+  record システムは参加している会話の一覧を取得する(AccountId accountId) implements Basics {}
 
   record システムは会話の一覧を表示する(List<ConversationSummary> conversations) implements Goals {}
 

@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流し、最後に、権限の無いアクターで流す（権限が無いときの行き先
+ * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流し、最後に、権限の無いアクターで流す（サインインしていない人は、入口のゴールで終える。表が許していない種別の人は、権限が無いときの行き先
  * （{@code unauthorized}）で終える）。振る舞いの持たせ方は 3 通り（{@code set}
  * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前と生の値から作るときに、{@code R} の型の付いた {@code usecaseFrom} に
  * {@code R.Delegates} で渡す形）。{@code R.Delegates} の {@code Supplier} を {@link CompletionRecorder} で包んで、後始末を付ける形も、1 つ置く。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
@@ -83,11 +83,18 @@ public final class Main {
             + COURSE
             + "/"
             + ENTRY
-            + " から流す。表が断り、振る舞いの unauthorized が返したゴールで終える（入口は、権限の確かめより先に呼ばれる）");
+            + " から流す。名義が無いので、入口がサインインを求めるゴールを返し、表を通らずに終える（権限で断った印は付かない）");
     print(
         fromEntryWith(
             new R(),
             new SampleActor.Nobody(),
+            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
+    System.out.println(
+        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。入口は始めのシーンを作るが、表が断り、振る舞いの unauthorized が返したゴールで終える");
+    print(
+        fromEntryWith(
+            new R(),
+            new SampleActor.Guest(new AccountId("account-2")),
             () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
   }
 
@@ -106,7 +113,7 @@ public final class Main {
     return R.messaging
         .listConversations
         .basics
-        .システムは参加している会話の一覧を取得する()
+        .システムは参加している会話の一覧を取得する(actor.accountId())
         .set(behavior)
         .interactedBy(actor);
   }
@@ -117,7 +124,7 @@ public final class Main {
     return R.messaging
         .listConversations
         .basics
-        .システムは参加している会話の一覧を取得する()
+        .システムは参加している会話の一覧を取得する(actor.accountId())
         .set(behavior)
         .interactedByAsync(actor)
         .join();
@@ -126,7 +133,11 @@ public final class Main {
   /** シーンから流す。振る舞いは、R を作るときに渡してある（{@code Scenario} を継いだクラスが持つ。{@code set} しない） */
   static InteractResult<ListConversations, ResponseDirective> fromSceneHeld(
       R R, SampleActor.SignedIn actor) {
-    return R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する().interactedBy(actor);
+    return R.messaging
+        .listConversations
+        .basics
+        .システムは参加している会話の一覧を取得する(actor.accountId())
+        .interactedBy(actor);
   }
 
   /**

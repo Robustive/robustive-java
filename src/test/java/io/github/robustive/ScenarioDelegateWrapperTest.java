@@ -89,12 +89,13 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> validateEntry(
+        Actor actor,
         String course,
         String sceneName,
         RawValues raw,
         Scenario<ListConversations, ResponseDirective> scenario)
         throws Exception {
-      args.addAll(List.of(course, sceneName, raw, scenario));
+      args.addAll(List.of(actor, course, sceneName, raw, scenario));
       if (throwsFromEntry != null) {
         throw throwsFromEntry;
       }
@@ -159,12 +160,13 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> validateEntry(
+        Actor actor,
         String course,
         String sceneName,
         RawValues raw,
         Scenario<ListConversations, ResponseDirective> scenario)
         throws Exception {
-      return behavior.validateEntry(course, sceneName, raw, scenario);
+      return behavior.validateEntry(actor, course, sceneName, raw, scenario);
     }
 
     @Override
@@ -221,7 +223,7 @@ class ScenarioDelegateWrapperTest {
     spy.nextReturns = Context.just(new ListConversations.システムは会話の一覧を表示する(MINE));
     var to =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.システムは参加している会話の一覧を取得する());
+            new ListConversations.システムは参加している会話の一覧を取得する(ME));
     var scenario = scenario();
 
     var returned = new Plain<>(spy).next(to, actor, scenario);
@@ -236,20 +238,21 @@ class ScenarioDelegateWrapperTest {
   @Test
   void validateEntryは_引数をそのまま中へ渡し_中の返り値をそのまま返す() throws Exception {
     var spy = new Spy();
-    spy.entryReturns = Context.just(new ListConversations.システムは参加している会話の一覧を取得する());
+    spy.entryReturns = Context.just(new ListConversations.システムは参加している会話の一覧を取得する(ME));
     var course = new String("basics");
     var sceneName = new String(ENTRY);
     var raw = RawValues.of(Map.of("k", "v"));
     var scenario = scenario();
 
-    var returned = new Plain<>(spy).validateEntry(course, sceneName, raw, scenario);
+    var returned = new Plain<>(spy).validateEntry(actor, course, sceneName, raw, scenario);
 
     assertThat(returned).isSameAs(spy.entryReturns);
-    assertThat(spy.args).hasSize(4);
-    assertThat(spy.args.get(0)).isSameAs(course);
-    assertThat(spy.args.get(1)).isSameAs(sceneName);
-    assertThat(spy.args.get(2)).isSameAs(raw);
-    assertThat(spy.args.get(3)).isSameAs(scenario);
+    assertThat(spy.args).hasSize(5);
+    assertThat(spy.args.get(0)).isSameAs(actor);
+    assertThat(spy.args.get(1)).isSameAs(course);
+    assertThat(spy.args.get(2)).isSameAs(sceneName);
+    assertThat(spy.args.get(3)).isSameAs(raw);
+    assertThat(spy.args.get(4)).isSameAs(scenario);
   }
 
   @Test
@@ -311,7 +314,7 @@ class ScenarioDelegateWrapperTest {
     spy.throwsFromNext = new Exception("next で失敗");
     var to =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.システムは参加している会話の一覧を取得する());
+            new ListConversations.システムは参加している会話の一覧を取得する(ME));
 
     assertThatThrownBy(() -> new Plain<>(spy).next(to, actor, scenario()))
         .isSameAs(spy.throwsFromNext);
@@ -321,13 +324,13 @@ class ScenarioDelegateWrapperTest {
   void validateEntryで中が投げた検査例外とSceneNotFoundは_そのまま通る() {
     var spy = new Spy();
     spy.throwsFromEntry = new Exception("validateEntry で失敗");
-    assertThatThrownBy(
-            () -> new Plain<>(spy).validateEntry("basics", ENTRY, RawValues.empty(), scenario()))
+    assertThatThrownBy(() ->
+            new Plain<>(spy).validateEntry(actor, "basics", ENTRY, RawValues.empty(), scenario()))
         .isSameAs(spy.throwsFromEntry);
 
     spy.throwsFromEntry = new SceneNotFound("messaging.listConversations.endpoints.basics.知らない");
-    assertThatThrownBy(
-            () -> new Plain<>(spy).validateEntry("basics", "知らない", RawValues.empty(), scenario()))
+    assertThatThrownBy(() ->
+            new Plain<>(spy).validateEntry(actor, "basics", "知らない", RawValues.empty(), scenario()))
         .isSameAs(spy.throwsFromEntry);
   }
 
@@ -379,11 +382,12 @@ class ScenarioDelegateWrapperTest {
   @Test
   void 中のvalidateEntryが成功するなら_包んだものも成功し_既定のSceneNotFoundにならない() {
     var spy = new Spy();
-    spy.entryReturns = Context.just(new ListConversations.システムは参加している会話の一覧を取得する());
+    spy.entryReturns = Context.just(new ListConversations.システムは参加している会話の一覧を取得する(ME));
 
     assertThatCode(() ->
             assertThat(
-                    new Plain<>(spy).validateEntry("basics", ENTRY, RawValues.empty(), scenario()))
+                    new Plain<>(spy)
+                        .validateEntry(actor, "basics", ENTRY, RawValues.empty(), scenario()))
                 .isSameAs(spy.entryReturns))
         .doesNotThrowAnyException();
   }
@@ -407,7 +411,7 @@ class ScenarioDelegateWrapperTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(new ListingWithCompletion(plainLog))
             .interactedBy(actor);
 
@@ -416,7 +420,7 @@ class ScenarioDelegateWrapperTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(new RecordingCompletion<>(new ListingWithCompletion(log), log))
             .interactedBy(actor);
 
@@ -426,7 +430,7 @@ class ScenarioDelegateWrapperTest {
     assertThat(wrapped.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(),
+            new ListConversations.システムは参加している会話の一覧を取得する(ME),
             new ListConversations.システムは会話の一覧を表示する(MINE));
     assertThat(plainLog).containsExactly("中の complete");
     assertThat(log).containsExactly("中の complete", "足した処理");
@@ -440,7 +444,7 @@ class ScenarioDelegateWrapperTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(new ListingWithCompletion(new ArrayList<>()))
             .interactedBy(nobody);
 
@@ -449,7 +453,7 @@ class ScenarioDelegateWrapperTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(new RecordingCompletion<>(new ListingWithCompletion(log), log))
             .interactedBy(nobody);
 
@@ -460,7 +464,7 @@ class ScenarioDelegateWrapperTest {
     assertThat(wrapped.performedScenario())
         .isEqualTo(plain.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する());
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
     assertThat(log).containsExactly("中の complete", "足した処理");
   }
 
@@ -559,7 +563,7 @@ class ScenarioDelegateWrapperTest {
             .usecaseFrom(
                 "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), delegates)
             .orElseThrow()
-            .interactedBy(new SampleActor.Nobody());
+            .interactedBy(new SampleActor.Guest(ME));
     assertThat(((InteractResult.Failure<?, ResponseDirective>) refused).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
     assertThat(log).containsExactly("足した処理", "足した処理");

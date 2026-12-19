@@ -62,7 +62,7 @@ class RobustiveTest {
     assertThat(result.performedScenario())
         .extracting(Context::scene)
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(),
+            new ListConversations.システムは参加している会話の一覧を取得する(ME),
             new ListConversations.システムは会話の一覧を表示する(MINE));
   }
 

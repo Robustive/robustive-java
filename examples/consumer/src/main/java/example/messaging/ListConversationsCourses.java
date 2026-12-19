@@ -25,8 +25,9 @@ public final class ListConversationsCourses {
       return usecaseFactory.startingWith(new ListConversations.ユーザは会話の一覧を開く());
     }
 
-    public Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
-      return usecaseFactory.startingWith(new ListConversations.システムは参加している会話の一覧を取得する());
+    public Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
+        AccountId accountId) {
+      return usecaseFactory.startingWith(new ListConversations.システムは参加している会話の一覧を取得する(accountId));
     }
   }
 

@@ -47,25 +47,30 @@ public interface ScenarioDelegate<S extends Scene, D> {
   Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario) throws Exception;
 
   /**
-   * 入口（最初の 1 歩。Robustive-ts には無い）。役目は、外から来た、まだ確かめていない生の値を確かめて、始めのシーンを作ることだけ。
-   * 確かめた値で始めのシーンを返すか、値の理由のゴール（または指示つきのシーン）を返す。入口の無い名前は、{@link SceneNotFound} を投げる。
-   * 既定は、どの名前も {@link SceneNotFound}。
+   * 入口（最初の 1 歩。Robustive-ts には無い）。役目は、アクターと、外から来た、まだ確かめていない生の値を確かめて、始めのシーンを作ること
+   * （たとえば、アクターから名義を足して、始めのシーンの record を作る）。始めのシーンを作れないとき（サインインしていない、値が正しくない）は、
+   * そのことを表すゴール（または指示つきのシーン）を返す。入口の無い名前は、{@link SceneNotFound} を投げる。既定は、どの名前も {@link
+   * SceneNotFound}。
    *
-   * <p><b>アクターは渡らない。</b>権限と、アクターごとの処理は、ここでは書けない（アクターが要る処理は、次のシーンの {@link #next} で書く）。
-   * そのため、ここが返すものは、だれが流しても、値が同じなら同じ。
+   * <p>入口から始めたときは、<b>権限の確かめ（{@link Authorizer#canAuthorize} と {@link #authorize}）より先</b>に、だれに対しても呼ばれる
+   * （返したシーンが、始めのシーンになる）。ここが失敗する（投げる、{@code null} を返す）と、権限を確かめずに、その失敗で終える。
+   * 終わりのシーン（{@link Context#isTerminal()}: ゴールか、指示つき）を返すと、権限を確かめずに（{@link Authorizer}、{@link #authorize}、
+   * {@link #unauthorized} を呼ばずに）、そのシーンで終える（ふつうの成功。{@link InteractResult.Success#unauthorized()} は {@code
+   * false}）。表を通らないので、ここで返すゴールは、アクターと値の理由のものだけにする（データを引いて返さない）。権限の無い相手にも走るので、
+   * 副作用を書かない。
    *
-   * <p>入口から始めたときは、<b>権限の確かめ（{@link Authorizer#canAuthorize} と {@link #authorize}）より先</b>に呼ばれる（返したシーンが、
-   * 始めのシーンになる）。権限の無いアクターのときも、呼ばれる。ここが失敗する（投げる、{@code null} を返す）と、権限を確かめずに、その失敗で終える。
-   * 終わりのシーン（{@link Context#isTerminal()}: ゴールか、指示つき）を返すと、権限を確かめずに（{@link #authorize} と {@link
-   * #unauthorized} を呼ばずに）、ふつうの成功（{@link InteractResult.Success#unauthorized()} が {@code false}）で終える。
+   * <p>行き先を書く所は 2 つ: ここ（始めのシーンを作れないとき）と、{@link #unauthorized}（作れたが、表か {@link #authorize} が許して
+   * いないとき）。
    *
+   * @param actor 流しているアクター（権限は、まだ確かめていない）
    * @param course コースの名前（外から来たまま。確かめていない）
    * @param sceneName シーンの名前（外から来たまま。確かめていない）
    * @param raw 本文の生の値
    * @param scenario この実行の {@link Scenario}
    */
   default Context<S, D> validateEntry(
-      String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception {
+      Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)
+      throws Exception {
     throw new SceneNotFound(
         Usecase.entryPathOf(scenario.domain(), scenario.usecase(), course, sceneName));
   }

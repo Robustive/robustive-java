@@ -85,16 +85,16 @@ public class Scenario<S extends Scene, D> {
   }
 
   /**
-   * 入口（Robustive-ts には無い）。外から来た生の値を確かめて、始めのシーンを作る（アクターは渡らない）。委譲があれば、委譲の {@link
+   * 入口（Robustive-ts には無い）。アクターと、外から来た生の値を確かめて、始めのシーンを作る。委譲があれば、委譲の {@link
    * ScenarioDelegate#validateEntry}。無ければ {@link IllegalStateException}。
    */
-  public Context<S, D> validateEntry(String course, String sceneName, RawValues raw)
+  public Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw)
       throws Exception {
     ScenarioDelegate<S, D> current = delegate;
     if (current == null) {
       throw noDelegate();
     }
-    return current.validateEntry(course, sceneName, raw, this);
+    return current.validateEntry(actor, course, sceneName, raw, this);
   }
 
   /**

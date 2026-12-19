@@ -32,8 +32,7 @@ import java.util.concurrent.CompletableFuture;
  *   <li>入口から始められる（{@link Robustive.UsecaseFactory#usecaseFrom}）。外から来た、型の付いていない値を、シーンの record に入れられないため。
  *       入口から始めたときは、入口（{@link ScenarioDelegate#validateEntry}）を、権限の確かめより先に呼ぶ（値を確かめる前に、始めのシーンの record を
  *       作れないため）。入口が失敗したら、権限を確かめずに、その失敗を返す。入口が終わりのシーン（値の理由のゴールか、指示つき）を返したら、
- *       権限を確かめずに、ふつうの成功で終える（入口にアクターは渡らないので、だれが流しても同じ答え）。Robustive-ts には入口が無く、
- *       権限の確かめが先。
+ *       権限を確かめずに、ふつうの成功で終える（権限で断った印は付かない）。Robustive-ts には入口が無く、権限の確かめが先。
  *   <li>振る舞いを呼ぶ回数に、上限がある（{@link Robustive#DEFAULT_STEP_LIMIT}。変えられる）。回り続けないための止め。
  *   <li>{@link #set} は、自分を返す（つなげて書くため）。
  *   <li>Robustive-ts の {@code progress}（1 歩ずつ進める）と {@code currentContext}、{@code interactedBy} の {@code
@@ -167,7 +166,7 @@ public final class Usecase<S extends Scene, D> {
    *
    * <ol>
    *   <li>始めのシーン（X）を決める。シーンから始めるときは、そのシーン。入口から始めるときは、最初の 1 歩で {@link
-   *       Scenario#validateEntry} を呼び、返ったもの（<b>権限の確かめより先</b>。アクターは渡さない）。入口が失敗したら（{@link
+   *       Scenario#validateEntry} を呼び、返ったもの（<b>権限の確かめより先</b>。だれに対しても呼ぶ）。入口が失敗したら（{@link
    *       SceneNotFound}、投げた、{@code null} を返した）、権限を確かめずに、その失敗で終える（通った並びは空）。入口が終わりのシーン
    *       （{@link Context#isTerminal()}: ゴールか、指示つき）を返したら、権限を確かめずに（{@link Authorizer}、{@link
    *       Scenario#authorize}、{@link Scenario#unauthorized} を呼ばずに）、ふつうの成功（{@link
@@ -277,10 +276,11 @@ public final class Usecase<S extends Scene, D> {
         steps++;
         current =
             returned(
-                scenario.validateEntry(course, sceneName, raw), entryPathOf(course, sceneName));
+                scenario.validateEntry(actor, course, sceneName, raw),
+                entryPathOf(course, sceneName));
       }
       performed.add(current);
-      // 入口が返した終わりのシーンは、値の理由の答え（入口にアクターは渡らないので、だれが流しても同じ）。権限を確かめずに終える
+      // 入口が返した終わりのシーン（始めのシーンを作れなかった答え）は、権限を確かめずに、そのシーンで終える（D-26、D-27）
       if (initialScene == null && current.isTerminal()) {
         return Walked.SUCCEEDED;
       }

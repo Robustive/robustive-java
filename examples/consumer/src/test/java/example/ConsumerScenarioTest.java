@@ -10,6 +10,8 @@ import example.messaging.ListConversationsScenario;
 import example.messaging.ListConversationsSkeleton;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
+import example.messaging.SampleActorKind;
+import io.github.robustive.Actor;
 import io.github.robustive.Course;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
@@ -41,7 +43,7 @@ class ConsumerScenarioTest {
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(),
+            new ListConversations.システムは参加している会話の一覧を取得する(ME),
             new ListConversations.システムは会話の一覧を表示する(MINE));
     assertThat(success.lastSceneContext().course()).isEqualTo(Course.goals);
   }
@@ -51,7 +53,7 @@ class ConsumerScenarioTest {
     var R = new R();
 
     Usecase<ListConversations, ResponseDirective> usecase =
-        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する();
+        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME);
     InteractResult<ListConversations, ResponseDirective> result =
         usecase.set(written()).interactedBy(actor);
 
@@ -110,7 +112,7 @@ class ConsumerScenarioTest {
   @Test
   void Rの型の付いたusecaseFromは_指示をResponseDirectiveのまま読める_知らない名前は空() {
     // 返り値を、指示の型の付いた型で受ける（キャストも @SuppressWarnings も無し）
-    // サインインしていない人は、表が断り、振る舞いの unauthorized が返した 401 の指示で止まる
+    // サインインしていない人は、入口が返した 401 の指示で止まる
     InteractResult<?, ResponseDirective> refused =
         Main.fromEntryWith(new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written);
 
@@ -175,7 +177,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(written())
             .interactedBy(actor);
 
@@ -203,7 +205,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(written())
             .interactedBy(actor);
     assertThat(completed).hasSize(1);
@@ -213,7 +215,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(written())
             .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Success<?, ?>) askedToSignIn).unauthorized()).isTrue();
@@ -225,7 +227,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(new ListConversationsSkeleton())
             .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())
@@ -235,17 +237,32 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void サインインしていない人が入口から流すと_表が断り_振る舞いのunauthorizedが返したゴールで終える() {
+  void サインインしていない人が入口から流すと_入口がサインインを求めるゴールを返し_表を通らずに終える() {
     InteractResult<?, ResponseDirective> result =
         Main.fromEntryWith(new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written);
 
     var success = (InteractResult.Success<?, ResponseDirective>) result;
-    assertThat(success.unauthorized()).isTrue();
-    var signIn = new ListConversations.サインインしていない場合_システムはサインインを求める();
-    // 入口は、権限の確かめより先に呼ばれ（アクターは渡らない）、始めようとしたシーンを作る。並びは、そのシーンと、行き先のゴール
+    assertThat(success.unauthorized()).isFalse();
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(), signIn);
+        .containsExactly(new ListConversations.サインインしていない場合_システムはサインインを求める());
+    assertThat(success.lastSceneContext().directive())
+        .isEqualTo(new ResponseDirective.responseWith(401));
+  }
+
+  @Test
+  void 表が許していない種別の人が入口から流すと_表が断り_振る舞いのunauthorizedが返したゴールで終える() {
+    var guest = new AccountId("account-2");
+    InteractResult<?, ResponseDirective> result =
+        Main.fromEntryWith(new R(), new SampleActor.Guest(guest), ConsumerScenarioTest::written);
+
+    var success = (InteractResult.Success<?, ResponseDirective>) result;
+    assertThat(success.unauthorized()).isTrue();
+    var signIn = new ListConversations.サインインしていない場合_システムはサインインを求める();
+    // 入口は、権限の確かめより先に呼ばれ、アクターから名義を足して、始めようとしたシーンを作る。並びは、そのシーンと、行き先のゴール
+    assertThat(success.performedScenario())
+        .extracting(context -> (Object) context.scene())
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(guest), signIn);
     assertThat(success.lastSceneContext().directive())
         .isEqualTo(new ResponseDirective.responseWith(401));
   }
@@ -257,14 +274,14 @@ class ConsumerScenarioTest {
             .messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する()
+            .システムは参加している会話の一覧を取得する(ME)
             .set(new ListConversationsSkeleton())
             .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
     assertThat(refused.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する());
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
   }
 
   @Test
@@ -287,7 +304,7 @@ class ConsumerScenarioTest {
 
     var refused =
         Main.fromEntryWithCompletion(
-            new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written, completed::add);
+            new R(), new SampleActor.Guest(ME), ConsumerScenarioTest::written, completed::add);
 
     assertThat(((InteractResult.Success<?, ?>) refused).unauthorized()).isTrue();
     assertThat(refused.performedScenario().getLast().scene())
@@ -307,6 +324,23 @@ class ConsumerScenarioTest {
     assertThat(((InteractResult.Failure<?, ?>) result).reason())
         .isInstanceOf(FailureReason.NotImplementedYet.class);
     assertThat(completed).containsExactly(result);
+  }
+
+  @Test
+  void 見本のSampleAuthorizerは_種別ごとに答え_知らないenumとnullは断る() {
+    var authorizer = new SampleAuthorizer();
+    assertThat(authorizer.canAuthorize(actor, "basics", ENTRY)).isTrue();
+    assertThat(authorizer.canAuthorize(new SampleActor.Nobody(), "basics", ENTRY)).isFalse();
+    assertThat(authorizer.canAuthorize(new SampleActor.Guest(ME), "basics", ENTRY)).isFalse();
+
+    // Actor#kind は、狭めた型で読める
+    SampleActorKind kind = actor.kind();
+    assertThat(kind).isEqualTo(SampleActorKind.MEMBER);
+
+    Actor other = () -> Thread.State.NEW;
+    Actor unknown = () -> null;
+    assertThat(authorizer.canAuthorize(other, "basics", ENTRY)).isFalse();
+    assertThat(authorizer.canAuthorize(unknown, "basics", ENTRY)).isFalse();
   }
 
   @Test

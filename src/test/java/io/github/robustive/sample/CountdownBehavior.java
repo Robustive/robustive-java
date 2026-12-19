@@ -42,6 +42,7 @@ public final class CountdownBehavior implements ScenarioDelegate<Countdown, Resp
 
   @Override
   public Context<Countdown, ResponseDirective> validateEntry(
+      Actor actor,
       String course,
       String sceneName,
       RawValues raw,

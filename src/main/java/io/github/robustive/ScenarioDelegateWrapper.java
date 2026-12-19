@@ -67,8 +67,9 @@ public abstract class ScenarioDelegateWrapper<S extends Scene, D>
   /** 中の {@link ScenarioDelegate#validateEntry} を呼び、その結果を、そのまま返す。 */
   @Override
   public Context<S, D> validateEntry(
-      String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception {
-    return wrapped.validateEntry(course, sceneName, raw, scenario);
+      Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)
+      throws Exception {
+    return wrapped.validateEntry(actor, course, sceneName, raw, scenario);
   }
 
   /** 中の {@link ScenarioDelegate#authorize} を呼び、その結果を、そのまま返す。 */
