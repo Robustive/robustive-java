@@ -1,6 +1,6 @@
 # 相談: 権限まわりを Robustive-ts 1.5.0 に合わせる、Java の形（robustive-harness-ts 向け）
 
-最終更新: 2026-12-19（8 節: 入口を `validateEntry` に変え、アクターを渡さない。未公開の版を、ブランチに作った。6 節と食い違う所は、8 節が正）
+最終更新: 2026-12-19（9 節: 入口にアクターを渡すかと、`Actor#kind` について、先方の見立て。8.1 節は、決め直しの途中）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形を作るセッション）
 - 出どころ: robustive-java（master。**push も公開もしていない**）
@@ -160,3 +160,15 @@ public Context<S, D> validateEntry(String course, String sceneName, RawValues ra
 - 手本: 作業ツリーの `examples/consumer/src/main/java/example/`（`R.java`、`SampleAuthorizer.java`、`messaging/ListConversationsBehaviorBase.java`、`ListConversationsBehavior.java`）。型と流れは、`docs/specifications/robustive-flow.md`（ブランチの側）。
 - こちらの検査: 根 143 件、見本 17 件（失敗 0、飛ばし 0）。
 - composite build で読むときは、読む先を、この作業ツリーに向ける。
+
+## 9. 入口と名義、`Actor#kind` の相談（2026-12-19、セッションの間の知らせ。要点）
+
+**8.1 節（入口にアクターを渡さない）は、決め直しの途中。** 試作から、「17 の入口のうち 7 つは、入口のシーンそのものが、定義の上で名義（`accountId`）を持ち、入口がアクターから足している。アクターが渡らないと、作れない」と知らせが来た（試作の `PostMessageBehavior` で確かめた）。こちらが見ている案: P（今のまま。定義から名義を外す）、Q（権限 → `validateEntry(actor, …)`。拒否のときの並びは `[Y]`）、R（`validateEntry(actor, …)` → 権限。権限の無い相手には、入口が仮のゴールを返す）。
+
+先方の見立て（決定ではない）:
+
+- 入口のシーンが名義を持つ定義は、道具から見て、ふつうの書き方。TS の側でも、書かれている（prototype-boilerplate の 1.5.0 用のブランチの `postMessage`。プロダクトの入口の処理が、アクターから名義を足して、シーンを作る）。道具の規約に、「入口のシーンは、外から来た値だけ」という決まりは、無い。
+- P の決まりは、文には書けるが、道具は確かめられない（どの値がアクターから決まるかは、定義から分からない）。定義は TS の Scenes で 1 つなので、バックエンドの言葉で、定義の書き方が変わることになる。
+- 雛形は、Q がいちばん作りやすい。入口が返すゴールが、値の理由のものだけになり、道具の読み手と、定義の `@next` の突き合わせが、今のまま合う。R は、仮のゴールを見分ける印が要り、並びが 2 通りになる。**道具としては、Q を勧める。**
+- `Actor#kind` があれば、「プロダクトのアクターの型に、種別を返すメソッドを約束として置く」は、要らなくなる。`Enum<?>` のほうが、作りやすい（生成物の `Authorizer` が、`switch` で、種別の漏れをコンパイルに言わせられる）。`ActorKind` は、domain の生成物に作るつもりで、層の向きは逆にならない。先方のユーザーとも、`Enum<?>` と `Actor<K>` を比べている所で、まだ決まっていない。
+- Q にするなら、`FrontendOnlyDelegate` の答えの順は、今のまま（権限の無い相手には、拒否が先）に戻るはず。
