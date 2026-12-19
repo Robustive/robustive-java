@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-19（D-25: 細かい所（`unauthorized` が投げたとき、goal の見分け）を足した。実装は、別のブランチ `feature/authorization` で始めた）
+最終更新: 2026-12-19（D-26: `entry` を `validateEntry` に変え、アクターを渡さない。D-24 を置き換えた）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -294,7 +294,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 試作と雛形の側の、直しの量。
 - 覆す条件: なし（足し直すのは、壊さない）。
 
-### D-24: `entry` の引数の順を変える（アクターを先に）
+### D-24: `entry` の引数の順を変える（アクターを先に）（D-26 で置き換え）
 
 - 日付: 2026-12-19
 - 決定: `ScenarioDelegate#entry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)`、`Scenario#entry(Actor actor, String course, String sceneName, RawValues raw)` にする（今は、`actor` が `raw` のあと）。`ScenarioDelegateWrapper#entry` も同じ。**実装は、まだしない**（D-21。ほかの変更と、同じ回に入れる）。
@@ -321,7 +321,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 
   // ScenarioDelegate<S, D>（ScenarioDelegateWrapper と Scenario にも、同じ口）
   Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario);                                          // 変えない
-  default Context<S, D> entry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario);   // 順を変える。D-24
+  default Context<S, D> validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario);       // 名前を変え、アクターを渡さない。D-26
   default boolean authorize(Actor actor, String domain, String usecase, String course, String sceneName);              // 既定は true
   default Context<S, D> unauthorized(Actor actor, String course, String sceneName, Scenario<S, D> scenario);           // 既定は null
   default void complete(InteractResult<S, D> result);                                                                  // 変えない
@@ -331,7 +331,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   ```
 
   流す頭の順:
-  1. 始めのシーン X を決める。シーンから始めたときは、そのシーン。入口から始めたときは、委譲の `entry` を呼ぶ（**権限の確かめより先**）。`entry` が失敗したら（知らない名前、値が壊れている、投げた）、権限を確かめずに、その失敗（`Failure`。今と同じ種類）を返す。
+  1. 始めのシーン X を決める。シーンから始めたときは、そのシーン。入口から始めたときは、委譲の `validateEntry` を呼ぶ（**権限の確かめより先**。D-26）。終わりのシーンが返ったら、権限を確かめずに、ふつうの成功で終える。失敗したら（知らない名前、値が壊れている、投げた）、権限を確かめずに、その失敗（`Failure`。今と同じ種類）を返す。
   2. `authorizer.canAuthorize(actor, course, sceneName)` と、`authorize(actor, domain, usecase, course, sceneName)` の AND（先が false なら、あとは呼ばない）。
   3. 通れば、X から、今までどおり進む。
   4. 通らなければ、`unauthorized(actor, course, sceneName, scenario)` を呼ぶ。goal（コースが goals のシーン）を返したら、`Success`（`unauthorized() == true`）で、通った並びは `[X, goal]`。null か、goal でないものなら、`Failure(NotAuthorized)`。
@@ -342,6 +342,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - こちらで決めた細かい所（公開でない）: 2 と 4 に渡す名前は、入口から始めたときは、外から来たコースとシーンの名前（`entry` が返したシーンの名前ではない）。`Failure(NotAuthorized)` のときの通った並びは、`[X]`（今は、空）。始めようとした名前は、結果には足さない（X が並びに入る。`Usecase#course()`／`scene()` でも読める）。`unauthorized` が投げたときは、`next` や `entry` が投げたときと同じ扱い（`NotImplementedYet` なら `Failure(NotImplementedYet)`、ほかは `Failure(BehaviorThrew)` など。骨組みの、まだ書いていない行き先が、印で分かる）。goal かどうかは、返ったシーンのコースが goals か、で見る（指示が付いているだけでは、goal としない）。
 - **測っていないもの**: この形を、コンパイルも、実行もしていない。試作の、TypeScript と Java を比べる試験が、「拒否が先」の順を見ているか。
 - 覆す条件: 権限の無い相手に `entry` が走ることが、利用側で困ると分かったとき（「権限の答えを先にする」案に戻す。公開の型は、変わらない）。
+
+### D-26: 委譲の `entry` を `validateEntry` に変え、アクターを渡さない（D-24 を置き換える）
+
+- 日付: 2026-12-19
+- 決定: `ScenarioDelegate#entry` を、`validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario)` にする。`Scenario` は `validateEntry(course, sceneName, raw)`、`ScenarioDelegateWrapper` も同じ。**アクターは、渡さない。** 役目は、外から来た生の値を確かめて、始めのシーンを作ることだけ。権限と、アクターごとの処理は、ここでは書けない（アクターが要る処理は、次のシーンの `next(to, actor, scenario)` で書く）。順は、`validateEntry` → 権限の確かめ（D-25 のまま）。`validateEntry` が、終わりのシーン（ゴール、または指示つき）を返したら、権限を確かめずに、ふつうの成功として終える（`unauthorized() == false`。並びは、そのシーンだけ）。実装は、ブランチ `feature/authorization`。
+- 理由: 入口は、Java だけのもので、型の付いた record に、確かめていない値を入れられないから在る（ユーザーの整理）。役目を、値の確かめだけに絞れば、だれが来ても、値が正しければ X を作れる。入口がアクターを見て、ゴールを返す書き方（権限の無い相手には X を作れず、並びが `[ゴール, ゴール]` になった）が、書けなくなる。入口が返すゴールは、値の理由のものだけになり、アクターによらず同じ答えなので、権限を確かめずに返してよい。名前も、役目を表すものにした（ユーザーの案）。
+- 却下した案: アクターを渡したまま、規約で「権限を見ない」と書く（縛れない）。入口がゴールを返したときに、権限を確かめて印を付ける／`unauthorized` に訊き直す（入口がアクターを見られなければ、要らない）。
+- 代償: 雛形の枠（`entry` を実装し、手で書く入口のメソッドにアクターを渡している）と、試作（入口が、初めにアクターの種別を見ている）を、直す要がある。アクターから取る値（会員の id など）を、入口のシーンの record に持たせられない（次のシーンの処理で、アクターから取る）。入口が、値を使って DB を引くことは、ライブラリでは止められない（雛形の規約で書く）。
+- **測っていないもの**: 雛形と試作の入口で、アクターから取った値を、入口のシーンに入れている所の数。
+- 覆す条件: 入口のシーンを作るのに、アクターの値が、どうしても要る場面が出たとき。
 
 ## 5. 未決事項
 
