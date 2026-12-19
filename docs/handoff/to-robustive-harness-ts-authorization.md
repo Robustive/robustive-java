@@ -1,6 +1,6 @@
 # 相談: 権限まわりを Robustive-ts 1.5.0 に合わせる、Java の形（robustive-harness-ts 向け）
 
-最終更新: 2026-12-19（9 節: 入口にアクターを渡すかと、`Actor#kind` について、先方の見立て。8.1 節は、決め直しの途中）
+最終更新: 2026-12-19（10 節: 固まった形。`validateEntry` にアクターを渡す、`Actor` に `Enum<?> kind()`。6 節、8.1 節と食い違う所は、10 節が正）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形を作るセッション）
 - 出どころ: robustive-java（master。**push も公開もしていない**）
@@ -172,3 +172,28 @@ public Context<S, D> validateEntry(String course, String sceneName, RawValues ra
 - 雛形は、Q がいちばん作りやすい。入口が返すゴールが、値の理由のものだけになり、道具の読み手と、定義の `@next` の突き合わせが、今のまま合う。R は、仮のゴールを見分ける印が要り、並びが 2 通りになる。**道具としては、Q を勧める。**
 - `Actor#kind` があれば、「プロダクトのアクターの型に、種別を返すメソッドを約束として置く」は、要らなくなる。`Enum<?>` のほうが、作りやすい（生成物の `Authorizer` が、`switch` で、種別の漏れをコンパイルに言わせられる）。`ActorKind` は、domain の生成物に作るつもりで、層の向きは逆にならない。先方のユーザーとも、`Enum<?>` と `Actor<K>` を比べている所で、まだ決まっていない。
 - Q にするなら、`FrontendOnlyDelegate` の答えの順は、今のまま（権限の無い相手には、拒否が先）に戻るはず。
+
+## 10. 固まった形（2026-12-19。SPEC の D-27、D-28。ユーザーの決定）
+
+**6 節、8.1 節と食い違う所は、ここが正。** 未公開の版（8.2 節の場所。ブランチ `feature/authorization`）に、入っている。
+
+```java
+public interface Actor { Enum<?> kind(); }                       // D-28。プロダクトは、戻りの型を狭めて書ける（ActorKind kind()）
+
+// ScenarioDelegate<S, D>
+default Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception;   // D-27
+// Scenario<S, D>
+public Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw) throws Exception;
+```
+
+流す頭（入口から始めたとき）:
+
+1. `validateEntry(actor, …)` を呼ぶ（だれに対しても。権限の確かめより先）。投げた、知らない名前 → 権限を確かめずに、その失敗。
+2. 終わりのシーン（ゴールか、指示つき）が返った → 権限を確かめずに、そのシーンで終える。並びは `[そのシーン]`、`unauthorized() == false`。
+3. 終わりでないシーン X が返った → `Authorizer#canAuthorize(actor, course, sceneName)` と、委譲の `authorize` の AND。
+4. 権限が無い → `unauthorized(actor, course, sceneName, scenario)`。goal なら `[X, goal]` と `unauthorized() == true`、無ければ `Failure(NotAuthorized)`（並びは `[X]`）。
+
+- 行き先を書く所は、2 つ: 入口（X を作れないとき。サインインしていない、値が正しくない）と、`unauthorized`（X は作れたが、表が許していないとき）。
+- `Authorizer` は、そのまま（D-22）。生成物の関数が、`actor.kind()` を読んで、表を引く。ライブラリは、`kind` を、自分では使わない。こちらの見本（`SampleAuthorizer`）は、`actor.kind() instanceof SampleActorKind kind` のあと、`switch` で答え、知らない enum と null を断る（生成物がどう扱うかは、そちらの決め）。
+- 規約に書いてほしいこと: 入口が返すゴールは、表を通らない。アクターと値の理由のものだけにし、データを引いて返さない。副作用を書かない。
+- こちらの検査: 根 148 件、見本 19 件（失敗 0、飛ばし 0）。
