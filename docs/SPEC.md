@@ -346,7 +346,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-26: 委譲の `entry` を `validateEntry` に変え、アクターを渡さない（D-24 を置き換える）
 
 - 日付: 2026-12-19
-- 決定: `ScenarioDelegate#entry` を、`validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario)` にする。`Scenario` は `validateEntry(course, sceneName, raw)`、`ScenarioDelegateWrapper` も同じ。**アクターは、渡さない。** 役目は、外から来た生の値を確かめて、始めのシーンを作ることだけ。権限と、アクターごとの処理は、ここでは書けない（アクターが要る処理は、次のシーンの `next(to, actor, scenario)` で書く）。順は、`validateEntry` → 権限の確かめ（D-25 のまま）。`validateEntry` が、終わりのシーン（ゴール、または指示つき）を返したら、権限を確かめずに、ふつうの成功として終える（`unauthorized() == false`。並びは、そのシーンだけ）。実装は、ブランチ `feature/authorization`。
+- 決定: `ScenarioDelegate#entry` を、`validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario)` にする。`Scenario` は `validateEntry(course, sceneName, raw)`、`ScenarioDelegateWrapper` も同じ。**アクターは、渡さない。** 役目は、外から来た生の値を確かめて、始めのシーンを作ることだけ。権限と、アクターごとの処理は、ここでは書けない（アクターが要る処理は、次のシーンの `next(to, actor, scenario)` で書く）。順は、`validateEntry` → 権限の確かめ（D-25 のまま）。`validateEntry` が、終わりのシーン（ゴール、または指示つき）を返したら、権限を確かめずに、ふつうの成功として終える（`unauthorized() == false`。並びは、そのシーンだけ）。シーンから始めたとき（`R.…シーン(値)`）は、始めのシーンが終わりのシーンでも、権限を確かめる（プロダクトが、アクターを見て作ったシーンでありうるため）。実装は、ブランチ `feature/authorization`。
 - 理由: 入口は、Java だけのもので、型の付いた record に、確かめていない値を入れられないから在る（ユーザーの整理）。役目を、値の確かめだけに絞れば、だれが来ても、値が正しければ X を作れる。入口がアクターを見て、ゴールを返す書き方（権限の無い相手には X を作れず、並びが `[ゴール, ゴール]` になった）が、書けなくなる。入口が返すゴールは、値の理由のものだけになり、アクターによらず同じ答えなので、権限を確かめずに返してよい。名前も、役目を表すものにした（ユーザーの案）。
 - 却下した案: アクターを渡したまま、規約で「権限を見ない」と書く（縛れない）。入口がゴールを返したときに、権限を確かめて印を付ける／`unauthorized` に訊き直す（入口がアクターを見られなければ、要らない）。
 - 代償: 雛形の枠（`entry` を実装し、手で書く入口のメソッドにアクターを渡している）と、試作（入口が、初めにアクターの種別を見ている）を、直す要がある。アクターから取る値（会員の id など）を、入口のシーンの record に持たせられない（次のシーンの処理で、アクターから取る）。入口が、値を使って DB を引くことは、ライブラリでは止められない（雛形の規約で書く）。

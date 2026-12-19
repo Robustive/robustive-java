@@ -1,6 +1,6 @@
 # 相談: 権限まわりを Robustive-ts 1.5.0 に合わせる、Java の形（robustive-harness-ts 向け）
 
-最終更新: 2026-12-19（7 節: 決まった形への、先方と試作の返事の要点）
+最終更新: 2026-12-19（8 節: 入口を `validateEntry` に変え、アクターを渡さない。未公開の版を、ブランチに作った。6 節と食い違う所は、8 節が正）
 
 - 宛先: robustive-harness-ts（`scaffold` の Java の雛形を作るセッション）
 - 出どころ: robustive-java（master。**push も公開もしていない**）
@@ -133,3 +133,30 @@ boolean unauthorized();
 - シーンから始める試験（`ReplyAsChatMasterBehaviorTest`）は、順の変わりが及ばないので、落ちない（こちらが、そう答えた）。
 - 入口のシーン × 権限の無い相手は、401 のまま（試作の入口は、初めにアクターの種別を見ている）。
 - コンパイルの直し: 手書きのアクター、`entry` を直に呼ぶ試験、試験の支えの `register`。
+
+## 8. 6 節のあとで変わった所と、未公開の版の場所（2026-12-19。SPEC の D-26）
+
+**6 節と食い違う所は、ここが正。**
+
+### 8.1 入口は `validateEntry`。アクターを渡さない
+
+```java
+// ScenarioDelegate<S, D>（6 節の entry(Actor actor, …) は、取り消し）
+default Context<S, D> validateEntry(String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception;
+// Scenario<S, D>
+public Context<S, D> validateEntry(String course, String sceneName, RawValues raw) throws Exception;
+```
+
+- 役目は、外から来た生の値を確かめて、始めのシーンを作ることだけ。**アクターは、渡らない**（権限と、アクターごとの処理は、ここでは書けない。次のシーンの `next(to, actor, scenario)` で書く）。
+- 順は、`validateEntry` → 権限の確かめ（`Authorizer` と `authorize` の AND）→ 進む／`unauthorized`。
+- `validateEntry` が、終わりのシーン（ゴールか、指示つき）を返したら、権限を確かめずに、ふつうの成功で終える（`unauthorized() == false`）。入口が返すゴールは、値の理由のもの（入力が足りない、など）だけになる。
+- わけ: 入口がアクターを見て、ゴールを返す書き方（アクターから取る値を、入口のシーンが持っていると、権限の無い相手には X を作れない）だと、並びが `[入口のゴール, unauthorized のゴール]` になった。アクターを渡さなければ、値が正しい限り、だれに対しても X を作れる。
+- **雛形に効く所**: 枠の、入口の振り分け（`entry` → `validateEntry`）。手で書く入口のメソッド（`入口_<シーン>(raw, actor)`）から、`actor` を外す。入口のシーンの record に、アクターから取る値を持たせない（そちらの見本の `入口_サービスは延滞を確かめる` は、もう `actor` を使っていない）。`FrontendOnlyDelegate` は、6 節に書いたとおり（`validateEntry` を書かなければ、権限の無いアクターにも `NoSuchScene`）。
+- `unauthorized` には、`throws Exception` が付く。投げたときは、`next` が投げたときと同じ扱い（`NotImplementedYet` なら `Failure(NotImplementedYet)`）。
+
+### 8.2 未公開の版の場所
+
+- ブランチ `feature/authorization`、作業ツリー `/Users/yusuke/Workspaces/jibunstyle/robustive-java-authorization`（push していない。こちらの `main` と、もとの作業ツリーは、前の形のまま）。
+- 手本: 作業ツリーの `examples/consumer/src/main/java/example/`（`R.java`、`SampleAuthorizer.java`、`messaging/ListConversationsBehaviorBase.java`、`ListConversationsBehavior.java`）。型と流れは、`docs/specifications/robustive-flow.md`（ブランチの側）。
+- こちらの検査: 根 143 件、見本 17 件（失敗 0、飛ばし 0）。
+- composite build で読むときは、読む先を、この作業ツリーに向ける。
