@@ -25,7 +25,7 @@ public sealed interface FailureReason {
   /**
    * アクターが、このユースケースを、このシーンから始められない（{@link Authorizer} か、委譲の {@link ScenarioDelegate#authorize} が断り、
    * {@link ScenarioDelegate#unauthorized} が goal を返さなかった）。{@link ScenarioDelegate#next} は、1 つも呼んでいない（入口から始めたときは、
-   * {@link ScenarioDelegate#entry} は呼んだ）
+   * {@link ScenarioDelegate#validateEntry} は呼んだ）
    */
   record NotAuthorized() implements FailureReason {}
 

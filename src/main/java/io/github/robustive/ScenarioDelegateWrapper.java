@@ -7,10 +7,10 @@ import java.util.Objects;
  * 足したい所だけ上書きし、その中で {@code super.…} を呼ぶ。上書きしないメソッドは、引数をそのまま中の委譲へ渡し、中の結果（投げた例外も）を、
  * そのまま返す。
  *
- * <p><b>なぜライブラリが持つか</b>: {@link ScenarioDelegate} の {@link ScenarioDelegate#entry}、{@link
+ * <p><b>なぜライブラリが持つか</b>: {@link ScenarioDelegate} の {@link ScenarioDelegate#validateEntry}、{@link
  * ScenarioDelegate#authorize}、{@link ScenarioDelegate#unauthorized}、{@link ScenarioDelegate#complete} には、既定の実装がある。
  * 包む委譲を手で書くと、中へ回し忘れても、コンパイルが通り、既定の動きにすり替わる（{@code authorize} を忘れると、委譲の権限の確かめが、
- * いつも通る。{@code entry} を忘れると、どの入口も {@link SceneNotFound} になる。{@code unauthorized} を忘れると、権限が無いときの
+ * いつも通る。{@code validateEntry} を忘れると、どの入口も {@link SceneNotFound} になる。{@code unauthorized} を忘れると、権限が無いときの
  * 行き先が消え、{@link FailureReason.NotAuthorized} になる）。あとで {@link ScenarioDelegate} にメソッドが足されたときも、手で書いた包みは、
  * 回し忘れた形になる。この型は、{@link ScenarioDelegate} の全部のメソッドを、中へ回す。
  *
@@ -64,12 +64,11 @@ public abstract class ScenarioDelegateWrapper<S extends Scene, D>
     return wrapped.next(to, actor, scenario);
   }
 
-  /** 中の {@link ScenarioDelegate#entry} を呼び、その結果を、そのまま返す。 */
+  /** 中の {@link ScenarioDelegate#validateEntry} を呼び、その結果を、そのまま返す。 */
   @Override
-  public Context<S, D> entry(
-      Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)
-      throws Exception {
-    return wrapped.entry(actor, course, sceneName, raw, scenario);
+  public Context<S, D> validateEntry(
+      String course, String sceneName, RawValues raw, Scenario<S, D> scenario) throws Exception {
+    return wrapped.validateEntry(course, sceneName, raw, scenario);
   }
 
   /** 中の {@link ScenarioDelegate#authorize} を呼び、その結果を、そのまま返す。 */

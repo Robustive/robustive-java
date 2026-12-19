@@ -126,7 +126,7 @@ class UsecaseTest {
   void Rの形_シーンから_ゴールまで流れる() {
     var actor = new SampleActor.SignedIn(ME);
     Usecase<ListConversations, ResponseDirective> usecase =
-        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME);
+        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する();
 
     InteractResult<ListConversations, ResponseDirective> result =
         usecase.set(listing(accountId -> MINE)).interactedBy(actor);
@@ -136,7 +136,7 @@ class UsecaseTest {
     assertThat(success.performedScenario())
         .extracting(Context::scene)
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.システムは参加している会話の一覧を取得する(),
             new ListConversations.システムは会話の一覧を表示する(MINE));
     assertThat(success.lastSceneContext())
         .isEqualTo(Context.just(new ListConversations.システムは会話の一覧を表示する(MINE)));
@@ -166,31 +166,9 @@ class UsecaseTest {
     assertThat(success.performedScenario())
         .extracting(Context::scene)
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.システムは参加している会話の一覧を取得する(),
             new ListConversations.システムは会話の一覧を表示する(MINE));
     assertThat(success.actor()).isSameAs(actor);
-  }
-
-  @Test
-  void 入口が_指示を添えたゴールを返すと_そこで止まる() {
-    var called = new AtomicInteger();
-    var result =
-        runEntry(
-            new SampleActor.Guest(),
-            accountId -> {
-              called.incrementAndGet();
-              return MINE;
-            },
-            "basics",
-            ENTRY);
-
-    var success = (InteractResult.Success<ListConversations, ResponseDirective>) result;
-    assertThat(success.performedScenario()).hasSize(1);
-    assertThat(success.lastSceneContext().scene())
-        .isEqualTo(new ListConversations.サインインしていない場合_システムはサインインを求める());
-    assertThat(success.lastSceneContext().directive())
-        .isEqualTo(new ResponseDirective.responseWith(401));
-    assertThat(called).hasValue(0);
   }
 
   @Test
@@ -282,16 +260,15 @@ class UsecaseTest {
             ENTRY);
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
-    // 入口は、権限の確かめより先に呼ばれる（サインインしていないので、入口が 401 のゴールを返した）。並びは、その 1 つ
-    var signIn =
-        Context.<ListConversations, ResponseDirective>withDirective(
-            new ListConversations.サインインしていない場合_システムはサインインを求める(),
-            new ResponseDirective.responseWith(401));
-    assertThat(result.performedScenario()).containsExactly(signIn);
+    // 入口は、権限の確かめより先に呼ばれ（アクターは渡らない）、始めのシーンを作る。並びは、その 1 つ
+    var started =
+        Context.<ListConversations, ResponseDirective>just(
+            new ListConversations.システムは参加している会話の一覧を取得する());
+    assertThat(result.performedScenario()).containsExactly(started);
     assertThat(
             ((InteractResult.Failure<ListConversations, ResponseDirective>) result)
                 .failedSceneContext())
-        .contains(signIn);
+        .contains(started);
     assertThat(called).hasValue(0);
   }
 
@@ -302,7 +279,7 @@ class UsecaseTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(
                 listing(accountId -> {
                   called.incrementAndGet();
@@ -313,7 +290,7 @@ class UsecaseTest {
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
     assertThat(result.performedScenario())
         .extracting(Context::scene)
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する());
     assertThat(called).hasValue(0);
   }
 
@@ -456,7 +433,7 @@ class UsecaseTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(new ListConversationsSkeleton())
             .interactedBy(new SampleActor.SignedIn(ME));
 
@@ -466,7 +443,7 @@ class UsecaseTest {
         .isEqualTo("messaging.listConversations.basics." + ENTRY);
     assertThat(result.performedScenario())
         .extracting(Context::scene)
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する());
   }
 
   @Test
@@ -486,7 +463,7 @@ class UsecaseTest {
     assertThat(((FailureReason.BehaviorThrew) reason).error()).isSameAs(thrown);
     var failure = (InteractResult.Failure<ListConversations, ResponseDirective>) result;
     assertThat(failure.failedSceneContext())
-        .contains(Context.just(new ListConversations.システムは参加している会話の一覧を取得する(ME)));
+        .contains(Context.just(new ListConversations.システムは参加している会話の一覧を取得する()));
   }
 
   @Test
@@ -556,8 +533,7 @@ class UsecaseTest {
                   }
 
                   @Override
-                  public Context<Countdown, ResponseDirective> entry(
-                      Actor actor,
+                  public Context<Countdown, ResponseDirective> validateEntry(
                       String course,
                       String sceneName,
                       RawValues raw,
@@ -612,8 +588,7 @@ class UsecaseTest {
     }
 
     @Override
-    public Context<Countdown, ResponseDirective> entry(
-        Actor actor,
+    public Context<Countdown, ResponseDirective> validateEntry(
         String course,
         String sceneName,
         RawValues raw,
@@ -625,7 +600,7 @@ class UsecaseTest {
       }
       return entryReturns != null
           ? entryReturns
-          : super.entry(actor, course, sceneName, raw, scenario);
+          : super.validateEntry(course, sceneName, raw, scenario);
     }
 
     @Override
@@ -726,18 +701,91 @@ class UsecaseTest {
   @Test
   void 入口から始めると_表と委譲の権限には_外から来た名前が渡る_入口が返したシーンの名前ではない() {
     var probe = new Probe();
-    // 入口が、名前の違うシーン（ゴール）を返す
-    probe.entryReturns = COUNTED;
+    // 入口が、コースも名前も違う、終わりでないシーンを返す
+    probe.entryReturns = Context.just(new Countdown.不吉な数の場合_システムは数えるのをやめる(1));
+    probe.authorizeReturns = false;
+    probe.unauthorizedReturns = COUNTED;
 
     var result = runOnce(countdownEntry(table(true), 1).set(probe), new SampleActor.SignedIn(ME));
 
-    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isTrue();
     assertThat(calls)
         .containsExactly(
             "entry",
             "canAuthorize basics/" + COUNT,
             "authorize sample.countdown.basics/" + COUNT,
+            "unauthorized basics/" + COUNT,
             "complete");
+  }
+
+  @Test
+  void 入口がゴールを返すと_権限を確かめずに_ふつうの成功で終える_権限の無いアクターでも() {
+    var probe = new Probe();
+    probe.entryReturns = COUNTED;
+    probe.unauthorizedReturns = COUNTED;
+
+    var result = runOnce(countdownEntry(table(false), 1).set(probe), new SampleActor.Nobody());
+
+    var success = (InteractResult.Success<Countdown, ResponseDirective>) result;
+    assertThat(success.unauthorized()).isFalse();
+    assertThat(success.performedScenario()).containsExactly(COUNTED);
+    assertThat(calls).containsExactly("entry", "complete");
+  }
+
+  @Test
+  void 入口が指示つきのシーンを返すと_ゴールでなくても_権限を確かめずに_ふつうの成功で終える() {
+    var probe = new Probe();
+    var stopped =
+        Context.<Countdown, ResponseDirective>withDirective(
+            new Countdown.不吉な数の場合_システムは数えるのをやめる(13), new ResponseDirective.responseWith(409));
+    probe.entryReturns = stopped;
+    probe.authorizeReturns = false;
+    probe.unauthorizedReturns = COUNTED;
+
+    var result = runOnce(countdownEntry(table(false), 13).set(probe), new SampleActor.Nobody());
+
+    var success = (InteractResult.Success<Countdown, ResponseDirective>) result;
+    assertThat(success.unauthorized()).isFalse();
+    assertThat(success.performedScenario()).containsExactly(stopped);
+    assertThat(calls).containsExactly("entry", "complete");
+  }
+
+  @Test
+  void シーンから始めると_始めのシーンがゴールでも_権限を確かめる() {
+    var probe = new Probe();
+
+    var result =
+        runOnce(
+            countdownFrom(table(false), new Countdown.システムは数え終わったことを伝える()).set(probe),
+            new SampleActor.Nobody());
+
+    assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(calls)
+        .containsExactly(
+            "canAuthorize goals/システムは数え終わったことを伝える",
+            "unauthorized goals/システムは数え終わったことを伝える",
+            "complete");
+  }
+
+  @Test
+  void 入口にはアクターが渡らない() {
+    for (Class<?> type :
+        List.of(ScenarioDelegate.class, ScenarioDelegateWrapper.class, Scenario.class)) {
+      var validateEntries =
+          java.util.Arrays.stream(type.getDeclaredMethods())
+              .filter(method -> method.getName().equals("validateEntry"))
+              .toList();
+      assertThat(validateEntries).as(type.getSimpleName()).hasSize(1);
+      assertThat(validateEntries.getFirst().getParameterTypes())
+          .as(type.getSimpleName())
+          .startsWith(String.class, String.class, RawValues.class)
+          .noneMatch(Actor.class::isAssignableFrom);
+      // 前の名前（アクターを受けた entry）は、残っていない
+      assertThat(type.getDeclaredMethods())
+          .extracting(java.lang.reflect.Method::getName)
+          .as(type.getSimpleName())
+          .doesNotContain("entry");
+    }
   }
 
   @Test
@@ -819,8 +867,7 @@ class UsecaseTest {
                       }
 
                       @Override
-                      public Context<Countdown, ResponseDirective> entry(
-                          Actor actor,
+                      public Context<Countdown, ResponseDirective> validateEntry(
                           String course,
                           String sceneName,
                           RawValues raw,
@@ -1013,7 +1060,7 @@ class UsecaseTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .interactedBy(new SampleActor.SignedIn(ME));
 
     var reason = reasonOf(result);
@@ -1143,7 +1190,7 @@ class UsecaseTest {
     assertThat(base.sample().countdown()).isSameAs(before);
 
     var R = new R(changed);
-    R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME);
+    R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する();
     R.sample.countdown.basics.システムは数を減らす(1);
     assertThat(madeBy).containsExactly("listing", "after");
   }
@@ -1416,7 +1463,7 @@ class UsecaseTest {
   void 権限で断ったときも_completeはちょうど1回呼ばれる() {
     var result =
         runOnce(
-            R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME).set(listing(a -> MINE)),
+            R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する().set(listing(a -> MINE)),
             new SampleActor.Nobody());
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());

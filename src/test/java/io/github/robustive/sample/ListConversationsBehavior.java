@@ -23,23 +23,19 @@ public final class ListConversationsBehavior extends ListConversationsBehaviorBa
   }
 
   @Override
-  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
-      RawValues raw, Actor actor) {
-    if (!(actor instanceof SampleActor.SignedIn user)) {
-      return withStatus(new ListConversations.サインインしていない場合_システムはサインインを求める(), 401);
-    }
-    return just(new ListConversations.システムは参加している会話の一覧を取得する(user.accountId()));
+  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(RawValues raw) {
+    return just(new ListConversations.システムは参加している会話の一覧を取得する());
   }
 
   @Override
   protected Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
       ListConversations.システムは参加している会話の一覧を取得する scene, Actor actor) throws Exception {
-    if (!(actor instanceof SampleActor.SignedIn user)
-        || !user.accountId().equals(scene.accountId())) {
-      throw new IllegalStateException("会話の一覧は、アクター本人の名義でしか引かない");
+    // 会員の id は、アクターから取る。サインインしていない人は、表が先に断るので、ここには来ないはず
+    if (!(actor instanceof SampleActor.SignedIn user)) {
+      throw new IllegalStateException("会話の一覧は、サインインした人の名義でしか引かない");
     }
     return just(
         new ListConversations.システムは会話の一覧を表示する(
-            deps.conversationQuery().listParticipating(scene.accountId())));
+            deps.conversationQuery().listParticipating(user.accountId())));
   }
 }

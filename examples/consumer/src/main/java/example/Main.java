@@ -106,7 +106,7 @@ public final class Main {
     return R.messaging
         .listConversations
         .basics
-        .システムは参加している会話の一覧を取得する(actor.accountId())
+        .システムは参加している会話の一覧を取得する()
         .set(behavior)
         .interactedBy(actor);
   }
@@ -117,7 +117,7 @@ public final class Main {
     return R.messaging
         .listConversations
         .basics
-        .システムは参加している会話の一覧を取得する(actor.accountId())
+        .システムは参加している会話の一覧を取得する()
         .set(behavior)
         .interactedByAsync(actor)
         .join();
@@ -126,11 +126,7 @@ public final class Main {
   /** シーンから流す。振る舞いは、R を作るときに渡してある（{@code Scenario} を継いだクラスが持つ。{@code set} しない） */
   static InteractResult<ListConversations, ResponseDirective> fromSceneHeld(
       R R, SampleActor.SignedIn actor) {
-    return R.messaging
-        .listConversations
-        .basics
-        .システムは参加している会話の一覧を取得する(actor.accountId())
-        .interactedBy(actor);
+    return R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する().interactedBy(actor);
   }
 
   /**

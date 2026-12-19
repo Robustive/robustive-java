@@ -52,7 +52,7 @@ class UsecaseAsyncTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE)));
 
     var expected = usecase.interactedBy(actor);
@@ -69,7 +69,7 @@ class UsecaseAsyncTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(new ListConversationsSkeleton());
 
     var expected = usecase.interactedBy(actor);

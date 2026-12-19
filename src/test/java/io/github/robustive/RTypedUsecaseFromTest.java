@@ -68,7 +68,7 @@ class RTypedUsecaseFromTest {
     assertThat(result.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.システムは参加している会話の一覧を取得する(),
             new ListConversations.システムは会話の一覧を表示する(MINE));
   }
 
@@ -222,11 +222,7 @@ class RTypedUsecaseFromTest {
     Optional<Usecase<?, ResponseDirective>> listing =
         R.usecaseFrom(
             "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), counting);
-    // サインインしていない人は、401 の指示で止まる
-    InteractResult<?, ResponseDirective> refused =
-        listing.orElseThrow().interactedBy(new SampleActor.Guest());
-    ResponseDirective unauthorized = refused.performedScenario().getLast().directive();
-    assertThat(unauthorized).isEqualTo(new ResponseDirective.responseWith(401));
+    assertThat(listing).isPresent();
 
     InteractResult<?, ResponseDirective> stopped =
         R.usecaseFrom(

@@ -41,7 +41,7 @@ class ConsumerScenarioTest {
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.システムは参加している会話の一覧を取得する(),
             new ListConversations.システムは会話の一覧を表示する(MINE));
     assertThat(success.lastSceneContext().course()).isEqualTo(Course.goals);
   }
@@ -51,7 +51,7 @@ class ConsumerScenarioTest {
     var R = new R();
 
     Usecase<ListConversations, ResponseDirective> usecase =
-        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME);
+        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する();
     InteractResult<ListConversations, ResponseDirective> result =
         usecase.set(written()).interactedBy(actor);
 
@@ -110,8 +110,9 @@ class ConsumerScenarioTest {
   @Test
   void Rの型の付いたusecaseFromは_指示をResponseDirectiveのまま読める_知らない名前は空() {
     // 返り値を、指示の型の付いた型で受ける（キャストも @SuppressWarnings も無し）
+    // サインインしていない人は、表が断り、振る舞いの unauthorized が返した 401 の指示で止まる
     InteractResult<?, ResponseDirective> refused =
-        Main.fromEntryWith(new R(), new SampleActor.Guest(), ConsumerScenarioTest::written);
+        Main.fromEntryWith(new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written);
 
     ResponseDirective directive = refused.performedScenario().getLast().directive();
     assertThat(directive).isEqualTo(new ResponseDirective.responseWith(401));
@@ -174,7 +175,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(written())
             .interactedBy(actor);
 
@@ -202,7 +203,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(written())
             .interactedBy(actor);
     assertThat(completed).hasSize(1);
@@ -212,7 +213,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(written())
             .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Success<?, ?>) askedToSignIn).unauthorized()).isTrue();
@@ -224,7 +225,7 @@ class ConsumerScenarioTest {
         R.messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(new ListConversationsSkeleton())
             .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())
@@ -241,10 +242,10 @@ class ConsumerScenarioTest {
     var success = (InteractResult.Success<?, ResponseDirective>) result;
     assertThat(success.unauthorized()).isTrue();
     var signIn = new ListConversations.サインインしていない場合_システムはサインインを求める();
-    // 入口は、権限の確かめより先に呼ばれる。サインインしていないので、入口も、同じゴールを返している（それが始めのシーン）
+    // 入口は、権限の確かめより先に呼ばれ（アクターは渡らない）、始めようとしたシーンを作る。並びは、そのシーンと、行き先のゴール
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(signIn, signIn);
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(), signIn);
     assertThat(success.lastSceneContext().directive())
         .isEqualTo(new ResponseDirective.responseWith(401));
   }
@@ -256,14 +257,14 @@ class ConsumerScenarioTest {
             .messaging
             .listConversations
             .basics
-            .システムは参加している会話の一覧を取得する(ME)
+            .システムは参加している会話の一覧を取得する()
             .set(new ListConversationsSkeleton())
             .interactedBy(new SampleActor.Nobody());
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
     assertThat(refused.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する());
   }
 
   @Test

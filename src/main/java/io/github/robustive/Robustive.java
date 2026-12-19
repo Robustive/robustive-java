@@ -175,15 +175,15 @@ public abstract class Robustive {
      * 流すときは、返った {@code Usecase} の {@link Usecase#withId}。
      *
      * <p>{@link #startingWith} との違い: シーン（record）からではなく、外から来た名前と生の値（{@link RawValues}）から始める。流したときの最初の
-     * 1 歩で、委譲の {@link ScenarioDelegate#entry} が呼ばれ、生の値を確かめて、始めのシーンを作る（{@link Usecase#startsFromEntry()} が
+     * 1 歩で、委譲の {@link ScenarioDelegate#validateEntry} が呼ばれ、生の値を確かめて、始めのシーンを作る（{@link Usecase#startsFromEntry()} が
      * {@code true}）。
      *
      * <p>ユースケースが型で決まっている（{@link Robustive#register} の結果を持つ所で呼ぶ）ので、{@code Usecase<S, D>} が返り、型の付いた委譲を
      * {@link Usecase#set} できる（未検査のキャストが要らない）。ドメインとユースケースの名前で引かないので、空を返すことは無い。名前（文字）から
      * 引くのは、生成物の {@code R} の {@code usecaseFrom(…, R.Delegates)} で、中で、これを呼ぶ。
      *
-     * <p>コースとシーンの名前は、ここでは確かめない。入口の無い名前は、流したときに、振る舞いの {@link ScenarioDelegate#entry} が {@link
-     * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる（{@link ScenarioDelegate#entry} は、権限の確かめより先に
+     * <p>コースとシーンの名前は、ここでは確かめない。入口の無い名前は、流したときに、振る舞いの {@link ScenarioDelegate#validateEntry} が {@link
+     * SceneNotFound} を投げ、{@link FailureReason.NoSuchScene} の失敗になる（{@link ScenarioDelegate#validateEntry} は、権限の確かめより先に
      * 呼ばれるので、権限の無いアクターでも、この失敗になる）。
      *
      * @param course 始めのコースの名前（外から来たまま。確かめない）

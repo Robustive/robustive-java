@@ -21,7 +21,6 @@ public final class SampleAuthorizer implements Authorizer {
     return switch (sample) {
       case SampleActor.Nobody _ -> false;
       case SampleActor.SignedIn _ -> true;
-      case SampleActor.Guest _ -> true;
     };
   }
 }

@@ -12,14 +12,15 @@ import io.github.robustive.Usecase;
 
 /**
  * 会話の一覧を見る（messaging.listConversations）の、バックエンドの振る舞いの枠。手書きのクラスが継いで、abstract のメソッドを書く。
- * アクターは、{@link #next} と {@link #entry} の引数で受けて、シーンごとのメソッドに渡す。
+ * アクターは、{@link #next} の引数で受けて、シーンごとのメソッドに渡す。入口（{@link #validateEntry}）には、アクターは渡らない
+ * （生の値を確かめて、始めのシーンを作るだけ）。
  */
 public abstract class ListConversationsBehaviorBase
     implements ScenarioDelegate<ListConversations, ResponseDirective> {
 
   /** 入口: basics.システムは参加している会話の一覧を取得する。本文は、まだ確かめていない生の値 */
   protected abstract Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
-      RawValues raw, Actor actor) throws Exception;
+      RawValues raw) throws Exception;
 
   /** basics: システムは参加している会話の一覧を取得する */
   protected abstract Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
@@ -42,15 +43,14 @@ public abstract class ListConversationsBehaviorBase
   }
 
   @Override
-  public final Context<ListConversations, ResponseDirective> entry(
-      Actor actor,
+  public final Context<ListConversations, ResponseDirective> validateEntry(
       String course,
       String sceneName,
       RawValues raw,
       Scenario<ListConversations, ResponseDirective> scenario)
       throws Exception {
     return switch (course + "/" + sceneName) {
-      case "basics/システムは参加している会話の一覧を取得する" -> 入口_システムは参加している会話の一覧を取得する(raw, actor);
+      case "basics/システムは参加している会話の一覧を取得する" -> 入口_システムは参加している会話の一覧を取得する(raw);
       default ->
           throw new SceneNotFound(
               Usecase.entryPathOf(scenario.domain(), scenario.usecase(), course, sceneName));

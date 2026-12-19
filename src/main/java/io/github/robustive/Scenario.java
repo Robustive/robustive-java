@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * 1 つのユースケースの振る舞いを持つ側（Robustive-ts の {@code Scenario}）。{@link Usecase} が、流すときに、これの {@link
- * #entry}、{@link #authorize}、{@link #unauthorized}、{@link #next}、{@link #complete} を呼ぶ。
+ * #validateEntry}、{@link #authorize}、{@link #unauthorized}、{@link #next}、{@link #complete} を呼ぶ。
  *
  * <p>{@code R.…シーン(値)} を呼ぶたびに、登録した作り方（{@link ScenarioFactory}）で、新しく 1 つ作る（Robustive-ts の {@code new
  * scenario(domain, usecase, id)} と同じ）。振る舞いの持たせ方は 2 通り（Robustive-ts と同じ）:
@@ -17,12 +17,12 @@ import java.util.Objects;
  *
  * 両方あるときは、あとから渡したもの（{@link Usecase#set}）が勝つ。
  *
- * <p>委譲が無いとき: {@link #next} と {@link #entry} は {@link IllegalStateException}（流すと {@link
+ * <p>委譲が無いとき: {@link #next} と {@link #validateEntry} は {@link IllegalStateException}（流すと {@link
  * FailureReason.BehaviorThrew}）。{@link #authorize} は {@code true}（だれでも可。Robustive-ts と同じ。{@link Authorizer}
  * は、委譲が無くても呼ばれる）。{@link #unauthorized} は {@code null}（行き先なし）。{@link #complete} は、何もしない。
  *
  * <p><b>Robustive-ts と変えている所</b>: {@link #next}、{@link #just}、{@link #withDirective} は、{@code Promise} でなく、
- * コンテキストを、そのまま返す（振る舞いを、非同期の型に染めないため）。入口（{@link #entry}）を足した（型の付いていない値を、シーンの
+ * コンテキストを、そのまま返す（振る舞いを、非同期の型に染めないため）。入口（{@link #validateEntry}）を足した（型の付いていない値を、シーンの
  * record に入れられないため）。Robustive-ts の {@code keys} と、コースごとのコンテキストの作り方（{@code basics} など）は、置いていない
  * （Java では、シーンの record を {@code new} で作る）。
  *
@@ -85,15 +85,16 @@ public class Scenario<S extends Scene, D> {
   }
 
   /**
-   * 入口（Robustive-ts には無い）。委譲があれば、委譲の {@link ScenarioDelegate#entry}。無ければ {@link IllegalStateException}。
+   * 入口（Robustive-ts には無い）。外から来た生の値を確かめて、始めのシーンを作る（アクターは渡らない）。委譲があれば、委譲の {@link
+   * ScenarioDelegate#validateEntry}。無ければ {@link IllegalStateException}。
    */
-  public Context<S, D> entry(Actor actor, String course, String sceneName, RawValues raw)
+  public Context<S, D> validateEntry(String course, String sceneName, RawValues raw)
       throws Exception {
     ScenarioDelegate<S, D> current = delegate;
     if (current == null) {
       throw noDelegate();
     }
-    return current.entry(actor, course, sceneName, raw, this);
+    return current.validateEntry(course, sceneName, raw, this);
   }
 
   /**

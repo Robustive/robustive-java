@@ -10,7 +10,4 @@ public sealed interface SampleActor extends Actor {
 
   /** サインインした人。どのユースケースも、始められる */
   record SignedIn(AccountId accountId) implements SampleActor {}
-
-  /** 権限の表は通すが、サインインしていない人（入口の、二重の備えを試す） */
-  record Guest() implements SampleActor {}
 }

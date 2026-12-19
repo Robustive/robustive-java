@@ -9,8 +9,7 @@ import io.github.robustive.RawValues;
 public final class ListConversationsSkeleton extends ListConversationsBehaviorBase {
 
   @Override
-  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
-      RawValues raw, Actor actor) {
+  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(RawValues raw) {
     throw new NotImplementedYet(
         "messaging.listConversations.endpoints.basics.システムは参加している会話の一覧を取得する");
   }

@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * 外から来た、まだ確かめていない JSON の物（Usecase API の本文。利用側（プロダクト）の TypeScript の側で、入口が受ける {@code unknown} の値に当たる）。入口
- * （{@link ScenarioDelegate#entry}）が、これを受けて、形を確かめる。
+ * （{@link ScenarioDelegate#validateEntry}）が、これを受けて、形を確かめる。
  *
  * <p>引く口は、どれも、型が違えば空を返す（投げない。数を文字に合わせ込まない）。無い項目と {@code null} は、{@link #has}、{@link
  * #isNull}、{@link #get}（{@link RawValue.Absent} と {@link RawValue.Null}）で見分ける。
