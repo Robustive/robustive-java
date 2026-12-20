@@ -1,6 +1,8 @@
 # robustive-java の変更点のまとめ（robustive-harness-ts、robustive-java-poc 向け）
 
-最終更新: 2026-12-20（2.6 節: シーンの印の名前を `Scene` → `Scenes` に変える（D-29）を足した）
+最終更新: 2026-12-21（頭に、置き換わったことを書いた。本文は、権限まわりの版の形のまま）
+
+> **この文書は、送らないまま、置き換わった。** 試作向けは [to-robustive-java-poc-restructure.md](./to-robustive-java-poc-restructure.md)、雛形向けは [to-robustive-harness-ts-restructure.md](./to-robustive-harness-ts-restructure.md) が、今の形。下の本文は、組み直しの前（ブランチ `feature/authorization`）の形。
 
 - 宛先: robustive-harness-ts（雛形を作る側）、robustive-java-poc（試作。使う側）
 - 正: `docs/SPEC.md` の D-21〜D-28、5 節の未決 12、13。食い違ったら、SPEC が正。
