@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-43: `Actor#canAccessPage` の形。既定は `false`）
+最終更新: 2026-12-21（D-44: 振る舞いのメソッドから `scenario` の引数を外し、実行の id は `Usecase.currentId()` で読む）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -642,6 +642,33 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 却下した案: 既定 `true`。既定を置かない（画面の無いプロダクトでも、書かされる。仮のアクターを 1 行で書けない）。
 - 代償: 引数は `String`（プロダクトのページの型は、ライブラリが知らない）。Robustive-ts は、任意のメソッド（無ければ、呼べない）で、Java は、いつも呼べて `false`。
 - **測っていないもの**: Java での使い道（Java のフロントエンドは、まだ無い）。
+- 覆す条件: なし。
+
+### D-44: 振る舞いのメソッドから、`scenario` の引数を外す。実行の id は、`Usecase.currentId()` で読む（未決 17(f)）
+
+- 日付: 2026-12-21
+- 決定:
+  - `ScenarioDelegate<S, D>` のメソッドから、最後の引数 `Scenario<S, D> scenario` を外す。
+
+    ```java
+    Context<S, D> next(Context<S, D> to, Actor actor) throws Exception;
+    Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw) throws Exception;
+    Context<S, D> unauthorized(Actor actor, String course, String sceneName) throws Exception;
+    ```
+
+    `authorize`、`complete` は、今のまま。`ScenarioDelegateWrapper` も、同じ並びに直す。
+  - `Scenario` は、公開の型ではなくす（ライブラリの中だけのものにするか、無くすかは、実装の中身）。
+  - 実行の id は、流れている間だけ読める値として、ライブラリが用意する。
+
+    ```java
+    String id = Usecase.currentId();     // 振る舞いの中。流れの外で呼ぶと、IllegalStateException
+    ```
+
+    ライブラリが、`interactedBy`、`interactedByAsync`（仮想スレッドの中）、`progress` で、`ScopedValue` に結び付ける。`validateEntry`、`authorize`、`unauthorized`、`next`、`complete` のどれからも読める。
+- 理由: ユーザーの決定。D-30（形は、単純に）。次のシーンは `Context.just(new …)` で作れるので、振る舞いは `scenario` を要さない。実物では、`scenario.domain()` と `scenario.usecase()`（雛形の抽象クラスが、誤りの文に入れる。生成物が、定数として知っている）しか使われていない。Robustive-ts でできること（`scenario.id`）は、`Usecase.currentId()` で残す。
+- 却下した案: 残す（Robustive-ts と、引数の並びが同じ）。外すだけで、id を読む口は、要るときに足す。振る舞いを作るときに渡す（`DelegateMap` の `Supplier` を `Function` に変える。id を使わない振る舞いも、引数を受ける）。プロダクトが、`trigger` で用意する（`interactedByAsync` で、`validateEntry` と `unauthorized` に届かない）。
+- 代償: 振る舞いが、自分で別のスレッドを起こすと、そこでは読めない。雛形の抽象クラス、試作と雛形の振る舞いの全部を、直す。Robustive-ts と、引数の数が違う。
+- **測っていないもの**: 書いて流すこと。
 - 覆す条件: なし。
 
 ## 5. 未決事項
