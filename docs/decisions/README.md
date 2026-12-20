@@ -7,3 +7,4 @@
 | 決定 | ファイル |
 | --- | --- |
 | D-12 流れと名前を、Robustive-ts に揃える | [D-12-align-with-robustive-ts.md](./D-12-align-with-robustive-ts.md) |
+| D-30 Robustive-ts でできることの一覧と、Java の案との突き合わせ（材料。決定ではない） | [D-30-robustive-ts-capabilities.md](./D-30-robustive-ts-capabilities.md) |

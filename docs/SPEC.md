@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-20（D-29: シーンの印の名前を `Scene` → `Scenes` に変える）
+最終更新: 2026-12-21（D-44: 振る舞いのメソッドから `scenario` の引数を外し、実行の id は `Usecase.currentId()` で読む）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -383,6 +383,294 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 雛形と試作の、直す量。
 - 覆す条件: なし。
 
+### D-30: 設計の軸: Robustive-ts でできることを実現し、形は、Java で単純にできる所は単純にする
+
+- 日付: 2026-12-20
+- 決定: 揃えるのは、Robustive-ts で**できること**。型の名前、道のたどり方、部品の分け方（**形**）は、Java なら（Swift の版のように）単純にできる所は、単純にする。案を比べるときは、「できることが、漏れなくできるか」で確かめ、形は、部品の少ないほうを取る。
+- 理由: Java には、型の計算が無い。Robustive-ts の形（`new Robustive(requirements)` → `R`）を写すと、生成物（`R` のインスタンス、`Requirements`、コースの型）が増えて、込み入る。
+- 却下した案: 形まで、Robustive-ts に揃える（それまでの方針）。
+- 代償: Robustive-ts と、見た目が離れる。TS と Java の両方を書く人は、2 つの書き方を覚える。
+- **測っていないもの**: Robustive-ts でできることの一覧（まだ、突き合わせていない）。
+- 覆す条件: なし。
+
+### D-31: 振る舞いの渡し方を、`set(delegate)` だけにする（D-12 の「両方」のうち、`Scenario` を継ぐ形をやめる）
+
+- 日付: 2026-12-20
+- 決定: 振る舞いは、委譲（`ScenarioDelegate`）に書き、`Usecase#set(delegate)` で渡す。`Scenario` を継いだクラスに書く形（`Requirements`、`ScenarioFactory` で差し替える）は、やめる。**実装は、未決 14（組み直し）と一緒に。それまで、今の型は残す。**
+- 理由: prototype-boilerplate では、`Scenario` を継いだクラスは、シーンの定義と権限の表を持つだけで、`next` を上書きしている所が無い（0）。渡し方が 1 つになり、`Requirements` と `ScenarioFactory` が要らなくなる。
+- 却下した案: 両方残す（D-12）。
+- 代償: Robustive-ts でできること（C2）を、1 つ落とす。
+- **測っていないもの**: inspector での使われ方（数えきれていない）。
+- 覆す条件: `Scenario` を継いだクラスに振る舞いを書いているプロダクトが、Java に移るとき。
+
+### D-32: `progress`、`currentContext`、`canAccessPage` を足す（Robustive-ts でできることを、漏らさない）
+
+- 日付: 2026-12-20
+- 決定: Robustive-ts にあって Java に無い、次の 3 つを足す。(1) `Usecase` の、1 歩だけ進める口（Robustive-ts の `progress(actor)`）。(2) `Usecase` の、今のコンテキストを読む口（`currentContext`）。(3) `Actor` の、ページを見てよいかを答える、任意の口（`canAccessPage(pageId)`）。**名前とシグネチャは、未決 15、16。決まるまで、実装しない。**
+- 理由: D-30（Robustive-ts でできることを実現する）。ユーザーの決定。
+- 却下した案: 足さない（どちらのプロダクトでも、`progress` は使われていない。`canAccessPage` は、フロントの画面の話）。
+- 代償: `Usecase` が、今のコンテキストを覚える。`Actor` のメソッドが増える。
+- **測っていないもの**: Java での使い道（まだ、使う側が無い）。
+- 覆す条件: なし。
+
+### D-33: 生成物と公開の型を、組み直す（`R` のインスタンスを無くし、ユースケースごとの 1 ファイルにまとめる）
+
+- 日付: 2026-12-20
+- 決定: 次の向きで、組み直す。**細かい形（未決 12〜17）を順に詰めてから、実装する。それまで、`main` と、未公開の版（`feature/authorization`）の型は、今のまま。**
+  - 無くすもの: `R` のインスタンス（`new R(requirements)`）、`Requirements`、`ScenarioFactory`（D-31）、コースの型（`…Courses`）、`Robustive#register`、基底クラスとしての `Robustive`。
+  - ユースケースごとの 1 ファイル（生成物）に、シーンの型（コースの中に入れ子。未決 13）、シーンと同じ名前の static な口（`Usecase` を返す。`new` を付けると、シーンの値）、名前と権限を束ねた定数を置く。
+  - 振る舞いは、置き場から引いて、`Usecase#set(delegate)` で渡す（プロダクトの `trigger` の中で）。外から来た名前で始める口は、定数の一覧から引く。
+- 理由: D-30（形は、Java で単純にできる所は単純にする）。流すものを作る道と、シーンの値を作る道が、1 本になる。部品が減る。Robustive-ts でできることは、D-31 で落とすと決めた 1 つを除いて、全部できる（`docs/decisions/D-30-robustive-ts-capabilities.md`）。
+- 却下した案: 今の形に足す（`R` のインスタンスを残す。変える量は小さいが、部品が多いまま、道が 2 本のまま）。先に試しに書いて確かめてから決める（勧めたが、ユーザーは、決めて進めるを選んだ）。
+- 代償: 公開の型、生成物、雛形、試作の、作り直し。Robustive-ts と、見た目が離れる。
+- **測っていないもの**: 案の全体を、コンパイルして流すこと（同じ名前の型と static なメソッドの共存、入れ子の型を継いでたどることだけ、小さなコードで試した）。エディタの補完の効き方。
+- 覆す条件: 実装して、書けない所、試験で差し替えられない所が出たとき。
+
+### D-34: 道のたどり方: クラス `R` の、型の入れ子でたどる。インスタンスは作らない（未決 13、17(a)）
+
+- 日付: 2026-12-20
+- 決定: 生成物のクラス `R`（インスタンスを作らない。コンストラクタは `private`）の中に、ドメインごとの interface を置き、ユースケースごとのファイルの入れ物を、継いで取り込む。シーンの record は、コースの interface の中に入れ子にする（未決 13 を、ここで決める）。コースの interface に、シーンと同じ名前の static な口を置く。
+
+  ```java
+  new R.Messaging.AssignPredictions.Basics.確認する("x")     // new あり: シーンの値
+      R.Messaging.AssignPredictions.Basics.確認する("x")     // new なし: 流すもの（Usecase）
+  ```
+
+  ```java
+  public final class R {                                                    // 生成物
+    private R() {}
+    public interface Messaging extends AssignPredictionsUsecase, ListConversationsUsecase {}   // ドメインごとに 1 行
+  }
+  public interface AssignPredictionsUsecase {                               // ユースケースごとに 1 ファイル。入れ物（名前は、仮）
+    sealed interface AssignPredictions extends Scenes {
+      sealed interface Basics extends AssignPredictions, Scenes.Basic {
+        record 確認する(String search) implements Basics {}
+        static Usecase<AssignPredictions, ResponseDirective> 確認する(String search) { … }
+      }
+    }
+  }
+  ```
+
+- 理由: 道が 1 本になる（`new` の有無で、シーンの値と、流すものを書き分ける）。`R` から、補完で、ドメインとユースケースをたどれる（Robustive-ts の探し方が残る）。ユースケースごとに、ファイルを分けられる。たどるためだけのクラス（今のコースの型）が要らない。
+- 却下した案: ユースケースの型から直にたどる（`R` が無い。ドメインとユースケースを、`R` から探せない）。インスタンスを作って、フィールドをたどる（`Requirements R = new Requirements()`。Java では、変数から型をたどれないので、道が 2 本になり、たどるためのクラスが要る。試して確かめた）。
+- 代償: ユースケースごとのファイルに、入れ物が 1 枚増える（実行時の型の名前が、その分長い）。`R` という名前の変数があると、`new` の無いほうが、コンパイルできない（Java が、変数を選ぶ）。型の名前は大文字始まりで、Robustive-ts の小文字の道とは、見た目が違う。
+- **測っていないもの**: 本物の `Usecase` を返す形で、書いて流すこと（仕組みだけの小さなコードで、6 通りの組み合わせを試した）。エディタの補完が、入れ物を通した型でも効くか。
+- 覆す条件: エディタの補完が、効かないとき。
+
+### D-35: 名前と権限を束ねた定数は、`UsecaseFactory`／`FACTORY`。シーンの値から作る口は、`create(scene)`（未決 17(b)）
+
+- 日付: 2026-12-20
+- 決定: ライブラリの `UsecaseFactory<S extends Scenes, D>`（最上位の型。今の `Robustive.UsecaseFactory` を、ここへ移す）。持つのは、ドメインの名前、ユースケースの名前、権限の関数（`Authorizer`）。生成物が、ユースケースの型の中に、定数 `FACTORY` として置く。
+
+  ```java
+  public final class UsecaseFactory<S extends Scenes, D> {
+    public static <S extends Scenes, D> UsecaseFactory<S, D> of(String domain, String usecase, Authorizer authorizer);
+    public String domain();
+    public String usecase();
+    public Usecase<S, D> create(S scene);                                             // シーンの値を持たせて、作る（今の startingWith）
+    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw); // 外から来た名前と、生の値から、作る
+  }
+
+  // 生成物
+  sealed interface AssignPredictions extends Scenes {
+    UsecaseFactory<AssignPredictions, ResponseDirective> FACTORY =
+        UsecaseFactory.of("messaging", "assignPredictions", AssignPredictionsAuthorizer::canAuthorize);
+    sealed interface Basics extends AssignPredictions, Scenes.Basic {
+      record 確認する(String search) implements Basics {}
+      static Usecase<AssignPredictions, ResponseDirective> 確認する(String search) { return FACTORY.create(new 確認する(search)); }
+    }
+  }
+  ```
+
+- 理由: `R` のインスタンス（`register`）が無くなるので、束ねる所を、ユースケースの型の中の定数に移す。型引数 `S`、`D` が付いているので、振る舞いの置き場の鍵にすると、型を合わせられる。名前は、ユーザーの決定（`UsecaseFactory` は、前に決めた名前を引き継ぐ）。
+- 却下した案: `UsecaseDefinition`／`DEFINITION`。作る口の名前: `startingWith`（今）、`usecaseFrom(scene)`、`usecaseWith(scene)`、`usecaseAt(scene)`、`createFrom(scene)`。
+- 代償: `ScenarioFactory` を持たない（D-31）。上限と時計は、ここでは持てない（定数なので。未決 17(e)）。同じ名前の二重登録は、ここでは見ない（一覧を作る所で見る。未決 17(d)）。
+- **測っていないもの**: 書いて流すこと。
+- 覆す条件: なし。
+
+### D-36: 振る舞いの置き場は、ライブラリの `DelegateMap`（未決 17(c)）
+
+- 日付: 2026-12-20
+- 決定: ライブラリに `DelegateMap` を置く。`FACTORY` を鍵にして、振る舞いの作り方（`Supplier<ScenarioDelegate<S, D>>`）を入れ、`get(usecase)` で、型の付いたまま引く。
+
+  ```java
+  DelegateMap delegateMap = DelegateMap.builder()
+      .put(R.Messaging.AssignPredictions.FACTORY, () -> new AssignPredictionsBehavior(repository))   // S、D が合わないと、コンパイルが止まる
+      .build();
+
+  // プロダクトの trigger
+  public <S extends Scenes, D> InteractResult<S, D> trigger(Usecase<S, D> usecase) {
+    return usecase.set(delegateMap.get(usecase)).interactedBy(actor);
+  }
+  ```
+
+  細かい所（裁量で決めた。変えるときは、ユーザーに知らせる）: 作ったあとは、変えられない（`builder` で作る）。同じ鍵を 2 回入れたら、投げる。`get(usecase)` は、呼ぶたびに、作り方（`Supplier`）を 1 回呼んで、返す。入っていなければ、`IllegalStateException`（ドメインとユースケースの名前を、文に出す）。入れ忘れを、起動のときに確かめる口を持つ（一覧を渡すと、足りないものを挙げて投げる。名前は、未決 17(d) の一覧の型と一緒に決める）。キャストは、この型の中の 1 か所だけ。
+- 理由: 生成物が減る（今の `R.Delegates` の record と、`switch` が要らない）。鍵で入れるので、読みやすい。試験や、フロントとバックで扱うユースケースが違うときに、一部だけ入れられる。名前は、ユーザーの決定。
+- 却下した案: 生成物の record（`R.Delegates`。入れ忘れが、コンパイルで止まる。生成物に、record と `switch` が増える。全部の部品を埋める必要がある）。
+- 代償: 入れ忘れに気づくのが、コンパイルではなく、起動のとき（確かめる口を呼んだとき）か、流したとき。
+- **測っていないもの**: 書いて流すこと。
+- 覆す条件: 入れ忘れが、起動の確かめをすり抜けて、実際に起きたとき（生成物の record に戻す）。
+- 追記（2026-12-21。ユーザーの決定。robustive-harness-ts の提案）: ライブラリは、`DelegateMap` と `builder` を出す（上のとおり）。雛形は、その上に、**全部のユースケースの作り方を、引数で受けて、`DelegateMap` を返す口**を生成する（引数が足りないと、コンパイルが止まる）。本番の組み立ては、生成物の口。試験や、一部だけ入れるときは、`builder`。どちらも使える。
+
+### D-37: 1 つのユースケースの中で、コースをまたいで、同じ名前のシーンを置けるようにする
+
+- 日付: 2026-12-21
+- 決定: コースが違えば、同じ名前のシーンを置ける（Robustive-ts でできること A3）。ライブラリは、シーンを、**コースと名前の組**で指す（名前だけで引かない）。道具と規約の側（定義の `@next` に、コースを書く書き方。振る舞いの抽象クラスの、手で書くメソッドの名前の決まり）は、robustive-harness-ts と決める。
+- 理由: ユーザーの決定。D-30（Robustive-ts でできることを、漏らさない）。D-34 で、シーンの record を、コースの interface の中に入れ子にしたので、Java の型としては、置ける。
+- 却下した案: 規約で禁じる（「ユースケースの中で、シーンの名前は 1 つ」。道具は単純なまま。robustive-harness-ts の勧め）。
+- 代償: 道具が、名前だけで引いている所（定義の `@next <名前>`、手で書くメソッドの名前、TS の behavior の表の鍵）を、直す。
+- **測っていないもの**: ライブラリの中に、名前だけでシーンを引いている所が無いか（入口の振り分けは、コースと名前の組。ほかは、実装のときに確かめる）。TS の側で、同じ名前を置いたときの動き。
+- 覆す条件: なし。
+
+### D-38: フロントの中だけのユースケースは、Java のバックエンドの一覧に載せない
+
+- 日付: 2026-12-21
+- 決定: バックエンドにシーンの型が無いユースケース（フロントだけで完結するもの）は、`FACTORY` を作らず、一覧にも載せない。名前で叩かれたら、定義に無い名前と同じく、「そのユースケースは無い」。**HTTP の答えは 404**（プロダクトの入口が、名前で引いて見つからないときに、404 にする）。雛形の `FrontendOnlyDelegate` は、要らなくなる。
+- 理由: ユーザーの決定（載せる必要が無いなら、載せない）。届かないものを、生成物に置かなくて済む。外に見える答えは、どちらでも「無い」。
+- 却下した案: 載せる（名前だけの `FACTORY` と、`FrontendOnlyDelegate`。今の雛形の動き。名前の一覧に、定義の全部が出る）。
+- 代償: Java の側の名前の一覧（`domains()`、`usecasesOf()` に当たるもの）は、バックエンドにあるものだけになる。試作の入口は、今、見つからないときに 500 になる書き方なので、404 に直す。
+- **測っていないもの**: robustive-harness-ts が、一覧を、検査で当てにしているか（訊く）。
+- 覆す条件: 一覧に、定義の全部が要る場面が出たとき。
+
+### D-39: `FACTORY` の一覧と、外から来た名前で始める口は、ライブラリの `UsecaseFactoryMap`（未決 17(d)）
+
+- 日付: 2026-12-21
+- 決定: ライブラリに `UsecaseFactoryMap<D>` を置く。生成物の `R` は、`FACTORY` を並べた定数を 1 つ持つ。
+
+  ```java
+  // 生成物の R
+  public static final UsecaseFactoryMap<ResponseDirective> FACTORIES = UsecaseFactoryMap.of(
+      Messaging.ListConversations.FACTORY, Messaging.AssignPredictions.FACTORY);
+
+  // ライブラリ
+  public final class UsecaseFactoryMap<D> {
+    @SafeVarargs public static <D> UsecaseFactoryMap<D> of(UsecaseFactory<?, D>... factories);   // 同じ名前が 2 つあれば、投げる
+    public Optional<Usecase<?, D>> usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw);   // 見つからなければ、空
+    public Set<String> domains();
+    public Set<String> usecasesOf(String domain);
+  }
+  ```
+
+  中は、`FACTORY` が持つ名前（`domain()`、`usecase()`）を鍵にした `Map`。名前で 2 回引いて、見つけた `FACTORY` に作らせる。`DelegateMap` の、入れ忘れの確かめも、これを受け取る。
+- 理由: 生成物が、並べるだけで済む（名前を、`FACTORY` を作る所と、`switch` の `case` の 2 か所に書かない）。一覧を、入れ忘れの確かめと、名前の一覧にも使える。robustive-harness-ts も、こちらが作りやすい、と返事。
+- 却下した案: 生成物に `switch` を書く（今の `R#usecaseFrom`。名前の重なりが、コンパイルで止まる。一覧は、別に要る）。
+- 代償: 名前の重なりは、コンパイルではなく、一覧を作るとき（クラスを読み込むとき）に止まる。
+- **測っていないもの**: `Usecase<?, D>` を、型引数つきの `trigger` に、キャスト無しで渡せること（Java の決まりから、通る見込み。コンパイルしていない）。
+- 名前（`UsecaseFactoryMap`、`R.FACTORIES`）: ユーザーの決定。
+- 覆す条件: なし。
+
+### D-40: 上限は、ライブラリの既定（100）を、プロダクトが 1 か所で上書きする。時計の差し替えは、無くす（未決 17(e)）
+
+- 日付: 2026-12-21
+- 決定:
+  - 振る舞いを呼ぶ回数の上限は、ライブラリが、static な設定として持つ。**既定は 100**。プロダクトは、起動のときに 1 か所で、上書きできる。
+
+    ```java
+    Robustive.setStepLimit(50);     // 起動のとき。呼ばなければ 100。1 未満は、投げる
+    Robustive.stepLimit();          // 今の値
+    ```
+
+    `Robustive` は、基底クラスではなくなり（D-33）、この設定の置き場になる（インスタンスを作らない）。値は、流し始めるとき（`interactedBy` の頭）に読む。
+  - 時計の差し替え（`InstantSource` を渡す口）は、無くす。結果の時刻は、その場で取る（Robustive-ts と同じ）。
+- 理由: ユーザーの決定。`R` のインスタンスが無くなり、渡す所が無くなる。Robustive-ts には、上限も、時計の差し替えも無い（Java で足したもの）。上限は、同期で流す Java では、輪になったときの安全網として残す。
+- 却下した案: 流す前に `Usecase` に付ける（`withClock`、`withStepLimit`）。JVM の起動の引数。生成物に埋める。上限を固定にする。上限を無くす。
+- 代償: 上限は、どこからでも変えられる 1 つの値になる（試験が変えたら、終わりに戻す。流している途中で変えると、次に流すものから効く）。既定が、試作の 1,000 から 100 に変わる（100 歩を超えるシナリオは、上書きが要る）。ライブラリの試験は、時刻そのものではなく、前後の関係（終わりが、始めより後）で確かめる形に直す。
+- **測っていないもの**: 試作と、雛形の見本で、100 歩を超えるシナリオがあるか。
+- 名前（`setStepLimit`、`stepLimit`）は、裁量で置いた。変えるなら、実装の前に。
+- 覆す条件: 試験どうしが、上限の値で影響し合って、困ったとき（流す前に付ける口を足す）。
+
+### D-41: 流れを包む引数（`recursiveWrapper`）を足す（未決 12）
+
+- 日付: 2026-12-21
+- 決定: `Usecase<S, D>` に、包む引数つきの形を足す。
+
+  ```java
+  public InteractResult<S, D> interactedBy(
+      Actor actor, Function<Supplier<InteractResult<S, D>>, InteractResult<S, D>> recursiveWrapper);
+  public CompletableFuture<InteractResult<S, D>> interactedByAsync(
+      Actor actor, Function<Supplier<InteractResult<S, D>>, InteractResult<S, D>> recursiveWrapper);
+
+  usecase.interactedBy(actor, recursive -> transaction.runWithAutoClose(where, recursive));
+  ```
+
+  - **包む範囲**: シーンを進める繰り返しと、結果を作って `complete` を呼ぶ所まで（Robustive-ts と同じ）。
+  - **包みの外**: `validateEntry`、権限の確かめ（`Authorizer` と `authorize`）、`unauthorized`。ここで終わるとき（入口が失敗した、入口が終わりのシーンを返した、権限で断られた）は、包む口を呼ばない。そのときの `complete` は、包みの外で呼ぶ。
+  - `interactedByAsync` では、包む口は、仮想スレッドの中で走る。
+  - 包む口が投げたら、そのまま出る（結果は返らない）。包む口が、渡された `recursive` を呼ばなかった、2 回呼んだ、のときの扱いは、実装のときに決めて、ここに書く。
+- 理由: Robustive-ts でできること（D2）。inspector が、トランザクションの文脈（`AsyncLocalStorage`）を、流れの間だけ用意し、開いたままなら巻き戻すのに使っている。Java では、`ScopedValue` が当たり、結び付けたスレッドの中でしか読めないので、`interactedByAsync` は、外から包めない。
+- 却下した案: 足さない（呼ぶ側が、外から包む。`interactedByAsync` で、届かない）。`validateEntry` も、包みの中に入れる（権限で断られる相手にも、文脈を用意することになる）。専用の関数型の interface を足す（JDK の型で足りる）。
+- 代償: 包みの外で終わったときの `complete` は、文脈の外で走る（`complete` の中で、文脈を当てにできない）。流れの失敗は、例外ではなく、失敗の結果で返るので、巻き戻すかどうかは、包む側が、結果か、文脈の状態を見て決める。
+- **測っていないもの**: 書いて流すこと。`ScopedValue` と組み合わせた試験。
+- 覆す条件: なし。
+
+### D-42: `progress` と `currentContext` の形（未決 15）
+
+- 日付: 2026-12-21
+- 決定: `Usecase<S, D>` に足す。Robustive-ts の動きを、そのまま写す。
+
+  ```java
+  public Context<S, D> currentContext();
+  public Context<S, D> progress(Actor actor) throws Exception;
+  ```
+
+  - `currentContext()`: 今のコンテキスト。作った直後は、始めのシーン。`progress` や `interactedBy` で進むと、進んだ先。外から来た名前で作った直後（`usecaseFrom`。まだ `validateEntry` を呼んでいない）は、`IllegalStateException`。
+  - `progress(actor)`: 1 歩だけ進めて、進んだ先のコンテキストを返す。`complete` は呼ばない。結果（`InteractResult`）は作らない。上限に数えない。失敗は、例外で出る（振る舞いが投げたものを、そのまま）。
+  - 権限は、初めの 1 歩で、表（`Authorizer`）と `authorize` を確かめる。断られたら、`unauthorized` のゴールに進む（それを返す）。ゴールが無ければ、例外 `ActorNotAuthorized`（新しい型。Robustive-ts の `ActorNotAuthorizedToInteractIn` に当たる）を投げる。`interactedBy` は、今までどおり、失敗の結果（`NotAuthorized`）を返す。
+  - 終わりのシーン（ゴールか、指示つき）で呼んだら、`IllegalStateException`。
+  - 外から来た名前で作ったとき: 初めの `progress` は、`validateEntry` を呼んで、始めのシーンを作るだけ（それを返す）。権限の確かめは、その次の 1 歩。
+  - `progress` のあとに `interactedBy` を呼ぶと、今のコンテキストから、続きを流す。表の確かめは、まだ進んでいないときだけ（Robustive-ts と同じ）。
+- 理由: Robustive-ts でできること（D3）。D-32。
+- 却下した案: `currentContext()` を `Optional` で返す（いつも外す手間が付く）。`progress` も、失敗を結果で返す（結果の型は、流しきったときのもの）。
+- 代償: `Usecase` が、今のコンテキストと、進んだかどうかを覚える（1 つの `Usecase` を、2 つのスレッドから進めない）。例外の型が 1 つ増える。外から来た名前で作ったときの 1 歩めは、Java だけの段。
+- **測っていないもの**: 使う側が、まだ無い（どちらのプロダクトでも、`progress` は使われていない）。
+- 覆す条件: 使う側が出て、形が合わないとき。
+
+### D-43: `Actor#canAccessPage` の形（未決 16）
+
+- 日付: 2026-12-21
+- 決定: `Actor` に、既定の実装つきで足す。既定は、`false`（見せない）。
+
+  ```java
+  public interface Actor {
+    Enum<?> kind();
+    default boolean canAccessPage(String pageId) { return false; }
+  }
+  ```
+
+  ライブラリは、このメソッドを呼ばない（呼ぶのは、プロダクトの画面の側。遷移の前に確かめる）。実装が要るメソッドは `kind()` だけなので、仮のアクターは、`Actor actor = () -> ActorKind.member;` と書ける（試験用の型は、ライブラリに置かない）。
+- 理由: Robustive-ts でできること（E6）。D-32。書き忘れたときに、閉じている側に倒す。
+- 却下した案: 既定 `true`。既定を置かない（画面の無いプロダクトでも、書かされる。仮のアクターを 1 行で書けない）。
+- 代償: 引数は `String`（プロダクトのページの型は、ライブラリが知らない）。Robustive-ts は、任意のメソッド（無ければ、呼べない）で、Java は、いつも呼べて `false`。
+- **測っていないもの**: Java での使い道（Java のフロントエンドは、まだ無い）。
+- 覆す条件: なし。
+
+### D-44: 振る舞いのメソッドから、`scenario` の引数を外す。実行の id は、`Usecase.currentId()` で読む（未決 17(f)）
+
+- 日付: 2026-12-21
+- 決定:
+  - `ScenarioDelegate<S, D>` のメソッドから、最後の引数 `Scenario<S, D> scenario` を外す。
+
+    ```java
+    Context<S, D> next(Context<S, D> to, Actor actor) throws Exception;
+    Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw) throws Exception;
+    Context<S, D> unauthorized(Actor actor, String course, String sceneName) throws Exception;
+    ```
+
+    `authorize`、`complete` は、今のまま。`ScenarioDelegateWrapper` も、同じ並びに直す。
+  - `Scenario` は、公開の型ではなくす（ライブラリの中だけのものにするか、無くすかは、実装の中身）。
+  - 実行の id は、流れている間だけ読める値として、ライブラリが用意する。
+
+    ```java
+    String id = Usecase.currentId();     // 振る舞いの中。流れの外で呼ぶと、IllegalStateException
+    ```
+
+    ライブラリが、`interactedBy`、`interactedByAsync`（仮想スレッドの中）、`progress` で、`ScopedValue` に結び付ける。`validateEntry`、`authorize`、`unauthorized`、`next`、`complete` のどれからも読める。
+- 理由: ユーザーの決定。D-30（形は、単純に）。次のシーンは `Context.just(new …)` で作れるので、振る舞いは `scenario` を要さない。実物では、`scenario.domain()` と `scenario.usecase()`（雛形の抽象クラスが、誤りの文に入れる。生成物が、定数として知っている）しか使われていない。Robustive-ts でできること（`scenario.id`）は、`Usecase.currentId()` で残す。
+- 却下した案: 残す（Robustive-ts と、引数の並びが同じ）。外すだけで、id を読む口は、要るときに足す。振る舞いを作るときに渡す（`DelegateMap` の `Supplier` を `Function` に変える。id を使わない振る舞いも、引数を受ける）。プロダクトが、`trigger` で用意する（`interactedByAsync` で、`validateEntry` と `unauthorized` に届かない）。
+- 代償: 振る舞いが、自分で別のスレッドを起こすと、そこでは読めない。雛形の抽象クラス、試作と雛形の振る舞いの全部を、直す。Robustive-ts と、引数の数が違う。
+- **測っていないもの**: 書いて流すこと。
+- 覆す条件: なし。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -398,8 +686,12 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 9. `kind` と、権限の表の置き場 → D-22。
 - [x] 10. `Actor#isAuthorizedTo` を消すか → D-23（消す）。
 - [x] 11. 足す口の名前とシグネチャ → D-25。
-- [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
-- [ ] 13. シーンの record を、コースの interface の中に入れ子にするか（`new AssignPredictions.Basics.シーン(…)`。今は `new AssignPredictions.シーン(…)`）。Java で書けることは、小さなコードで確かめた。生成物の形なので、robustive-harness-ts と一緒に決める。急がない（ユーザー、2026-12-20）。
+- [x] 12. `interactedBy(actor, recursiveWrapper)` を足すか → D-41（足す）。
+- [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
+- [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
+- [x] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧 → D-39（済み）。(e) 上限と時計の置き場 → D-40（済み）。(f) `Scenario` を残すか → D-44（済み。引数から外す）。
+- [x] 15. `progress` と `currentContext` の形 → D-42。
+- [x] 16. `Actor#canAccessPage` の形 → D-43。
 
 ---
 
