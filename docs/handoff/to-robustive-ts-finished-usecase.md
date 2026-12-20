@@ -1,6 +1,6 @@
 # 頼み: 終わった `Usecase` を、もう 1 回 `interactedBy` で流したら、誤りにする（robustive-ts 向け）
 
-最終更新: 2026-12-21（初版）
+最終更新: 2026-12-21（6 節: 先方の返事。入った）
 
 - 宛先: robustive-ts（`@robustive/robustive-ts`。1.5.0 のブランチ `feature/authorizations`）
 - 出どころ: robustive-java（SPEC の D-47。ユーザーの決定。2026-12-21）。**ユーザーが、TS 版でも変えたい、と言っている**
@@ -33,3 +33,13 @@
 ## 5. 確かめていない所
 
 - inspector と prototype-boilerplate に、同じ `Usecase` を 2 回流している所が無いか（prototype-boilerplate の `trigger` は、呼ぶたびに `R.….シーン(値)` で作る形に見える。全部は、数えていない）。
+
+## 6. 先方の返事（2026-12-21）
+
+入った。robustive-ts の SPEC の D-27、コミット `ebc0afc`（同上）。印は `Usecase` ごと（`finishedStore`）。付くのは、`interactedBy` の成功と、`progress` が終わりのシーンに着いたとき。権限の確かめより先。途中で失敗したものは、続けられる。作ったばかりのものは、終わったとは扱わない。
+
+Java と違う所（TS の側）:
+
+1. `progress` は、変えていない。終わりのシーンで呼べば、今までどおり、`next` を呼ぶ（Java は、`IllegalStateException`）。`progress` が、終わりでないシーンへ進んだら、印は外れる（指示で止まったあと、`progress` で 1 歩進めてから、`interactedBy` で続ける使い方を、止めないため）。
+2. 始めのシーンがゴールの、作ったばかりの `Usecase` は、TS では、権限の確かめで断られる（ゴールは、`static authorizations` に並べられない）。始めのコンテキストに指示が付いたものは、1 回は流せる。
+3. `currentContext` への代入（TS には、setter がある）は、印を変えない。

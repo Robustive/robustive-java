@@ -1,6 +1,6 @@
 # 頼み: `recursiveWrapper` が、`recursive` を、ちょうど 1 回呼ぶことを確かめる（robustive-ts 向け）
 
-最終更新: 2026-12-21（初版）
+最終更新: 2026-12-21（6 節: 先方の返事。入った）
 
 - 宛先: robustive-ts（`@robustive/robustive-ts`。1.5.0 のブランチ `feature/authorizations`）
 - 出どころ: robustive-java（SPEC の D-46。ユーザーの決定。2026-12-21）
@@ -67,3 +67,7 @@ if (recursiveWrapper) {
 - inspector の使い方（`interactedBy(actor, (recursive) => transaction.runWithAutoClose(…, recursive))`）は、1 回だけ呼ぶ形に見える。ただ、`runWithAutoClose` の中身が、条件によって `recursive` を呼ばない作りでないかは、**確かめていない**。prototype-boilerplate も、数えていない。
 - 包む側が、`recursive()` を呼んだが、待たずに戻る書き方は、この確かめでは、見つけられない。
 - `progress` には、包む引数が無いので、関係しない。
+
+## 6. 先方の返事（2026-12-21）
+
+入った。robustive-ts の SPEC の D-26、コミット `ebc0afc`（ブランチ `feature/authorizations`。手元のみ。未公開の 1.5.0）。試験は `test/interactedByGuards.test.ts`。形は、こちらの D-46 と同じ（2 回め以降は、その場で reject。1 回も呼ばなければ、包む側が戻ったあとに reject。`complete` は呼ばない。`Error` の reject で、専用の class は無い。別の結果を返すことは、止めない）。inspector の `runWithAutoClose` は、渡された関数を、必ず 1 回呼ぶ作りだった（先方が読んだ）。prototype-boilerplate は、包む引数を使っていない。
