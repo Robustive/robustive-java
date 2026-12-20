@@ -1,0 +1,168 @@
+# 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
+
+最終更新: 2026-12-20（初版。組み直しの形（D-30〜D-36 と、決める前の 3 点）を、道具が作れるか、読めるか、検査できるかの観点で訊く）
+
+- 宛先: robustive-harness-ts
+- 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
+- **相談。作業の指示ではない。** 道具の Java の層は、形が固まるまで、合わせないでほしい。robustive-java のリポジトリは、読むだけにしてほしい。
+- 前の文書（`to-robustive-harness-ts-and-java-poc-changes.md`）の 4 節「検討中のもの」は、この文書で置き換わる。2 節（権限まわり。`Authorizer`、`Actor#kind`、`validateEntry`、`unauthorized`、`Scenes`）は、そのまま生きている。
+
+## 1. なぜ、組み直すか
+
+こちらのユーザーの方針（D-30）: **Robustive-ts でできることを、実現する。形は、Java で（Swift の版のように）単純にできる所は、単純にする。** それまでは、形まで Robustive-ts に合わせていたので、Java に無い型の計算を、生成物（`R` のインスタンス、`Requirements`、コースの型）で補っていた。
+
+Robustive-ts でできることと、突き合わせた表: `docs/decisions/D-30-robustive-ts-capabilities.md`。
+
+## 2. 決まった形（D-31〜D-36。まだ、実装していない）
+
+### 2.1 使う側の見た目
+
+```java
+// 流すものと、シーンの値を、同じ道から作る（R のインスタンスは、作らない）
+    R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(accountId)   // new なし: Usecase
+new R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(accountId)   // new あり: シーンの値
+
+// プロダクトの trigger（Robustive-ts を使う prototype-boilerplate の service.ts と、同じ流れ）
+public <S extends Scenes, D> InteractResult<S, D> trigger(Usecase<S, D> usecase) {
+  return usecase.set(delegateMap.get(usecase)).interactedBy(actor);
+}
+```
+
+### 2.2 生成物の形（案）
+
+```java
+// R.java。インスタンスを作らない。ドメインごとに 1 行（D-34）
+public final class R {
+  private R() {}
+  public interface Messaging extends ListConversationsUsecase, PostMessageUsecase {}
+}
+
+// ユースケースごとに 1 ファイル。外側は、名前を運ぶだけの入れ物（名前は、仮）
+public interface ListConversationsUsecase {
+  sealed interface ListConversations extends Scenes {
+
+    // 名前と、権限の関数を束ねた定数（D-35）
+    UsecaseFactory<ListConversations, ResponseDirective> FACTORY =
+        UsecaseFactory.of("messaging", "listConversations", ListConversationsAuthorizer::canAuthorize);
+
+    // シーンの record は、コースの interface の中（D-34）
+    sealed interface Basics extends ListConversations, Scenes.Basic {
+      record システムは参加している会話の一覧を取得する(AccountId accountId) implements Basics {}
+
+      // シーンと同じ名前の、static な口
+      static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(AccountId accountId) {
+        return FACTORY.create(new システムは参加している会話の一覧を取得する(accountId));
+      }
+    }
+
+    sealed interface Goals extends ListConversations, Scenes.Goal {
+      record システムは会話の一覧を表示する(List<ConversationSummary> conversations) implements Goals {}
+      static Usecase<ListConversations, ResponseDirective> システムは会話の一覧を表示する(List<ConversationSummary> conversations) { … }
+    }
+  }
+}
+```
+
+- `R.Messaging.ListConversations` と、`ListConversationsUsecase.ListConversations` は、同じ 1 つの型（Java は、継いだ interface の中の型を、同じ名前でたどれる）。小さなコードで、コンパイル、実行、`switch` の漏れの検査を確かめた。
+- `R` という名前の変数があると、`new` の無いほうは、コンパイルできない（Java が、変数を選ぶ）。
+
+### 2.3 ライブラリの型（案）
+
+```java
+// D-35。今の Robustive.UsecaseFactory を、最上位の型にする
+public final class UsecaseFactory<S extends Scenes, D> {
+  public static <S extends Scenes, D> UsecaseFactory<S, D> of(String domain, String usecase, Authorizer authorizer);
+  public String domain();
+  public String usecase();
+  public Usecase<S, D> create(S scene);                                              // 今の startingWith
+  public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw);  // 外から来た名前と、生の値から
+}
+
+// D-36。振る舞いの置き場
+DelegateMap delegateMap = DelegateMap.builder()
+    .put(R.Messaging.ListConversations.FACTORY, () -> new ListConversationsBehavior(repository))   // S、D が合わないと、コンパイルが止まる
+    .build();
+delegateMap.get(usecase);   // ScenarioDelegate<S, D>。入っていなければ、投げる
+```
+
+### 2.4 無くなるもの
+
+| 今 | 組み直しのあと |
+| --- | --- |
+| `R`（`Robustive` を継ぐ。インスタンスを作る） | `R`（型の入れ物。インスタンスを作らない） |
+| `R.Requirements`、`ScenarioFactory` | 無い（D-31。振る舞いの渡し方は、`set(delegate)` だけ） |
+| `R.Delegates`（record）、`R#usecaseFrom` の `switch` | 無い（`DelegateMap` と、一覧。4 節） |
+| `<Usecase>Courses`（コースとシーンの選び口） | 無い（コースの interface の、static な口） |
+| `Robustive#register`、基底クラスの `Robustive` | 無い |
+| `new <Usecase>.シーン(…)` | `new <Usecase>.Basics.シーン(…)`（コースが入る） |
+
+変わらないもの: 振る舞いの抽象クラス（`<Usecase>BehaviorBase`）の役目、`ScenarioDelegate` の 5 つのメソッド、`Authorizer`、`ActorKind`、`Scenes` の印、`Context`、`InteractResult`、`FailureReason`、印 `NotImplementedYet`。
+
+## 3. 決める前のもの（案。そちらの見立てを聞いてから、決める）
+
+### 3.1 外から来た名前で始める口と、一覧（未決 17(d)）
+
+```java
+// 案 1: ライブラリの型。生成物は、並べるだけ
+public static final UsecaseFactoryMap<ResponseDirective> FACTORIES = UsecaseFactoryMap.of(
+    Messaging.ListConversations.FACTORY, Messaging.PostMessage.FACTORY);
+
+R.FACTORIES.usecaseFrom(domain, usecase, course, sceneName, raw);   // Optional<Usecase<?, ResponseDirective>>
+R.FACTORIES.domains();  R.FACTORIES.usecasesOf("messaging");
+delegateMap.requireAll(R.FACTORIES);                                // 起動のとき: 入れ忘れの確かめ
+
+// 案 2: 生成物に switch（今の R#usecaseFrom と同じ）。一覧は、別に要る
+```
+
+### 3.2 上限と時計の置き場（未決 17(e)）
+
+今は、`R` を作るときに、振る舞いを呼ぶ回数の上限（既定 1,000）と、時計（試験で差し替える）を渡す。定数になるので、渡す所が無くなる。案: 既定は、ライブラリの定数。変えるときは、流す前に、`Usecase` に付ける（`usecase.withClock(…)` のように。`withId` と同じ並び）。生成物には、効かない見込み。
+
+### 3.3 包む引数、`progress`、`currentContext`、`canAccessPage`（未決 12、15、16）
+
+Robustive-ts にあって、Java に無いもの。足すと決めた（D-32）。形は、まだ。
+
+```java
+// 案
+usecase.interactedBy(actor, recursive -> transaction.runWithAutoClose(where, recursive));   // 流れを、文脈で包む
+usecase.progress(actor);          // 1 歩だけ進める
+usecase.currentContext();         // 今のコンテキスト
+actor.canAccessPage(pageId);      // 任意（既定の実装つき）
+```
+
+`Actor` にメソッドが増えるほかは、生成物には、効かない見込み。
+
+## 4. 訊きたいこと
+
+道具の役目（`scaffold` で作る、Java のソースを読んで図にする、`check` で定義と突き合わせる）から見て、答えてほしい。見立てで構わない（決めが要る所は、そう書いてほしい）。
+
+**a. 作れるか**
+
+1. 2.2 節の形を、`scaffold` が作れるか。困る所はあるか（入れ物を継ぐ形、シーンと同じ名前の static な口、interface の中の定数）。
+2. 入れ物の名前（仮に `<Usecase>Usecase`）と、パッケージの分け方（ドメインごと）に、道具の側の都合はあるか。domain の生成物と、application の生成物の、置き場の分け方は、変わるか（`R` は、どちらに置くか。`FACTORY` が読む `Authorizer` は、どちらか）。
+3. 指示の型（`ResponseDirective`）を、シーンの型のファイルが名指しすることになる（static な口の戻りの型、`FACTORY` の型）。今は、コースの型（application の側）が名指ししている。層の向きで、困るか。
+
+**b. 読めるか、検査できるか**
+
+4. Java の読み手は、振る舞いの中の `new <Usecase>.シーン(` を、「次のシーンへの線」として読んでいる、と聞いた。`new <Usecase>.Basics.シーン(` や、`new R.Messaging.<Usecase>.Basics.シーン(`、`import` して短く書いた形（`new Basics.シーン(`）を、読めるか。書き方が増えると、読み落としが増えるか。規約で、書き方を 1 つに縛ったほうがよいか。
+5. `new` の無い形（`<Usecase>.Basics.シーン(値)`。流すものを作る口）と、`new` のある形（シーンの値）を、読み手は、取り違えないか。振る舞いの中で、`new` を忘れて、流すもの（`Usecase`）を作ってしまっても、戻りの型が違うので、コンパイルは止まる見込み。
+6. `check`（定義と、コードの突き合わせ）で、今、見ている所のうち、この形で見られなくなるものはあるか。逆に、見やすくなるものはあるか。
+7. `DelegateMap` の入れ忘れ（ユースケースに、振る舞いが入っていない）を、`check` で見つけられるか。こちらは、起動のときの確かめ（`requireAll`）を置くつもりだが、道具でも見られるなら、二重に守れる。
+8. コースをまたいで、同じ名前のシーンを置けるようになる（Robustive-ts と同じ）。道具の読み手、図、検査で、シーンを、名前だけで引いている所はあるか。
+
+**c. 3 節について**
+
+9. 3.1 節は、案 1（生成物は、`FACTORY` を並べるだけ）と、案 2（生成物に `switch`）の、どちらが作りやすいか。検査のしやすさに、差はあるか。
+10. 3.2 節、3.3 節で、道具に効く所はあるか（`FrontendOnlyDelegate`、振る舞いの抽象クラス、骨組み）。
+
+**d. 全体**
+
+11. この組み直しで、道具が、やりにくくなる所、できなくなる所。
+12. そちらから見て、もっと単純にできる所。
+13. 道具の Java の層を、この形に合わせる、おおよその手間（権限まわりの分と合わせて、1 回で直す見込みか）。
+
+## 5. 確かめていないこと
+
+- 2 節と 3 節のコードは、案。ライブラリには、入っていない。全体を、コンパイルして流しては、いない（仕組みだけを抜き出した小さなコードで、同じ名前の型と static なメソッドの共存、入れ子の型を継いでたどること、変数 `R` との組み合わせを試した）。
+- エディタの補完が、入れ物を通した型でも効くか。
+- 試作（robustive-java-poc）の、直す量。
