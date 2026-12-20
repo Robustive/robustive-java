@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-20（未決 12、13 を足した: `interactedBy` の包む引数、シーンの型をコースの中に入れ子にする形）
+最終更新: 2026-12-20（D-29: シーンの印の名前を `Scene` → `Scenes` に変える）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -371,6 +371,16 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 却下した案: `String kind()`（Robustive-ts と同じ型。打ち間違いを、型で止められない）。`Actor<K extends Enum<K>>`（型の引数が、`ScenarioDelegate` などに広がる。D-16 で見送ったのと、同じ種類）。足さない（種別を取る口を、雛形が、別に約束として置く）。
 - 代償: `Actor` を実装する全部（試験の仮のアクターも）が、種別を返すことになる。`Actor` として受けた所では、キャストか `instanceof` が 1 回要る。Robustive-ts の `kind`（文字）とは、型が違う。
 - **測っていないもの**: robustive-harness-ts の側の、生成物の形（先方のユーザーの決めは、まだ、と聞いた）。
+- 覆す条件: なし。
+
+### D-29: シーンの印の名前を、`Scene` → `Scenes` に変える
+
+- 日付: 2026-12-20
+- 決定: ライブラリの印 `Scene` を `Scenes` に変える（コースの印は `Scenes.Basic`、`Scenes.Alternative`、`Scenes.Goal`。`Scenes.nameOf(…)`、`Scenes.courseOf(…)`。型引数は `S extends Scenes`）。仕組みは、変えない。1 つのシーンを指す名前（`Context#scene()`、`SceneNotFound`、`NoSuchScene`、引数の `sceneName`）は、そのまま。
+- 理由: ユースケースの型（`sealed interface AssignPredictions`）は、TS で言う Union Type（`Basics | Alternatives | Goals`）で、「シーンの、どれか」。それが `Scene` を継ぎ、コースも `Scene.Basic` を継ぐと、シーンの中にシーンがあるように読める。Robustive-ts は、同じものを `Scenes<D, U>` と呼ぶ（名前が揃う）。
+- 却下した案: 今のまま（`Scene`）。まとまりを `Scenario`、葉を `Scene` と分ける（`Scenario` は、振る舞いを持つクラスの名前で、使っている。record は、まとまりの印の一種に必ずなるので、葉の印は、型の検査に何も足さない）。
+- 代償: 公開の型の名前（雛形との約束）が変わる。雛形の生成物と、試作の `Scene` を、全部直す。
+- **測っていないもの**: 雛形と試作の、直す量。
 - 覆す条件: なし。
 
 ## 5. 未決事項

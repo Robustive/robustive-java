@@ -1,6 +1,6 @@
 # robustive-java の変更点のまとめ（robustive-harness-ts、robustive-java-poc 向け）
 
-最終更新: 2026-12-20（初版。`main` の形から、未公開の版（`feature/authorization`）までの変更点と、検討中の 2 件）
+最終更新: 2026-12-20（2.6 節: シーンの印の名前を `Scene` → `Scenes` に変える（D-29）を足した）
 
 - 宛先: robustive-harness-ts（雛形を作る側）、robustive-java-poc（試作。使う側）
 - 正: `docs/SPEC.md` の D-21〜D-28、5 節の未決 12、13。食い違ったら、SPEC が正。
@@ -92,6 +92,22 @@ default void complete(InteractResult<S, D> result);                             
 | 表の置き場 | `Scenario` の `static authorizations`。ライブラリが引く | 生成物が持ち、確かめる関数（`Authorizer`）を `register` に渡す。ライブラリは、表の形を知らない |
 | 権限が無く、行き先も無い | 投げる。`complete` を呼ばない | `Failure(NotAuthorized)` を返す。`complete` を呼ぶ |
 | 外から来た値で始める | 値をそのまま入れて、シーンを作る | `validateEntry` が、値を確かめて、シーンを作る。終わりのシーンを返したら、権限を確かめずに終える |
+
+### 2.6 シーンの印の名前: `Scene` → `Scenes`（D-29）
+
+```java
+// 前
+public sealed interface ListConversations extends Scene {
+  sealed interface Basics extends ListConversations, Scene.Basic {}
+// 変更
+public sealed interface ListConversations extends Scenes {
+  sealed interface Basics extends ListConversations, Scenes.Basic {}
+```
+
+- 変わるのは、名前だけ: `Scenes`、`Scenes.Basic`、`Scenes.Alternative`、`Scenes.Goal`、`Scenes.nameOf(…)`、`Scenes.courseOf(…)`、型引数の `S extends Scenes`。
+- 変わらない: 1 つのシーンを指す名前（`Context#scene()`、`SceneNotFound`、`FailureReason.NoSuchScene`、引数の `sceneName`）。
+- わけ: ユースケースの型は、「シーンの、どれか」（TS の Union Type）。Robustive-ts の `Scenes<D, U>` と、名前を揃える。
+- 効く所: 雛形の生成物と、試作の、`Scene` を書いている所の全部（`import`、`extends Scene`、`Scene.Basic` など、`Scene.nameOf`）。
 
 ## 3. それぞれに効く所
 
