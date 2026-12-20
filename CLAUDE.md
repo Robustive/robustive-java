@@ -56,7 +56,7 @@ Robustive の Java の実行の仕組み（JDK だけに依る、小さなライ
 - **公開の型の名前と、シグネチャは、robustive-harness-ts の雛形との約束。** 変えると、雛形がコンパイルできなくなる。変えるときは、決める前にユーザーに知らせ、`docs/handoff/to-robustive-harness-ts.md` を同じターンで直す。
 - 試験の中の見本（`sample/`）に、プロダクトの名前を入れない。
 - JDK は、Gradle に取らせない（`org.gradle.java.installations.auto-download=false`）。
-- 型の名前と流れは、Robustive-ts 1.2.0（`../robustive-ts`）と揃える。変えている所は、仕様の文書の 5 節だけ。ほかに食い違いを見つけたら、ユーザーに確かめる。
+- **Robustive-ts（`../robustive-ts`）でできることを、実現する。形は、Java で単純にできる所は、単純にする**（SPEC の D-30）。Robustive-ts でできることを落とす案は、落とすと明記して、ユーザーに確かめる。変えている所は、仕様の文書の 5 節に書く。
 
 ## 用語
 
