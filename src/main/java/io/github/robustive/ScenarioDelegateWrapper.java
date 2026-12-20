@@ -15,7 +15,7 @@ import java.util.Objects;
  * 回し忘れた形になる。この型は、{@link ScenarioDelegate} の全部のメソッドを、中へ回す。
  *
  * <pre>{@code
- * final class CompletionRecorder<S extends Scene, D> extends ScenarioDelegateWrapper<S, D> {
+ * final class CompletionRecorder<S extends Scenes, D> extends ScenarioDelegateWrapper<S, D> {
  *   CompletionRecorder(ScenarioDelegate<S, D> wrapped) {
  *     super(wrapped);
  *   }
@@ -27,7 +27,7 @@ import java.util.Objects;
  *   }
  * }
  *
- * static <S extends Scene, D> ScenarioDelegate<S, D> wrap(ScenarioDelegate<S, D> inner) {
+ * static <S extends Scenes, D> ScenarioDelegate<S, D> wrap(ScenarioDelegate<S, D> inner) {
  *   return new CompletionRecorder<>(inner);
  * }
  *
@@ -42,7 +42,7 @@ import java.util.Objects;
  * @param <S> ユースケースのシーンの型
  * @param <D> 指示の型
  */
-public abstract class ScenarioDelegateWrapper<S extends Scene, D>
+public abstract class ScenarioDelegateWrapper<S extends Scenes, D>
     implements ScenarioDelegate<S, D> {
 
   private final ScenarioDelegate<S, D> wrapped;

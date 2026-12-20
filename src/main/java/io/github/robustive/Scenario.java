@@ -29,7 +29,7 @@ import java.util.Objects;
  * @param <S> ユースケースのシーンの型
  * @param <D> 指示の型
  */
-public class Scenario<S extends Scene, D> {
+public class Scenario<S extends Scenes, D> {
 
   private final String domain;
   private final String usecase;

@@ -28,8 +28,9 @@
  * R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(behavior).interactedBy(actor);
  * }</pre>
  *
- * <p>シーンは、生成の sealed interface と record。{@link io.github.robustive.Scene} と、コースの印（{@link
- * io.github.robustive.Scene.Basic} など）を継ぐ。
+ * <p>シーンは、生成の sealed interface と record。ユースケースの sealed interface が、シーンの印 {@link io.github.robustive.Scenes}
+ * （ユースケースのシーンの、どれか。Robustive-ts の {@code Scenes} に当たる）を、コースの sealed interface が、コースの印（{@link
+ * io.github.robustive.Scenes.Basic} など）を継ぐ。
  *
  * <p>振る舞いは、止めて待つ形（同期）で書く（振る舞いが、非同期の型に染まらないように）。非同期の型を使うのは、{@link
  * io.github.robustive.Usecase#interactedByAsync}（仮想スレッドで流す）の返り値だけ。

@@ -3,7 +3,7 @@ package example;
 import io.github.robustive.InteractResult;
 import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.ScenarioDelegateWrapper;
-import io.github.robustive.Scene;
+import io.github.robustive.Scenes;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -16,7 +16,7 @@ public final class CompletionRecorder {
   private CompletionRecorder() {}
 
   /** {@code complete} だけ上書きした包み */
-  static final class Wrapper<S extends Scene, D> extends ScenarioDelegateWrapper<S, D> {
+  static final class Wrapper<S extends Scenes, D> extends ScenarioDelegateWrapper<S, D> {
     private final Consumer<? super InteractResult<?, ?>> onComplete;
 
     Wrapper(ScenarioDelegate<S, D> wrapped, Consumer<? super InteractResult<?, ?>> onComplete) {
@@ -35,7 +35,7 @@ public final class CompletionRecorder {
    * 1 つの委譲を包む（型の引数つき。シーンと指示の型は、包む前のまま）。生成物の {@code R.Delegates} の {@code Supplier} の中で呼ぶ
    * （{@code () -> wrap(new 振る舞い(), onComplete)}）
    */
-  public static <S extends Scene, D> ScenarioDelegate<S, D> wrap(
+  public static <S extends Scenes, D> ScenarioDelegate<S, D> wrap(
       ScenarioDelegate<S, D> inner, Consumer<? super InteractResult<?, ?>> onComplete) {
     return new Wrapper<>(inner, onComplete);
   }

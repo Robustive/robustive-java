@@ -82,7 +82,7 @@ public abstract class Robustive {
    * @throws IllegalArgumentException ドメインか、ユースケースの名前が空
    * @throws IllegalStateException 同じドメインとユースケースを、2 回登録した
    */
-  protected final <S extends Scene, D> UsecaseFactory<S, D> register(
+  protected final <S extends Scenes, D> UsecaseFactory<S, D> register(
       String domain, String usecase, ScenarioFactory<S, D> scenarioFactory, Authorizer authorizer) {
     Objects.requireNonNull(domain, "domain");
     Objects.requireNonNull(usecase, "usecase");
@@ -128,7 +128,7 @@ public abstract class Robustive {
    * @param <S> ユースケースのシーンの型
    * @param <D> 指示の型
    */
-  public static final class UsecaseFactory<S extends Scene, D> {
+  public static final class UsecaseFactory<S extends Scenes, D> {
 
     private final String domain;
     private final String usecase;

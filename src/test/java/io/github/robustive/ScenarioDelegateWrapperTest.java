@@ -37,14 +37,14 @@ class ScenarioDelegateWrapperTest {
   private final SampleActor.SignedIn actor = new SampleActor.SignedIn(ME);
 
   /** 何も上書きしない包み */
-  private static final class Plain<S extends Scene, D> extends ScenarioDelegateWrapper<S, D> {
+  private static final class Plain<S extends Scenes, D> extends ScenarioDelegateWrapper<S, D> {
     Plain(ScenarioDelegate<S, D> wrapped) {
       super(wrapped);
     }
   }
 
   /** {@code complete} だけ上書きし、中を呼んだあとに、記録する包み */
-  private static final class RecordingCompletion<S extends Scene, D>
+  private static final class RecordingCompletion<S extends Scenes, D>
       extends ScenarioDelegateWrapper<S, D> {
     private final List<String> log;
 
@@ -210,7 +210,7 @@ class ScenarioDelegateWrapperTest {
   }
 
   /** 型の引数つきの包み方（{@code R.Delegates} の {@code Supplier} を包むときに使う） */
-  private static <S extends Scene, D> ScenarioDelegate<S, D> wrap(
+  private static <S extends Scenes, D> ScenarioDelegate<S, D> wrap(
       ScenarioDelegate<S, D> inner, List<String> log) {
     return new RecordingCompletion<>(inner, log);
   }

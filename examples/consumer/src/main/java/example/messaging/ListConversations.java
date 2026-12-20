@@ -1,17 +1,17 @@
 // 利用側の見本（生成物の形に揃えて、手で書いたもの）
 package example.messaging;
 
-import io.github.robustive.Scene;
+import io.github.robustive.Scenes;
 import java.util.List;
 
 /** usecase: 会話の一覧を見る（messaging.listConversations） */
-public sealed interface ListConversations extends Scene {
+public sealed interface ListConversations extends Scenes {
 
   /** basics のシーン */
-  sealed interface Basics extends ListConversations, Scene.Basic {}
+  sealed interface Basics extends ListConversations, Scenes.Basic {}
 
   /** goals のシーン */
-  sealed interface Goals extends ListConversations, Scene.Goal {}
+  sealed interface Goals extends ListConversations, Scenes.Goal {}
 
   record ユーザは会話の一覧を開く() implements Basics {}
 

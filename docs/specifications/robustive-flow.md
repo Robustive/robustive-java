@@ -1,9 +1,9 @@
 # Robustive-ts と同じ流れ（`R.…シーン().interactedBy(actor)`）
 
-最終更新: 2026-12-19（1 節と 3 節: 見本で、表が許していない種別の人の行き先を、新しいゴール「権限が無い場合_システムはエラー画面を表示する」（403）にした）
+最終更新: 2026-12-20（シーンの印の名前を `Scene` から `Scenes` に変えた（型の表、コードの抜粋、5 節）。仕組みは変えていない。D-29）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
-- もとの決定: [SPEC.md](../SPEC.md) の D-12。権限まわりは D-21〜D-28
+- もとの決定: [SPEC.md](../SPEC.md) の D-12。権限まわりは D-21〜D-28。シーンの印の名前は D-29
 - 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)
 - 手本: Robustive-ts 1.2.0 の `src/usecase.ts`、`src/actor.ts`、`README.md`。権限まわりは Robustive-ts 1.5.0（未公開。先方のブランチ `feature/authorizations`。こちらでは、コードを当てて流していない。7 節）
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -61,6 +61,7 @@ R.usecaseFrom(...).orElseThrow().interactedBy(guest);
 | `Scenario` | `Scenario<S, D>` | 振る舞いを持つ側。`next`、`validateEntry`、`authorize`、`unauthorized`、`complete`、`just`、`withDirective` |
 | `IScenarioDelegate` | `ScenarioDelegate<S, D>` | 委譲。`next`（要る）、`validateEntry`、`authorize`、`unauthorized`、`complete`（任意）。`validateEntry` は Java だけ |
 | `InteractResult` | `InteractResult<S, D>`（`Success`、`Failure`） | 結果。`Success#unauthorized()`（Robustive-ts 1.5.0 の `unauthorized: true`） |
+| `Scenes`（コースごとの、シーンの定義の型。プロダクトは、`Scenes<D, U>` のような別名で引くことが多い） | `Scenes`（印。`Scenes.Basic`、`Scenes.Alternative`、`Scenes.Goal`） | シーンの印（ユースケースのシーンの、どれか）。生成したユースケースの sealed interface が継ぎ、コースの sealed interface が、コースの印を継ぐ。`Scenes.nameOf`、`Scenes.courseOf`。型引数は `S extends Scenes`（D-29。前は `Scene`） |
 | `Context` | `Context<S, D>` | シーンと指示（今のまま） |
 | `Courses` | `Course` | 今のまま |
 | `IActor` | `Actor` | アクター。`Enum<?> kind()` だけを持つ（Robustive-ts 1.5.0 の `IActor` の `readonly kind` は文字。Java は enum。D-28） |
@@ -73,10 +74,10 @@ R.usecaseFrom(...).orElseThrow().interactedBy(guest);
 
 無くなる名前: `Choreography`（→ `ScenarioDelegate`）、`Result`（→ `InteractResult`）、`Completion`（→ `ScenarioDelegate#complete`）、`Start`（→ `Usecase` の中に畳む。公開しない）、今の `Usecase`（名前の組の record。→ 新しい `Usecase` の `domain()` と `name()`）、今の `Scenario`（流す芯。→ `Usecase#interactedBy` の中に畳む）。
 
-### 2.1 `Scenario<S extends Scene, D>`
+### 2.1 `Scenario<S extends Scenes, D>`
 
 ```java
-public class Scenario<S extends Scene, D> {
+public class Scenario<S extends Scenes, D> {
   public Scenario(String domain, String usecase, String id);
   public final String domain();
   public final String usecase();
@@ -102,10 +103,10 @@ public class Scenario<S extends Scene, D> {
 - 委譲が無いとき: `next` と `validateEntry` は `IllegalStateException`（文に、ドメインとユースケースを入れる）。`authorize` は `true`（だれでも可。Robustive-ts と同じ。`Authorizer` は、委譲が無くても呼ばれる）。`unauthorized` は `null`（行き先なし）。`complete` は何もしない。
 - `authorize` は、委譲の `authorize(actor, domain(), usecase(), course, sceneName)` を呼ぶ。`unauthorized` は、委譲の `unauthorized(actor, course, sceneName, this)` を呼ぶ。
 
-### 2.2 `ScenarioDelegate<S extends Scene, D>`
+### 2.2 `ScenarioDelegate<S extends Scenes, D>`
 
 ```java
-public interface ScenarioDelegate<S extends Scene, D> {
+public interface ScenarioDelegate<S extends Scenes, D> {
   Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario) throws Exception;
 
   // 入口（Java だけ）。アクターと生の値を確かめて、始めのシーンを作る。権限の確かめより先に、だれに対しても呼ばれる。
@@ -127,12 +128,12 @@ public interface ScenarioDelegate<S extends Scene, D> {
 - `validateEntry` の役目は、アクターと、外から来た生の値を確かめて、始めのシーンを作ること（D-27。たとえば、アクターから名義を足して、始めのシーンの record を作る）。権限の確かめより先に、だれに対しても呼ばれる。終わりのシーン（ゴールか、指示つき）を返したら、権限を確かめずに、そのシーンで終える。表を通らないので、ここで返すゴールは、アクターと値の理由のもの（サインインしていない、値が正しくない）だけにする。データを引いて返さない。副作用を書かない（権限の無い相手にも走る）。
 - 行き先を書く所は 2 つ: 入口（始めのシーンを作れないとき）と、`unauthorized`（作れたが、表か `authorize` が許していないとき）。入口が返したゴールには、権限で断った印（`unauthorized()`）は付かない。
 - `authorize` と `unauthorized` に渡るコースとシーンの名前は、始めのシーンのもの。入口から始めたときは、外から来た名前のまま（`validateEntry` が返したシーンの名前ではない）。シーンから始めたときは、そのシーンのコースと名前。
-- `unauthorized` が返したもののコースが goals（`Scene.courseOf` で見る。指示が付いているだけでは、goal としない）なら、行き先として使う。`null` か、goals でないシーンなら、`FailureReason.NotAuthorized`。投げたときは、`next` が投げたときと同じ扱い（`NotImplementedYet` なら `NotImplementedYet`、ほかは種類ごと）。
+- `unauthorized` が返したもののコースが goals（`Scenes.courseOf` で見る。指示が付いているだけでは、goal としない）なら、行き先として使う。`null` か、goals でないシーンなら、`FailureReason.NotAuthorized`。投げたときは、`next` が投げたときと同じ扱い（`NotImplementedYet` なら `NotImplementedYet`、ほかは種類ごと）。
 
-### 2.3 `Usecase<S extends Scene, D>`
+### 2.3 `Usecase<S extends Scenes, D>`
 
 ```java
-public final class Usecase<S extends Scene, D> {
+public final class Usecase<S extends Scenes, D> {
   public String id();
   public String domain();
   public String name();                    // ユースケースの名前（Robustive-ts の usecase.name）
@@ -146,7 +147,7 @@ public final class Usecase<S extends Scene, D> {
   public InteractResult<S, D> interactedBy(Actor actor);
   public CompletableFuture<InteractResult<S, D>> interactedByAsync(Actor actor);
 
-  public String pathOf(Scene scene);                       // ドメイン.ユースケース.コース.シーン
+  public String pathOf(Scenes scene);                       // ドメイン.ユースケース.コース.シーン
   public String entryPathOf(String course, String sceneName);   // ドメイン.ユースケース.endpoints.コース.シーン
   public String toString();                                // ドメイン.ユースケース
 }
@@ -188,10 +189,10 @@ public final class Usecase<S extends Scene, D> {
 - **本体で、非同期の型を使ってよいのは、ここだけ。** 振る舞い（`ScenarioDelegate`、`Scenario`）の側には、入れない（層の守りの試験で確かめる）。
 - 呼んだスレッドに結び付いたもの（開いているトランザクション、ログの文脈）は、引き継がない。トランザクションは、振る舞いの中で開く。
 
-### 2.6 `InteractResult<S extends Scene, D>`
+### 2.6 `InteractResult<S extends Scenes, D>`
 
 ```java
-public sealed interface InteractResult<S extends Scene, D> {
+public sealed interface InteractResult<S extends Scenes, D> {
   String id();
   String domain();
   String usecase();
@@ -234,7 +235,7 @@ public interface Authorizer {
 
 ```java
 @FunctionalInterface
-public interface ScenarioFactory<S extends Scene, D> {
+public interface ScenarioFactory<S extends Scenes, D> {
   Scenario<S, D> create(String domain, String usecase, String id);
 }
 
@@ -245,7 +246,7 @@ public abstract class Robustive {
 
   // 生成物（R）が、コンストラクタで呼ぶ。同じ名前を 2 回登録したら IllegalStateException。空の名前は IllegalArgumentException。
   // どの引数も null なら NullPointerException（authorizer も。3 引数の形は無い。D-22）
-  protected final <S extends Scene, D> UsecaseFactory<S, D> register(
+  protected final <S extends Scenes, D> UsecaseFactory<S, D> register(
       String domain, String usecase, ScenarioFactory<S, D> scenarioFactory, Authorizer authorizer);
 
   // 名前（文字）から引く口は、持たない（生成物の R が、switch で振り分ける。D-20）。登録した名前は、下の 2 つで読める
@@ -253,7 +254,7 @@ public abstract class Robustive {
   public final Set<String> usecasesOf(String domain);
 
   // 1 つのユースケースの Usecase を作るもの（生成物が使う。ScenarioFactory は Scenario を、UsecaseFactory は Usecase を作る）
-  public static final class UsecaseFactory<S extends Scene, D> {
+  public static final class UsecaseFactory<S extends Scenes, D> {
     public String domain();
     public String usecase();
     public Usecase<S, D> startingWith(S scene);                                   // シーンから
@@ -330,7 +331,7 @@ public final class ListConversationsCourses {
 }
 ```
 
-- シーンの型（sealed interface と record）は、今のまま。ただし、名前の組の定数（`USECASE`）は、持たない。ドメインとユースケースの名前は、`scenario.domain()`、`scenario.usecase()` から取り、場所の文字は `Usecase.pathOf(domain, usecase, scene)` で作る。
+- シーンの型（sealed interface と record）は、今のまま。ユースケースの sealed interface が `Scenes` を、コースの sealed interface（`Basics` など）が `Scenes.Basic` などを継ぐ（D-29）。ただし、名前の組の定数（`USECASE`）は、持たない。ドメインとユースケースの名前は、`scenario.domain()`、`scenario.usecase()` から取り、場所の文字は `Usecase.pathOf(domain, usecase, scene)` で作る。
 - `Requirements` は、ドメインごとの record を並べた record。ドメインの record が、そのドメインのユースケースの `ScenarioFactory` を並べる。どちらも `plain()`（全部、素の `Scenario`）を持ち、外は `with<ドメイン>(UnaryOperator)`、中は `with<Usecase>(factory)` を持つ。どのフィールドも、null を断る。
 - コースの型（`<Usecase>Courses`）は、`Robustive.UsecaseFactory` を受ける公開のコンストラクタと、シーンのあるコースごとの中の型（`Basics`、`Alternatives`、`Goals`）を持つ。シーンの無いコースは、置かない。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`next` を、シーンの型への `switch` で、`validateEntry` を、入口の名前への `switch` で振り分ける。アクターは、コンストラクタで持たず、`next` と `validateEntry` の引数で受けて、シーンごとのメソッドと、入口のメソッドに渡す（型は `Actor`。型の引数にしない。プロダクトのアクターの型には、枠か、手で書く側が見分ける。D-15）。
@@ -387,6 +388,7 @@ R.usecaseFrom(domain, usecaseName, course, sceneName, raw,
 | `Scenario` の作り | コンストラクタを登録 | 作り方（`ScenarioFactory`）を登録 | 振る舞いが、DB などの口を持つ |
 | `set` の返り値 | 無い | 自分を返す | つなげて書くため |
 | 失敗の中身 | `error: Error` | `FailureReason`（sealed） | `switch` で、漏れなく扱う |
+| シーンの印 | `Scenes`（`{ basics, alternatives, goals }` の形の型。シーンの値は、そこから導く union） | `Scenes`（印の interface。ユースケースとコースの sealed interface が継ぐ）。印の名前は、Robustive-ts の `Scenes` と揃えた | Java は、型の別名を持たないので、sealed interface で union を表す（D-29） |
 
 ## 6. 決まっていないこと
 

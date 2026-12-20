@@ -33,7 +33,7 @@ package io.github.robustive;
  * @param <S> ユースケースのシーンの型
  * @param <D> 指示の型
  */
-public interface ScenarioDelegate<S extends Scene, D> {
+public interface ScenarioDelegate<S extends Scenes, D> {
 
   /**
    * シーンの振る舞いを流して、次のコンテキストを返す（Robustive-ts の {@code IScenarioDelegate.next}）。ゴールのシーンと、指示のある
@@ -98,7 +98,7 @@ public interface ScenarioDelegate<S extends Scene, D> {
    * 権限が無かったときの行き先（Robustive-ts 1.5.0 の {@code IScenarioDelegate.unauthorized}）。{@link Authorizer#canAuthorize}
    * か {@link #authorize} が {@code false} のときだけ、1 回呼ばれる。既定は {@code null}（行き先なし）。
    *
-   * <p>goals のシーン（{@link Scene#courseOf} が {@link Course#goals}）のコンテキストを返すと、{@link Usecase#interactedBy}
+   * <p>goals のシーン（{@link Scenes#courseOf} が {@link Course#goals}）のコンテキストを返すと、{@link Usecase#interactedBy}
    * は、成功（{@link InteractResult.Success#unauthorized()} が {@code true}）で終え、通った並びは {@code [始めのシーン, 返したもの]}。
    * {@code null} か、goals でないシーン（指示が付いていても）を返すと、{@link FailureReason.NotAuthorized} の失敗で終え、通った並びは
    * {@code [始めのシーン]}。投げたときは、{@link #next} が投げたときと同じ種類の失敗になる。

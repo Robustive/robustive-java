@@ -24,7 +24,7 @@ import java.util.Optional;
  * @param <S> ユースケースのシーンの型
  * @param <D> 指示の型
  */
-public sealed interface InteractResult<S extends Scene, D> {
+public sealed interface InteractResult<S extends Scenes, D> {
 
   /** 実行の id（Robustive-ts の {@code id}） */
   String id();
@@ -57,7 +57,7 @@ public sealed interface InteractResult<S extends Scene, D> {
    * @param unauthorized 権限が無く、委譲の {@link ScenarioDelegate#unauthorized} が返した goal で終えたとき {@code true}
    *     （Robustive-ts 1.5.0 の {@code unauthorized}）。ふつうに流れて着いたときは {@code false}
    */
-  record Success<S extends Scene, D>(
+  record Success<S extends Scenes, D>(
       String id,
       String domain,
       String usecase,
@@ -94,7 +94,7 @@ public sealed interface InteractResult<S extends Scene, D> {
    *
    * @param reason 失敗の種類（Robustive-ts の {@code error} に当たる）
    */
-  record Failure<S extends Scene, D>(
+  record Failure<S extends Scenes, D>(
       String id,
       String domain,
       String usecase,

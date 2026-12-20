@@ -42,7 +42,7 @@ import java.util.concurrent.CompletableFuture;
  * @param <S> ユースケースのシーンの型
  * @param <D> 指示の型
  */
-public final class Usecase<S extends Scene, D> {
+public final class Usecase<S extends Scenes, D> {
 
   private final Robustive.UsecaseFactory<S, D> usecaseFactory;
   private final String id;
@@ -82,15 +82,15 @@ public final class Usecase<S extends Scene, D> {
   }
 
   /** シーンから始める */
-  static <S extends Scene, D> Usecase<S, D> startingWith(
+  static <S extends Scenes, D> Usecase<S, D> startingWith(
       Robustive.UsecaseFactory<S, D> usecaseFactory, S scene) {
     Objects.requireNonNull(scene, "scene");
     return new Usecase<>(
-        usecaseFactory, newId(), scene, Scene.courseOf(scene).name(), Scene.nameOf(scene), null);
+        usecaseFactory, newId(), scene, Scenes.courseOf(scene).name(), Scenes.nameOf(scene), null);
   }
 
   /** 入口から始める */
-  static <S extends Scene, D> Usecase<S, D> fromEntry(
+  static <S extends Scenes, D> Usecase<S, D> fromEntry(
       Robustive.UsecaseFactory<S, D> usecaseFactory,
       String course,
       String sceneName,
@@ -175,7 +175,7 @@ public final class Usecase<S extends Scene, D> {
    *   <li>{@link Robustive#register} に渡した {@link Authorizer#canAuthorize} と、{@link Scenario#authorize} の AND を取る
    *       （{@link Authorizer} が {@code false} なら、{@link Scenario#authorize} は呼ばない）。渡すコースとシーンの名前は、{@link
    *       #course()} と {@link #scene()}（入口から始めたときは、外から来たまま。入口が返したシーンの名前ではない）。
-   *   <li>通らなければ、{@link Scenario#unauthorized} を呼ぶ。goals のシーン（{@link Scene#courseOf} が {@link Course#goals}）の
+   *   <li>通らなければ、{@link Scenario#unauthorized} を呼ぶ。goals のシーン（{@link Scenes#courseOf} が {@link Course#goals}）の
    *       コンテキストが返れば、成功（{@link InteractResult.Success#unauthorized()} が {@code true}）で、通った並びは {@code [X,
    *       返ったもの]}。{@code null} か、goals でないシーンなら、{@link FailureReason.NotAuthorized} で、通った並びは {@code [X]}。
    *       どちらも、{@link Scenario#next} は呼ばない。
@@ -286,7 +286,7 @@ public final class Usecase<S extends Scene, D> {
       }
       if (!isAuthorized(actor)) {
         Context<S, D> goal = scenario.unauthorized(actor, course, sceneName);
-        if (goal == null || Scene.courseOf(goal.scene()) != Course.goals) {
+        if (goal == null || Scenes.courseOf(goal.scene()) != Course.goals) {
           return Walked.failed(new FailureReason.NotAuthorized());
         }
         performed.add(goal);
@@ -324,7 +324,7 @@ public final class Usecase<S extends Scene, D> {
         && scenario.authorize(actor, course, sceneName);
   }
 
-  private static <S extends Scene, D> Context<S, D> returned(Context<S, D> next, String where) {
+  private static <S extends Scenes, D> Context<S, D> returned(Context<S, D> next, String where) {
     if (next == null) {
       throw new NullPointerException("振る舞いが、コンテキストを返さなかった: " + where);
     }
@@ -332,7 +332,7 @@ public final class Usecase<S extends Scene, D> {
   }
 
   /** シーンの場所の名前（{@code ドメイン.ユースケース.コース.シーン}）。誤りの文と、ログに使う */
-  public String pathOf(Scene scene) {
+  public String pathOf(Scenes scene) {
     return pathOf(domain(), name(), scene);
   }
 
@@ -348,8 +348,14 @@ public final class Usecase<S extends Scene, D> {
    * @param usecase ユースケースの名前
    * @param scene シーン
    */
-  public static String pathOf(String domain, String usecase, Scene scene) {
-    return domain + "." + usecase + "." + Scene.courseOf(scene).name() + "." + Scene.nameOf(scene);
+  public static String pathOf(String domain, String usecase, Scenes scene) {
+    return domain
+        + "."
+        + usecase
+        + "."
+        + Scenes.courseOf(scene).name()
+        + "."
+        + Scenes.nameOf(scene);
   }
 
   /**

@@ -47,7 +47,7 @@ class UsecaseTest {
   private final R R = new R(recordingRequirements());
 
   /** complete を記録する、素の Scenario の作り方 */
-  private <S extends Scene, D> ScenarioFactory<S, D> recording() {
+  private <S extends Scenes, D> ScenarioFactory<S, D> recording() {
     return (domain, usecase, id) ->
         new Scenario<>(domain, usecase, id) {
           @Override
@@ -1453,7 +1453,7 @@ class UsecaseTest {
   // ---- complete
 
   /** 1 回流し、complete が、ちょうど 1 回、返したのと同じ結果で呼ばれたことを確かめる */
-  private <S extends Scene, D> InteractResult<S, D> runOnce(Usecase<S, D> usecase, Actor actor) {
+  private <S extends Scenes, D> InteractResult<S, D> runOnce(Usecase<S, D> usecase, Actor actor) {
     int before = completed.size();
     InteractResult<S, D> result = usecase.interactedBy(actor);
     assertThat(completed).hasSize(before + 1);

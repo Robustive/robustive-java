@@ -8,30 +8,30 @@ import io.github.robustive.sample.ListConversations;
 import io.github.robustive.sample.ResponseDirective;
 import org.junit.jupiter.api.Test;
 
-class SceneTest {
+class ScenesTest {
 
-  private record 印の無いシーン() implements Scene {}
+  private record 印の無いシーン() implements Scenes {}
 
-  private record 印が2つのシーン() implements Scene.Basic, Scene.Goal {}
+  private record 印が2つのシーン() implements Scenes.Basic, Scenes.Goal {}
 
   @Test
   void シーンの名前は_定義の日本語のまま() {
-    assertThat(Scene.nameOf(new ListConversations.ユーザは会話の一覧を開く())).isEqualTo("ユーザは会話の一覧を開く");
+    assertThat(Scenes.nameOf(new ListConversations.ユーザは会話の一覧を開く())).isEqualTo("ユーザは会話の一覧を開く");
   }
 
   @Test
   void コースは_印から決まる() {
-    assertThat(Scene.courseOf(new Countdown.システムは数を減らす(1))).isEqualTo(Course.basics);
-    assertThat(Scene.courseOf(new Countdown.不吉な数の場合_システムは数えるのをやめる(13)))
+    assertThat(Scenes.courseOf(new Countdown.システムは数を減らす(1))).isEqualTo(Course.basics);
+    assertThat(Scenes.courseOf(new Countdown.不吉な数の場合_システムは数えるのをやめる(13)))
         .isEqualTo(Course.alternatives);
-    assertThat(Scene.courseOf(new Countdown.システムは数え終わったことを伝える())).isEqualTo(Course.goals);
+    assertThat(Scenes.courseOf(new Countdown.システムは数え終わったことを伝える())).isEqualTo(Course.goals);
   }
 
   @Test
   void 印が1つでないシーンは_生成の誤り() {
-    assertThatThrownBy(() -> Scene.courseOf(new 印の無いシーン()))
+    assertThatThrownBy(() -> Scenes.courseOf(new 印の無いシーン()))
         .isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> Scene.courseOf(new 印が2つのシーン()))
+    assertThatThrownBy(() -> Scenes.courseOf(new 印が2つのシーン()))
         .isInstanceOf(IllegalStateException.class);
   }
 

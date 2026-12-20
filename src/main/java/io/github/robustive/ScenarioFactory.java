@@ -12,7 +12,7 @@ package io.github.robustive;
  * @param <D> 指示の型
  */
 @FunctionalInterface
-public interface ScenarioFactory<S extends Scene, D> {
+public interface ScenarioFactory<S extends Scenes, D> {
 
   /**
    * 新しい {@link Scenario} を作る。
