@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-19（D-27: `validateEntry` に、アクターを渡す（D-26 の一部を置き換え）。D-28: `Actor` に `Enum<?> kind()`）
+最終更新: 2026-12-20（未決 12、13 を足した: `interactedBy` の包む引数、シーンの型をコースの中に入れ子にする形）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -388,6 +388,8 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 9. `kind` と、権限の表の置き場 → D-22。
 - [x] 10. `Actor#isAuthorizedTo` を消すか → D-23（消す）。
 - [x] 11. 足す口の名前とシグネチャ → D-25。
+- [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
+- [ ] 13. シーンの record を、コースの interface の中に入れ子にするか（`new AssignPredictions.Basics.シーン(…)`。今は `new AssignPredictions.シーン(…)`）。Java で書けることは、小さなコードで確かめた。生成物の形なので、robustive-harness-ts と一緒に決める。急がない（ユーザー、2026-12-20）。
 
 ---
 
