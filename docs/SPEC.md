@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-40: 上限は、ライブラリの既定 100 を、プロダクトが 1 か所で上書きする。時計の差し替えは、無くす）
+最終更新: 2026-12-21（D-41: 流れを包む引数（`recursiveWrapper`）を足す）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -579,6 +579,30 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 名前（`setStepLimit`、`stepLimit`）は、裁量で置いた。変えるなら、実装の前に。
 - 覆す条件: 試験どうしが、上限の値で影響し合って、困ったとき（流す前に付ける口を足す）。
 
+### D-41: 流れを包む引数（`recursiveWrapper`）を足す（未決 12）
+
+- 日付: 2026-12-21
+- 決定: `Usecase<S, D>` に、包む引数つきの形を足す。
+
+  ```java
+  public InteractResult<S, D> interactedBy(
+      Actor actor, Function<Supplier<InteractResult<S, D>>, InteractResult<S, D>> recursiveWrapper);
+  public CompletableFuture<InteractResult<S, D>> interactedByAsync(
+      Actor actor, Function<Supplier<InteractResult<S, D>>, InteractResult<S, D>> recursiveWrapper);
+
+  usecase.interactedBy(actor, recursive -> transaction.runWithAutoClose(where, recursive));
+  ```
+
+  - **包む範囲**: シーンを進める繰り返しと、結果を作って `complete` を呼ぶ所まで（Robustive-ts と同じ）。
+  - **包みの外**: `validateEntry`、権限の確かめ（`Authorizer` と `authorize`）、`unauthorized`。ここで終わるとき（入口が失敗した、入口が終わりのシーンを返した、権限で断られた）は、包む口を呼ばない。そのときの `complete` は、包みの外で呼ぶ。
+  - `interactedByAsync` では、包む口は、仮想スレッドの中で走る。
+  - 包む口が投げたら、そのまま出る（結果は返らない）。包む口が、渡された `recursive` を呼ばなかった、2 回呼んだ、のときの扱いは、実装のときに決めて、ここに書く。
+- 理由: Robustive-ts でできること（D2）。inspector が、トランザクションの文脈（`AsyncLocalStorage`）を、流れの間だけ用意し、開いたままなら巻き戻すのに使っている。Java では、`ScopedValue` が当たり、結び付けたスレッドの中でしか読めないので、`interactedByAsync` は、外から包めない。
+- 却下した案: 足さない（呼ぶ側が、外から包む。`interactedByAsync` で、届かない）。`validateEntry` も、包みの中に入れる（権限で断られる相手にも、文脈を用意することになる）。専用の関数型の interface を足す（JDK の型で足りる）。
+- 代償: 包みの外で終わったときの `complete` は、文脈の外で走る（`complete` の中で、文脈を当てにできない）。流れの失敗は、例外ではなく、失敗の結果で返るので、巻き戻すかどうかは、包む側が、結果か、文脈の状態を見て決める。
+- **測っていないもの**: 書いて流すこと。`ScopedValue` と組み合わせた試験。
+- 覆す条件: なし。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -594,7 +618,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 9. `kind` と、権限の表の置き場 → D-22。
 - [x] 10. `Actor#isAuthorizedTo` を消すか → D-23（消す）。
 - [x] 11. 足す口の名前とシグネチャ → D-25。
-- [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
+- [x] 12. `interactedBy(actor, recursiveWrapper)` を足すか → D-41（足す）。
 - [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
 - [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧 → D-39（済み）。(e) 上限と時計の置き場 → D-40（済み）。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
