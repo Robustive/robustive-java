@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-20（6 節: 先方の見立て。大きく止めるものは無い。決めが要る所が 6 つ）
+最終更新: 2026-12-21（7 節: 見立てのあとに決まったこと。D-37〜D-44）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -188,3 +188,21 @@ actor.canAccessPage(pageId);      // 任意（既定の実装つき）
 4. 振る舞いの中の、シーンの値の書き方を、規約で 1 つに縛るか。
 5. 試験用の小さなアクターを、ライブラリに置くか。
 6. （道具の側）ユースケースごとの `Authorizer` を、別のファイルにするか、シーンの型のファイルの中に入れるか。
+
+## 7. 見立てのあとに、決まったこと（2026-12-21。ユーザーの決定。SPEC の D-37〜D-44）
+
+実装は、まだ。形は、ここまでで、ひととおり決まった。
+
+| 決定 | 中身 | 雛形に効く所 |
+| --- | --- | --- |
+| D-37 | コースをまたいで、同じ名前のシーンを**置けるようにする**（規約で禁じない） | 定義の `@next` に、コースを書く書き方。振る舞いの抽象クラスの、手で書くメソッドの名前の決まり。読み手。**形は、そちらで決めてほしい**（ライブラリは、シーンを、コースと名前の組で指す） |
+| D-36 追記 | `DelegateMap` は、手で組む（`builder`）のと、**雛形が生成する「全部の作り方を引数で受けて、`DelegateMap` を返す口」**の、両方 | その口を、生成する（名前と置き場は、そちらで） |
+| D-38 | フロントの中だけのユースケースは、Java のバックエンドに**載せない**（`FACTORY` を作らない）。叩かれたら、定義に無い名前と同じで、入口が 404 | `FrontendOnlyDelegate` と、その `case` が、要らなくなる。**一覧を、検査で当てにしているなら、教えてほしい** |
+| D-39 | 一覧は、ライブラリの `UsecaseFactoryMap<D>`。生成物の `R` は、`public static final UsecaseFactoryMap<ResponseDirective> FACTORIES = UsecaseFactoryMap.of(…FACTORY, …)` を持つ。`R.FACTORIES.usecaseFrom(domain, usecase, course, sceneName, raw)` は `Optional<Usecase<?, D>>`。`domains()`、`usecasesOf(domain)` | `R#usecaseFrom` の `switch` が、並べるだけになる |
+| D-40 | 上限は、ライブラリの static な設定。**既定 100**（試作は 1,000）。`Robustive.setStepLimit(n)` で、起動のときに上書き。時計の差し替えは、無くす | `R` のコンストラクタの引数が、無くなる。**100 歩を超えるシナリオがあれば、教えてほしい** |
+| D-41 | `usecase.interactedBy(actor, recursiveWrapper)`、`interactedByAsync(actor, recursiveWrapper)`。型は `Function<Supplier<InteractResult<S, D>>, InteractResult<S, D>>`。包むのは、繰り返しと `complete`。`validateEntry`、権限、`unauthorized` は、外 | 雛形の入口の骨組み（使うなら） |
+| D-42 | `usecase.currentContext()`、`usecase.progress(actor) throws Exception`。新しい例外 `ActorNotAuthorized` | 無い見込み |
+| D-43 | `Actor` に `default boolean canAccessPage(String pageId) { return false; }`。実装が要るのは `kind()` だけなので、仮のアクターは `Actor actor = () -> ActorKind.member;` と書ける（試験用の型は、置かない） | 試験の骨組みの、仮のアクター |
+| D-44 | 振る舞いのメソッドから、**`scenario` の引数を外す**: `next(to, actor)`、`validateEntry(actor, course, sceneName, raw)`、`unauthorized(actor, course, sceneName)`。`Scenario` は、公開の型ではなくす。実行の id は `Usecase.currentId()` | 振る舞いの抽象クラスの全部。`scenario.domain()`、`scenario.usecase()` は、生成物の定数（`FACTORY.domain()`、`FACTORY.usecase()`）から取る |
+
+6 節の「決めが要る所」のうち、(4) シーンの値の書き方を、規約で 1 つに縛るか、(6) `Authorizer` のファイルの置き方は、道具と規約の側の決めなので、そちらに任せる（ライブラリは、どちらでも同じ）。
