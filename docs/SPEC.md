@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-41: 流れを包む引数（`recursiveWrapper`）を足す）
+最終更新: 2026-12-21（D-42: `progress` と `currentContext` の形）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -603,6 +603,28 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 書いて流すこと。`ScopedValue` と組み合わせた試験。
 - 覆す条件: なし。
 
+### D-42: `progress` と `currentContext` の形（未決 15）
+
+- 日付: 2026-12-21
+- 決定: `Usecase<S, D>` に足す。Robustive-ts の動きを、そのまま写す。
+
+  ```java
+  public Context<S, D> currentContext();
+  public Context<S, D> progress(Actor actor) throws Exception;
+  ```
+
+  - `currentContext()`: 今のコンテキスト。作った直後は、始めのシーン。`progress` や `interactedBy` で進むと、進んだ先。外から来た名前で作った直後（`usecaseFrom`。まだ `validateEntry` を呼んでいない）は、`IllegalStateException`。
+  - `progress(actor)`: 1 歩だけ進めて、進んだ先のコンテキストを返す。`complete` は呼ばない。結果（`InteractResult`）は作らない。上限に数えない。失敗は、例外で出る（振る舞いが投げたものを、そのまま）。
+  - 権限は、初めの 1 歩で、表（`Authorizer`）と `authorize` を確かめる。断られたら、`unauthorized` のゴールに進む（それを返す）。ゴールが無ければ、例外 `ActorNotAuthorized`（新しい型。Robustive-ts の `ActorNotAuthorizedToInteractIn` に当たる）を投げる。`interactedBy` は、今までどおり、失敗の結果（`NotAuthorized`）を返す。
+  - 終わりのシーン（ゴールか、指示つき）で呼んだら、`IllegalStateException`。
+  - 外から来た名前で作ったとき: 初めの `progress` は、`validateEntry` を呼んで、始めのシーンを作るだけ（それを返す）。権限の確かめは、その次の 1 歩。
+  - `progress` のあとに `interactedBy` を呼ぶと、今のコンテキストから、続きを流す。表の確かめは、まだ進んでいないときだけ（Robustive-ts と同じ）。
+- 理由: Robustive-ts でできること（D3）。D-32。
+- 却下した案: `currentContext()` を `Optional` で返す（いつも外す手間が付く）。`progress` も、失敗を結果で返す（結果の型は、流しきったときのもの）。
+- 代償: `Usecase` が、今のコンテキストと、進んだかどうかを覚える（1 つの `Usecase` を、2 つのスレッドから進めない）。例外の型が 1 つ増える。外から来た名前で作ったときの 1 歩めは、Java だけの段。
+- **測っていないもの**: 使う側が、まだ無い（どちらのプロダクトでも、`progress` は使われていない）。
+- 覆す条件: 使う側が出て、形が合わないとき。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -622,7 +644,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
 - [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧 → D-39（済み）。(e) 上限と時計の置き場 → D-40（済み）。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
-- [ ] 15. `progress` と `currentContext` の形（D-32）。決めること: 名前、戻りの型（Robustive-ts は、次のコンテキスト）、失敗したとき（投げるか、結果で返すか）、権限と `validateEntry` を、初めの 1 歩でどう扱うか、`interactedBy` と混ぜて呼んだとき。
+- [x] 15. `progress` と `currentContext` の形 → D-42。
 - [ ] 16. `Actor#canAccessPage` の形（D-32）。決めること: 既定の実装（Robustive-ts は、任意のメソッド）、引数の型。
 
 ---
