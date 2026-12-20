@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-38: フロントの中だけのユースケースは、Java のバックエンドの一覧に載せない。叩かれたら 404）
+最終更新: 2026-12-21（D-39: `FACTORY` の一覧は、ライブラリの `UsecaseFactoryMap`。生成物は、並べるだけ）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -532,6 +532,33 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: robustive-harness-ts が、一覧を、検査で当てにしているか（訊く）。
 - 覆す条件: 一覧に、定義の全部が要る場面が出たとき。
 
+### D-39: `FACTORY` の一覧と、外から来た名前で始める口は、ライブラリの `UsecaseFactoryMap`（未決 17(d)）
+
+- 日付: 2026-12-21
+- 決定: ライブラリに `UsecaseFactoryMap<D>` を置く。生成物の `R` は、`FACTORY` を並べた定数を 1 つ持つ。
+
+  ```java
+  // 生成物の R
+  public static final UsecaseFactoryMap<ResponseDirective> FACTORIES = UsecaseFactoryMap.of(
+      Messaging.ListConversations.FACTORY, Messaging.AssignPredictions.FACTORY);
+
+  // ライブラリ
+  public final class UsecaseFactoryMap<D> {
+    @SafeVarargs public static <D> UsecaseFactoryMap<D> of(UsecaseFactory<?, D>... factories);   // 同じ名前が 2 つあれば、投げる
+    public Optional<Usecase<?, D>> usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw);   // 見つからなければ、空
+    public Set<String> domains();
+    public Set<String> usecasesOf(String domain);
+  }
+  ```
+
+  中は、`FACTORY` が持つ名前（`domain()`、`usecase()`）を鍵にした `Map`。名前で 2 回引いて、見つけた `FACTORY` に作らせる。`DelegateMap` の、入れ忘れの確かめも、これを受け取る。
+- 理由: 生成物が、並べるだけで済む（名前を、`FACTORY` を作る所と、`switch` の `case` の 2 か所に書かない）。一覧を、入れ忘れの確かめと、名前の一覧にも使える。robustive-harness-ts も、こちらが作りやすい、と返事。
+- 却下した案: 生成物に `switch` を書く（今の `R#usecaseFrom`。名前の重なりが、コンパイルで止まる。一覧は、別に要る）。
+- 代償: 名前の重なりは、コンパイルではなく、一覧を作るとき（クラスを読み込むとき）に止まる。
+- **測っていないもの**: `Usecase<?, D>` を、型引数つきの `trigger` に、キャスト無しで渡せること（Java の決まりから、通る見込み。コンパイルしていない）。
+- 名前（`UsecaseFactoryMap`、`FACTORIES`）: 案のまま（ユーザーは、形を選んだ。名前に、別の求めは無い）。
+- 覆す条件: なし。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -550,7 +577,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
 - [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
-- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
+- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧 → D-39（済み）。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
 - [ ] 15. `progress` と `currentContext` の形（D-32）。決めること: 名前、戻りの型（Robustive-ts は、次のコンテキスト）、失敗したとき（投げるか、結果で返すか）、権限と `validateEntry` を、初めの 1 歩でどう扱うか、`interactedBy` と混ぜて呼んだとき。
 - [ ] 16. `Actor#canAccessPage` の形（D-32）。決めること: 既定の実装（Robustive-ts は、任意のメソッド）、引数の型。
 
