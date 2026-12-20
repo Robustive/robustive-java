@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-20（D-34: 道のたどり方。クラス `R` の、型の入れ子でたどる。インスタンスは作らない）
+最終更新: 2026-12-20（D-35: 名前と権限を束ねた定数は `UsecaseFactory`／`FACTORY`。シーンの値から作る口は `create(scene)`）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -457,6 +457,37 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 本物の `Usecase` を返す形で、書いて流すこと（仕組みだけの小さなコードで、6 通りの組み合わせを試した）。エディタの補完が、入れ物を通した型でも効くか。
 - 覆す条件: エディタの補完が、効かないとき。
 
+### D-35: 名前と権限を束ねた定数は、`UsecaseFactory`／`FACTORY`。シーンの値から作る口は、`create(scene)`（未決 17(b)）
+
+- 日付: 2026-12-20
+- 決定: ライブラリの `UsecaseFactory<S extends Scenes, D>`（最上位の型。今の `Robustive.UsecaseFactory` を、ここへ移す）。持つのは、ドメインの名前、ユースケースの名前、権限の関数（`Authorizer`）。生成物が、ユースケースの型の中に、定数 `FACTORY` として置く。
+
+  ```java
+  public final class UsecaseFactory<S extends Scenes, D> {
+    public static <S extends Scenes, D> UsecaseFactory<S, D> of(String domain, String usecase, Authorizer authorizer);
+    public String domain();
+    public String usecase();
+    public Usecase<S, D> create(S scene);                                             // シーンの値を持たせて、作る（今の startingWith）
+    public Usecase<S, D> usecaseFrom(String course, String sceneName, RawValues raw); // 外から来た名前と、生の値から、作る
+  }
+
+  // 生成物
+  sealed interface AssignPredictions extends Scenes {
+    UsecaseFactory<AssignPredictions, ResponseDirective> FACTORY =
+        UsecaseFactory.of("messaging", "assignPredictions", AssignPredictionsAuthorizer::canAuthorize);
+    sealed interface Basics extends AssignPredictions, Scenes.Basic {
+      record 確認する(String search) implements Basics {}
+      static Usecase<AssignPredictions, ResponseDirective> 確認する(String search) { return FACTORY.create(new 確認する(search)); }
+    }
+  }
+  ```
+
+- 理由: `R` のインスタンス（`register`）が無くなるので、束ねる所を、ユースケースの型の中の定数に移す。型引数 `S`、`D` が付いているので、振る舞いの置き場の鍵にすると、型を合わせられる。名前は、ユーザーの決定（`UsecaseFactory` は、前に決めた名前を引き継ぐ）。
+- 却下した案: `UsecaseDefinition`／`DEFINITION`。作る口の名前: `startingWith`（今）、`usecaseFrom(scene)`、`usecaseWith(scene)`、`usecaseAt(scene)`、`createFrom(scene)`。
+- 代償: `ScenarioFactory` を持たない（D-31）。上限と時計は、ここでは持てない（定数なので。未決 17(e)）。同じ名前の二重登録は、ここでは見ない（一覧を作る所で見る。未決 17(d)）。
+- **測っていないもの**: 書いて流すこと。
+- 覆す条件: なし。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -475,7 +506,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
 - [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
-- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数の型と名前。(c) 振る舞いの置き場（ライブラリの型か、生成物の record か。入れ忘れを、どこで止めるか）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
+- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場（ライブラリの型か、生成物の record か。入れ忘れを、どこで止めるか）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
 - [ ] 15. `progress` と `currentContext` の形（D-32）。決めること: 名前、戻りの型（Robustive-ts は、次のコンテキスト）、失敗したとき（投げるか、結果で返すか）、権限と `validateEntry` を、初めの 1 歩でどう扱うか、`interactedBy` と混ぜて呼んだとき。
 - [ ] 16. `Actor#canAccessPage` の形（D-32）。決めること: 既定の実装（Robustive-ts は、任意のメソッド）、引数の型。
 
