@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-48: 振る舞いの `authorize` は、`progress`／`interactedBy` を呼ぶたびに確かめる）
+最終更新: 2026-12-21（D-47 の「終わった」を、「流して、終わりのシーンに着いた」と書き直した）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -704,8 +704,9 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-47: 終わった `Usecase` を、もう 1 回流したら、`IllegalStateException`（未決 19 の前半）
 
 - 日付: 2026-12-21
-- 決定: 今のコンテキストが、終わりのシーン（ゴールか、指示つき）になっている `Usecase` に、`interactedBy`／`interactedByAsync` を呼んだら、`IllegalStateException`（`interactedByAsync` では、`CompletableFuture` が、例外で終わる）。`complete` は、呼ばない。包む口も、呼ばない。`progress` を終わりのシーンで呼んだとき（D-42）と、揃う。
+- 決定: **流して**（`interactedBy` の成功か、`progress`）、終わりのシーン（ゴールか、指示つき）に着いた `Usecase` に、`interactedBy`／`interactedByAsync` を呼んだら、`IllegalStateException`（`interactedByAsync` では、`CompletableFuture` が、例外で終わる）。`complete` は、呼ばない。包む口も、呼ばない。`progress` を終わりのシーンで呼んだとき（D-42）と、揃う。
   - 終わっていない所（`progress` で途中まで進めた、流れが途中で失敗した）からの `interactedBy` は、今までどおり、着いた所から続ける。
+  - 作ったばかりで、まだ流していない `Usecase` は、始めのシーンが終わりのシーン（`R.….Goals.シーン(値)`）でも、1 回は流せる（D-26 の「シーンから始めたときは、始めが終わりのシーンでも、権限を確かめる」を保つ）。
   - 始めから流し直したいときは、`withId` で写しを作る（写しは、始めから。D-45）か、作り直す。
 - 理由: ユーザーの決定。同じ `Usecase` を 2 回流すのは、ふつうは書き間違いで、`complete` の記録が重なる。
 - 却下した案: 今のまま（Robustive-ts と同じ。すぐ成功で返り、`complete` を、もう 1 回呼ぶ）。始めから流し直す（前の Java。`currentContext` と、両立しない）。
