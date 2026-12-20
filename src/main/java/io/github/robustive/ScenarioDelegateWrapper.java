@@ -23,7 +23,7 @@ import java.util.Objects;
  *   @Override
  *   public void complete(InteractResult<S, D> result) {
  *     super.complete(result);
- *     log.info(result.domain() + "." + result.usecase() + " を終えた");
+ *     log.info(result.domain() + "." + result.usecase() + " を終えた: " + Usecase.currentId());
  *   }
  * }
  *
@@ -31,12 +31,10 @@ import java.util.Objects;
  *   return new CompletionRecorder<>(inner);
  * }
  *
- * // 生成物の R の、型の付いた usecaseFrom に渡すとき: R.Delegates の Supplier を、ユースケースごとに包む
- * var delegates = new R.Delegates(
- *     new R.Delegates.Messaging(() -> wrap(new ListConversationsBehavior(deps))));
- *
- * // コースの型から流すとき: set に渡す前に包む
- * R.messaging.listConversations.basics.ユーザは会話の一覧を開く().set(wrap(behavior)).interactedBy(actor);
+ * // 振る舞いの置き場に入れるときに、ユースケースごとに包む
+ * DelegateMap delegateMap = DelegateMap.builder()
+ *     .put(R.Messaging.ListConversations.FACTORY, () -> wrap(new ListConversationsBehavior(deps)))
+ *     .build();
  * }</pre>
  *
  * @param <S> ユースケースのシーンの型
@@ -59,17 +57,15 @@ public abstract class ScenarioDelegateWrapper<S extends Scenes, D>
 
   /** 中の {@link ScenarioDelegate#next} を呼び、その結果を、そのまま返す。 */
   @Override
-  public Context<S, D> next(Context<S, D> to, Actor actor, Scenario<S, D> scenario)
-      throws Exception {
-    return wrapped.next(to, actor, scenario);
+  public Context<S, D> next(Context<S, D> to, Actor actor) throws Exception {
+    return wrapped.next(to, actor);
   }
 
   /** 中の {@link ScenarioDelegate#validateEntry} を呼び、その結果を、そのまま返す。 */
   @Override
-  public Context<S, D> validateEntry(
-      Actor actor, String course, String sceneName, RawValues raw, Scenario<S, D> scenario)
+  public Context<S, D> validateEntry(Actor actor, String course, String sceneName, RawValues raw)
       throws Exception {
-    return wrapped.validateEntry(actor, course, sceneName, raw, scenario);
+    return wrapped.validateEntry(actor, course, sceneName, raw);
   }
 
   /** 中の {@link ScenarioDelegate#authorize} を呼び、その結果を、そのまま返す。 */
@@ -81,9 +77,8 @@ public abstract class ScenarioDelegateWrapper<S extends Scenes, D>
 
   /** 中の {@link ScenarioDelegate#unauthorized} を呼び、その結果を、そのまま返す。 */
   @Override
-  public Context<S, D> unauthorized(
-      Actor actor, String course, String sceneName, Scenario<S, D> scenario) throws Exception {
-    return wrapped.unauthorized(actor, course, sceneName, scenario);
+  public Context<S, D> unauthorized(Actor actor, String course, String sceneName) throws Exception {
+    return wrapped.unauthorized(actor, course, sceneName);
   }
 
   /** 中の {@link ScenarioDelegate#complete} を呼ぶ。 */

@@ -1,29 +1,34 @@
 package example;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import example.messaging.AccountId;
 import example.messaging.ConversationSummary;
-import example.messaging.ListConversations;
 import example.messaging.ListConversationsBehavior;
-import example.messaging.ListConversationsScenario;
 import example.messaging.ListConversationsSkeleton;
+import example.messaging.ListConversationsUsecase.ListConversations;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
 import example.messaging.SampleActorKind;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.Course;
+import io.github.robustive.DelegateMap;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
 import io.github.robustive.RawValues;
-import io.github.robustive.Scenario;
+import io.github.robustive.Robustive;
+import io.github.robustive.ScenarioDelegateWrapper;
 import io.github.robustive.Usecase;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** 利用側から、ライブラリを依存として読み、生成物の形のコード（R、コースの型、振る舞いの枠）で、シナリオを流す */
+/**
+ * 利用側から、ライブラリを依存として読み、生成物の形のコード（R、ユースケースごとの入れ物、振る舞いの枠、振る舞いの置き場を組む口）で、
+ * シナリオを流す
+ */
 class ConsumerScenarioTest {
 
   private static final AccountId ME = new AccountId("account-1");
@@ -37,6 +42,10 @@ class ConsumerScenarioTest {
     return new ListConversationsBehavior(new ListConversationsBehavior.Deps(accountId -> MINE));
   }
 
+  private static DelegateMap writtenMap() {
+    return Delegates.of(ConsumerScenarioTest::written);
+  }
+
   private static void assertReachedList(InteractResult<?, ?> result) {
     assertThat(result).isInstanceOf(InteractResult.Success.class);
     var success = (InteractResult.Success<?, ?>) result;
@@ -44,19 +53,23 @@ class ConsumerScenarioTest {
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME),
-            new ListConversations.システムは会話の一覧を表示する(MINE));
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(success.lastSceneContext().course()).isEqualTo(Course.goals);
   }
 
-  @Test
-  void シーンから_setで渡した振る舞いで_ゴールまで流れる() {
-    var R = new R();
+  private Service.Response handle(DelegateMap delegateMap, Actor actor, String usecase) {
+    return new Service(delegateMap, actor)
+        .handle("messaging", usecase, "basics", ENTRY, RawValues.empty());
+  }
 
+  @Test
+  void シーンから_triggerで_置き場の振る舞いを渡して_ゴールまで流れる() {
     Usecase<ListConversations, ResponseDirective> usecase =
-        R.messaging.listConversations.basics.システムは参加している会話の一覧を取得する(ME);
+        R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
+
     InteractResult<ListConversations, ResponseDirective> result =
-        usecase.set(written()).interactedBy(actor);
+        new Service(writtenMap(), actor).trigger(usecase);
 
     assertReachedList(result);
     assertThat(result.id()).isEqualTo(usecase.id());
@@ -65,105 +78,69 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void シーンから_Scenarioを継いだクラスが持つ振る舞いで_setせずにゴールまで流れる() {
-    InteractResult<ListConversations, ResponseDirective> result =
-        Main.fromSceneHeld(Main.holding(written()), actor);
+  void newの有る形はシーンの値_無い形は流すUsecase() {
+    Object scene = new R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
+    Object usecase = R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
 
-    assertReachedList(result);
+    assertThat(scene).isInstanceOf(ListConversations.Basics.class);
+    assertThat(usecase).isInstanceOf(Usecase.class);
   }
 
   @Test
-  void 入口から_Delegatesでその場で渡した振る舞いで_ゴールまで流れる() {
-    var R = new R();
+  void 外から来た名前で_入口から流すと_ゴールまで流れ_200() {
+    var response = handle(writtenMap(), actor, "listConversations");
 
-    InteractResult<?, ?> result = Main.fromEntryWith(R, actor, ConsumerScenarioTest::written);
-
-    assertReachedList(result);
+    assertThat(response.status()).isEqualTo(200);
+    assertReachedList(response.result());
   }
 
   @Test
-  void Delegatesで渡した振る舞いは_Scenarioが持つ振る舞いと入れ替わる() {
-    var plain =
-        new R()
-            .usecaseFrom(
-                "messaging",
-                "listConversations",
-                "basics",
-                ENTRY,
-                RawValues.empty(),
-                new R.Delegates(new R.Delegates.Messaging(ConsumerScenarioTest::written)))
-            .orElseThrow();
-    assertReachedList(plain.interactedBy(actor));
+  void 外から来た名前が一覧に無ければ_404で_振る舞いは作らない() {
+    var made = new ArrayList<String>();
+    var delegateMap =
+        Delegates.of(() -> {
+          made.add("作った");
+          return written();
+        });
+    var service = new Service(delegateMap, actor);
 
-    InteractResult<?, ResponseDirective> overridden =
-        Main.holding(written())
-            .usecaseFrom(
-                "messaging",
-                "listConversations",
-                "basics",
-                ENTRY,
-                RawValues.empty(),
-                new R.Delegates(new R.Delegates.Messaging(ListConversationsSkeleton::new)))
-            .orElseThrow()
-            .interactedBy(actor);
-    assertThat(((InteractResult.Failure<?, ResponseDirective>) overridden).reason())
-        .isInstanceOf(FailureReason.NotImplementedYet.class);
+    assertThat(handle(delegateMap, actor, "知らない")).isEqualTo(new Service.Response(404, null));
+    assertThat(service.handle("知らない", "listConversations", "basics", ENTRY, RawValues.empty()))
+        .isEqualTo(new Service.Response(404, null));
+    assertThat(service.handle(null, null, "basics", ENTRY, RawValues.empty()).status())
+        .isEqualTo(404);
+    assertThat(made).isEmpty();
   }
 
   @Test
-  void Rの型の付いたusecaseFromは_指示をResponseDirectiveのまま読める_知らない名前は空() {
-    // 返り値を、指示の型の付いた型で受ける（キャストも @SuppressWarnings も無し）
-    // サインインしていない人は、入口が返した 401 の指示で止まる
-    InteractResult<?, ResponseDirective> refused =
-        Main.fromEntryWith(new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written);
+  void 知らない入口は_シーンが無く_404() {
+    var response =
+        new Service(writtenMap(), actor)
+            .handle("messaging", "listConversations", "basics", "知らない", RawValues.empty());
 
-    ResponseDirective directive = refused.performedScenario().getLast().directive();
-    assertThat(directive).isEqualTo(new ResponseDirective.responseWith(401));
-
-    var delegates = new R.Delegates(new R.Delegates.Messaging(ConsumerScenarioTest::written));
-    assertThat(
-            new R().usecaseFrom("messaging", "知らない", "basics", ENTRY, RawValues.empty(), delegates))
-        .isEmpty();
-    assertThat(new R().usecaseFrom(null, null, "basics", ENTRY, RawValues.empty(), delegates))
-        .isEmpty();
-  }
-
-  @Test
-  void 知らない入口は_シーンが無い() {
-    var R = new R();
-    var delegates = new R.Delegates(new R.Delegates.Messaging(ConsumerScenarioTest::written));
-
-    var result =
-        R.usecaseFrom(
-                "messaging", "listConversations", "basics", "知らない", RawValues.empty(), delegates)
-            .orElseThrow()
-            .interactedBy(actor);
-
-    assertThat(((InteractResult.Failure<?, ResponseDirective>) result).reason())
+    assertThat(response.status()).isEqualTo(404);
+    assertThat(((InteractResult.Failure<?, ResponseDirective>) response.result()).reason())
         .isInstanceOf(FailureReason.NoSuchScene.class);
-    assertThat(
-            R.usecaseFrom(
-                "知らない", "listConversations", "basics", ENTRY, RawValues.empty(), delegates))
-        .isEmpty();
   }
 
   @Test
   void 骨組みのままだと_入口から_NotImplementedYetで止まる() {
-    var result = Main.fromEntryWith(new R(), actor, ListConversationsSkeleton::new);
+    var result = handle(Delegates.of(ListConversationsSkeleton::new), actor, "listConversations");
 
-    assertThat(result).isInstanceOf(InteractResult.Failure.class);
-    var reason = ((InteractResult.Failure<?, ?>) result).reason();
+    assertThat(result.status()).isEqualTo(500);
+    var reason = ((InteractResult.Failure<?, ?>) result.result()).reason();
     assertThat(reason).isInstanceOf(FailureReason.NotImplementedYet.class);
     var error = ((FailureReason.NotImplementedYet) reason).error();
     var where = "messaging.listConversations.endpoints.basics." + ENTRY;
     assertThat(error.where()).isEqualTo(where);
     assertThat(error.getMessage()).startsWith("NotImplementedYet: ").contains(where);
-    assertThat(result.performedScenario()).isEmpty();
+    assertThat(result.result().performedScenario()).isEmpty();
   }
 
   @Test
   void 骨組みのままだと_シーンから_NotImplementedYetで止まる() {
-    var result = Main.fromScene(new R(), actor, new ListConversationsSkeleton());
+    var result =
+        Main.fromScene(new Service(Delegates.of(ListConversationsSkeleton::new), actor), actor);
 
     var reason = ((InteractResult.Failure<?, ?>) result).reason();
     assertThat(((FailureReason.NotImplementedYet) reason).error().where())
@@ -171,165 +148,147 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void Scenarioが持つ振る舞いより_あとからsetしたものが勝つ() {
-    var R = Main.holding(new ListConversationsSkeleton());
-
-    var result =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(written())
-            .interactedBy(actor);
-
-    assertReachedList(result);
-  }
-
-  @Test
-  void completeは_ちょうど1回_返したのと同じ結果で呼ばれる() {
-    List<InteractResult<?, ?>> completed = new ArrayList<>();
-    R.Requirements requirements =
-        R.Requirements.plain()
-            .withMessaging(messaging ->
-                messaging.withListConversations((domain, usecase, id) ->
-                    new Scenario<>(domain, usecase, id) {
-                      @Override
-                      public void complete(
-                          InteractResult<ListConversations, ResponseDirective> result) {
-                        completed.add(result);
-                        super.complete(result);
-                      }
-                    }));
-    var R = new R(requirements);
-
-    var success =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(written())
-            .interactedBy(actor);
-    assertThat(completed).hasSize(1);
-    assertThat(completed.getLast()).isSameAs(success);
-
-    var forbidden =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(written())
-            .interactedBy(new SampleActor.Nobody());
-    assertThat(((InteractResult.Success<?, ?>) forbidden).unauthorized()).isTrue();
-    assertThat(forbidden.performedScenario().getLast().scene())
-        .isEqualTo(new ListConversations.権限が無い場合_システムはエラー画面を表示する());
-    assertThat(completed).hasSize(2);
-    assertThat(completed.getLast()).isSameAs(forbidden);
-
-    // 骨組みは、行き先（unauthorized）を書いていないので、断る
-    var refused =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(new ListConversationsSkeleton())
-            .interactedBy(new SampleActor.Nobody());
-    assertThat(((InteractResult.Failure<?, ?>) refused).reason())
-        .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(completed).hasSize(3);
-    assertThat(completed.getLast()).isSameAs(refused);
-  }
-
-  @Test
   void サインインしていない人が入口から流すと_入口がサインインを求めるゴールを返し_表を通らずに終える() {
-    InteractResult<?, ResponseDirective> result =
-        Main.fromEntryWith(new R(), new SampleActor.Nobody(), ConsumerScenarioTest::written);
+    var response = handle(writtenMap(), new SampleActor.Nobody(), "listConversations");
 
-    var success = (InteractResult.Success<?, ResponseDirective>) result;
+    assertThat(response.status()).isEqualTo(401);
+    var success = (InteractResult.Success<?, ResponseDirective>) response.result();
     assertThat(success.unauthorized()).isFalse();
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.サインインしていない場合_システムはサインインを求める());
-    assertThat(success.lastSceneContext().directive())
-        .isEqualTo(new ResponseDirective.responseWith(401));
+        .containsExactly(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める());
+    ResponseDirective directive = success.lastSceneContext().directive();
+    assertThat(directive).isEqualTo(new ResponseDirective.responseWith(401));
   }
 
   @Test
   void 表が許していない種別の人が入口から流すと_表が断り_振る舞いのunauthorizedが返したゴールで終える() {
     var guest = new AccountId("account-2");
-    InteractResult<?, ResponseDirective> result =
-        Main.fromEntryWith(new R(), new SampleActor.Guest(guest), ConsumerScenarioTest::written);
+    var response = handle(writtenMap(), new SampleActor.Guest(guest), "listConversations");
 
-    var success = (InteractResult.Success<?, ResponseDirective>) result;
+    assertThat(response.status()).isEqualTo(403);
+    var success = (InteractResult.Success<?, ResponseDirective>) response.result();
     assertThat(success.unauthorized()).isTrue();
-    var forbidden = new ListConversations.権限が無い場合_システムはエラー画面を表示する();
     // 入口は、権限の確かめより先に呼ばれ、アクターから名義を足して、始めようとしたシーンを作る。並びは、そのシーンと、行き先のゴール
     assertThat(success.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(guest), forbidden);
-    assertThat(success.lastSceneContext().directive())
-        .isEqualTo(new ResponseDirective.responseWith(403));
+        .containsExactly(
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(guest),
+            new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する());
   }
 
   @Test
   void 権限が無く_行き先を書いていなければ_シーンから始めても_NotAuthorized() {
     var refused =
-        new R()
-            .messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(new ListConversationsSkeleton())
-            .interactedBy(new SampleActor.Nobody());
+        new Service(Delegates.of(ListConversationsSkeleton::new), new SampleActor.Nobody())
+            .trigger(ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
     assertThat(refused.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
   }
 
   @Test
-  void DelegatesのSupplierを後始末で包んでも_結果は同じで_後始末は1回_返したのと同じ結果で呼ばれる() {
+  void 作り方を後始末で包んでも_結果は同じで_後始末は1回_返したのと同じ結果で呼ばれる() {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
 
-    var plain = Main.fromEntryWith(new R(), actor, ConsumerScenarioTest::written);
-    var wrapped =
-        Main.fromEntryWithCompletion(new R(), actor, ConsumerScenarioTest::written, completed::add);
+    var plain = handle(writtenMap(), actor, "listConversations");
+    var wrapped = handle(Main.writtenWithCompletion(completed::add), actor, "listConversations");
 
-    assertReachedList(wrapped);
-    assertThat(wrapped.performedScenario()).isEqualTo(plain.performedScenario());
-    assertThat(completed).hasSize(1);
-    assertThat(completed.getFirst()).isSameAs(wrapped);
+    assertReachedList(wrapped.result());
+    assertThat(wrapped.result().performedScenario()).isEqualTo(plain.result().performedScenario());
+    assertThat(completed).containsExactly(wrapped.result());
   }
 
   @Test
-  void DelegatesのSupplierを後始末で包んでも_権限の確かめと行き先は外れない() {
+  void 作り方を後始末で包んでも_権限の確かめと行き先は外れない() {
     List<InteractResult<?, ?>> completed = new ArrayList<>();
 
     var refused =
-        Main.fromEntryWithCompletion(
-            new R(), new SampleActor.Guest(ME), ConsumerScenarioTest::written, completed::add);
+        handle(
+            Main.writtenWithCompletion(completed::add),
+            new SampleActor.Guest(ME),
+            "listConversations");
 
-    assertThat(((InteractResult.Success<?, ?>) refused).unauthorized()).isTrue();
-    assertThat(refused.performedScenario().getLast())
+    assertThat(((InteractResult.Success<?, ?>) refused.result()).unauthorized()).isTrue();
+    assertThat(refused.result().performedScenario().getLast())
         .isEqualTo(
             Context.withDirective(
-                new ListConversations.権限が無い場合_システムはエラー画面を表示する(),
+                new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する(),
                 new ResponseDirective.responseWith(403)));
-    assertThat(completed).hasSize(1);
-    assertThat(completed.getFirst()).isSameAs(refused);
+    assertThat(completed).containsExactly(refused.result());
   }
 
   @Test
-  void DelegatesのSupplierを後始末で包んでも_骨組みのままならNotImplementedYetで止まる() {
-    List<InteractResult<?, ?>> completed = new ArrayList<>();
+  void 入れ忘れは_起動のときの確かめで分かる() {
+    writtenMap().requireAll(R.FACTORIES);
+
+    var empty = DelegateMap.builder().build();
+    assertThatThrownBy(() -> empty.requireAll(R.FACTORIES))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("messaging.listConversations");
+    assertThatThrownBy(
+            () -> new Service(empty, actor).trigger(ListConversations.Basics.ユーザは会話の一覧を開く()))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void 名前の一覧は_バックエンドにあるものだけ() {
+    assertThat(R.FACTORIES.domains()).containsExactly("messaging");
+    assertThat(R.FACTORIES.usecasesOf("messaging")).containsExactly("listConversations");
+  }
+
+  @Test
+  void 振る舞いの中で_実行のidを読める() {
+    List<String> ids = new ArrayList<>();
+    var delegateMap =
+        DelegateMap.builder()
+            .put(
+                ListConversations.FACTORY,
+                () ->
+                    new ScenarioDelegateWrapper<>(written()) {
+                      @Override
+                      public void complete(
+                          InteractResult<ListConversations, ResponseDirective> result) {
+                        ids.add(Usecase.currentId());
+                      }
+                    })
+            .build();
+    var usecase = ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
+
+    new Service(delegateMap, actor).trigger(usecase);
+
+    assertThat(ids).containsExactly(usecase.id());
+  }
+
+  @Test
+  void 流れを包む口で_文脈を用意できる() {
+    ScopedValue<String> transaction = ScopedValue.newInstance();
+    List<String> seen = new ArrayList<>();
+    var usecase = ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
 
     var result =
-        Main.fromEntryWithCompletion(
-            new R(), actor, ListConversationsSkeleton::new, completed::add);
+        usecase
+            .set(
+                new ScenarioDelegateWrapper<>(written()) {
+                  @Override
+                  public void complete(
+                      InteractResult<ListConversations, ResponseDirective> result) {
+                    seen.add(transaction.get());
+                  }
+                })
+            .interactedBy(
+                actor, recursive -> ScopedValue.where(transaction, "tx-1").call(recursive::get));
 
-    assertThat(((InteractResult.Failure<?, ?>) result).reason())
-        .isInstanceOf(FailureReason.NotImplementedYet.class);
-    assertThat(completed).containsExactly(result);
+    assertReachedList(result);
+    assertThat(seen).containsExactly("tx-1");
+  }
+
+  @Test
+  void 上限の既定は100() {
+    assertThat(Robustive.stepLimit()).isEqualTo(100);
   }
 
   @Test
@@ -350,18 +309,14 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void 仮想スレッドで流しても_同じ結果() {
-    var result = Main.fromSceneAsync(new R(), actor, written());
-
-    assertReachedList(result);
+  void アクターのcanAccessPageの既定は_見せない() {
+    assertThat(actor.canAccessPage("conversations")).isFalse();
   }
 
   @Test
-  void Scenarioを継いだクラスは_委譲を持つ() {
-    var behavior = written();
-    var scenario =
-        new ListConversationsScenario("messaging", "listConversations", "id-1", behavior);
+  void 仮想スレッドで流しても_同じ結果() {
+    var result = Main.fromSceneAsync(writtenMap(), actor);
 
-    assertThat(scenario.delegate()).isSameAs(behavior);
+    assertReachedList(result);
   }
 }

@@ -1,5 +1,6 @@
 package example.messaging;
 
+import example.messaging.ListConversationsUsecase.ListConversations;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.NotImplementedYet;
@@ -17,7 +18,7 @@ public final class ListConversationsSkeleton extends ListConversationsBehaviorBa
 
   @Override
   protected Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-      ListConversations.システムは参加している会話の一覧を取得する scene, Actor actor) {
+      ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) {
     throw new NotImplementedYet("messaging.listConversations.basics.システムは参加している会話の一覧を取得する");
   }
 }

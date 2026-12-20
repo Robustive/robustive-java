@@ -4,6 +4,7 @@ import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.NotImplementedYet;
 import io.github.robustive.RawValues;
+import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 
 /** 試験の見本: ジェネレータが作る骨組みのまま（まだ書いていない） */
 public final class ListConversationsSkeleton extends ListConversationsBehaviorBase {
@@ -17,7 +18,7 @@ public final class ListConversationsSkeleton extends ListConversationsBehaviorBa
 
   @Override
   protected Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-      ListConversations.システムは参加している会話の一覧を取得する scene, Actor actor) {
+      ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) {
     throw new NotImplementedYet("messaging.listConversations.basics.システムは参加している会話の一覧を取得する");
   }
 }

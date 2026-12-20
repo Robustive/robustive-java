@@ -4,7 +4,7 @@ import io.github.robustive.Actor;
 import io.github.robustive.Authorizer;
 
 /**
- * 試験の見本: 見本の {@code R} が {@code register} に渡す、始めてよいかを確かめる関数。アクターの種別（{@link Actor#kind()}）を読んで
+ * 試験の見本: 見本の {@code FACTORY} が {@code UsecaseFactory.of} に渡す、始めてよいかを確かめる関数。アクターの種別（{@link Actor#kind()}）を読んで
  * 答える、小さな表（コースとシーンは見ない）。サインインした人だけが、どこからでも始められる。サインインしていない人と、ゲストは、断る。見本の外の
  * 種別（知らない enum、{@code null}）も、断る。
  */

@@ -32,8 +32,8 @@ public final class CompletionRecorder {
   }
 
   /**
-   * 1 つの委譲を包む（型の引数つき。シーンと指示の型は、包む前のまま）。生成物の {@code R.Delegates} の {@code Supplier} の中で呼ぶ
-   * （{@code () -> wrap(new 振る舞い(), onComplete)}）
+   * 1 つの委譲を包む（型の引数つき。シーンと指示の型は、包む前のまま）。振る舞いの置き場に入れる作り方の中で呼ぶ（{@code () -> wrap(new
+   * 振る舞い(), onComplete)}）
    */
   public static <S extends Scenes, D> ScenarioDelegate<S, D> wrap(
       ScenarioDelegate<S, D> inner, Consumer<? super InteractResult<?, ?>> onComplete) {

@@ -6,14 +6,17 @@ package io.github.robustive;
  *
  * <p>生成したユースケースの sealed interface（そのユースケースのシーンの、どれか。TS で言う {@code Basics | Alternatives | Goals}）が
  * これを継ぎ、その中のコースの sealed interface（{@code Basics}、{@code Alternatives}、{@code Goals}。そのコースのシーンの、どれか）が、
- * コースの印（{@link Basic}、{@link Alternative}、{@link Goal}）のどれか 1 つを継ぐ。1 つのシーンは record（引数が、record の部品）。
+ * コースの印（{@link Basic}、{@link Alternative}、{@link Goal}）のどれか 1 つを継ぐ。1 つのシーンは record（引数が、record の部品）で、
+ * コースの sealed interface の中に置く（コースが違えば、同じ名前のシーンを置ける。シーンは、コースと名前の組で指す）。
  *
  * <pre>{@code
- * public sealed interface ListConversations extends Scenes {
- *   sealed interface Basics extends ListConversations, Scenes.Basic {}
- *   sealed interface Goals extends ListConversations, Scenes.Goal {}
- *   record ユーザは会話の一覧を開く() implements Basics {}
- *   ...
+ * sealed interface ListConversations extends Scenes {
+ *   sealed interface Basics extends ListConversations, Scenes.Basic {
+ *     record ユーザは会話の一覧を開く() implements Basics {}
+ *   }
+ *   sealed interface Goals extends ListConversations, Scenes.Goal {
+ *     record システムは会話の一覧を表示する(List<ConversationSummary> conversations) implements Goals {}
+ *   }
  * }
  * }</pre>
  *
@@ -31,7 +34,10 @@ public interface Scenes {
   /** goals のシーンの印（goals のシーンの、どれか。ここで、シナリオが止まる） */
   interface Goal extends Scenes {}
 
-  /** シーンの名前（定義の日本語のまま。record の名前）。Robustive-ts の {@code context.scene} に当たる */
+  /**
+   * シーンの名前（定義の日本語のまま。record の名前）。Robustive-ts の {@code context.scene} に当たる。コースが違えば、同じ名前がありうるので、
+   * シーンを指すときは、{@link #courseOf} と組にする
+   */
   static String nameOf(Scenes scene) {
     return scene.getClass().getSimpleName();
   }

@@ -7,10 +7,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.robustive.sample.AccountId;
 import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
-import io.github.robustive.sample.ListConversations;
+import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.ListConversationsBehavior;
+import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
-import io.github.robustive.sample.R.Delegates;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
 import java.lang.reflect.Method;
@@ -76,11 +76,8 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> next(
-        Context<ListConversations, ResponseDirective> to,
-        Actor actor,
-        Scenario<ListConversations, ResponseDirective> scenario)
-        throws Exception {
-      args.addAll(List.of(to, actor, scenario));
+        Context<ListConversations, ResponseDirective> to, Actor actor) throws Exception {
+      args.addAll(List.of(to, actor));
       if (throwsFromNext != null) {
         throw throwsFromNext;
       }
@@ -89,13 +86,8 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> validateEntry(
-        Actor actor,
-        String course,
-        String sceneName,
-        RawValues raw,
-        Scenario<ListConversations, ResponseDirective> scenario)
-        throws Exception {
-      args.addAll(List.of(actor, course, sceneName, raw, scenario));
+        Actor actor, String course, String sceneName, RawValues raw) throws Exception {
+      args.addAll(List.of(actor, course, sceneName, raw));
       if (throwsFromEntry != null) {
         throw throwsFromEntry;
       }
@@ -114,12 +106,8 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> unauthorized(
-        Actor actor,
-        String course,
-        String sceneName,
-        Scenario<ListConversations, ResponseDirective> scenario)
-        throws Exception {
-      args.addAll(List.of(actor, course, sceneName, scenario));
+        Actor actor, String course, String sceneName) throws Exception {
+      args.addAll(List.of(actor, course, sceneName));
       if (throwsFromUnauthorized != null) {
         throw throwsFromUnauthorized;
       }
@@ -151,22 +139,14 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> next(
-        Context<ListConversations, ResponseDirective> to,
-        Actor actor,
-        Scenario<ListConversations, ResponseDirective> scenario)
-        throws Exception {
-      return behavior.next(to, actor, scenario);
+        Context<ListConversations, ResponseDirective> to, Actor actor) throws Exception {
+      return behavior.next(to, actor);
     }
 
     @Override
     public Context<ListConversations, ResponseDirective> validateEntry(
-        Actor actor,
-        String course,
-        String sceneName,
-        RawValues raw,
-        Scenario<ListConversations, ResponseDirective> scenario)
-        throws Exception {
-      return behavior.validateEntry(actor, course, sceneName, raw, scenario);
+        Actor actor, String course, String sceneName, RawValues raw) throws Exception {
+      return behavior.validateEntry(actor, course, sceneName, raw);
     }
 
     @Override
@@ -177,22 +157,14 @@ class ScenarioDelegateWrapperTest {
 
     @Override
     public Context<ListConversations, ResponseDirective> unauthorized(
-        Actor actor,
-        String course,
-        String sceneName,
-        Scenario<ListConversations, ResponseDirective> scenario)
-        throws Exception {
-      return behavior.unauthorized(actor, course, sceneName, scenario);
+        Actor actor, String course, String sceneName) throws Exception {
+      return behavior.unauthorized(actor, course, sceneName);
     }
 
     @Override
     public void complete(InteractResult<ListConversations, ResponseDirective> result) {
       log.add("中の complete");
     }
-  }
-
-  private static Scenario<ListConversations, ResponseDirective> scenario() {
-    return new Scenario<>("messaging", "listConversations", "id-1");
   }
 
   private static InteractResult<ListConversations, ResponseDirective> refusedResult() {
@@ -209,7 +181,7 @@ class ScenarioDelegateWrapperTest {
         new FailureReason.NotAuthorized());
   }
 
-  /** 型の引数つきの包み方（{@code R.Delegates} の {@code Supplier} を包むときに使う） */
+  /** 型の引数つきの包み方（{@link DelegateMap} に入れる作り方を包むときに使う） */
   private static <S extends Scenes, D> ScenarioDelegate<S, D> wrap(
       ScenarioDelegate<S, D> inner, List<String> log) {
     return new RecordingCompletion<>(inner, log);
@@ -220,39 +192,35 @@ class ScenarioDelegateWrapperTest {
   @Test
   void nextは_引数をそのまま中へ渡し_中の返り値をそのまま返す() throws Exception {
     var spy = new Spy();
-    spy.nextReturns = Context.just(new ListConversations.システムは会話の一覧を表示する(MINE));
+    spy.nextReturns = Context.just(new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     var to =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME));
-    var scenario = scenario();
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
 
-    var returned = new Plain<>(spy).next(to, actor, scenario);
+    var returned = new Plain<>(spy).next(to, actor);
 
     assertThat(returned).isSameAs(spy.nextReturns);
-    assertThat(spy.args).hasSize(3);
+    assertThat(spy.args).hasSize(2);
     assertThat(spy.args.get(0)).isSameAs(to);
     assertThat(spy.args.get(1)).isSameAs(actor);
-    assertThat(spy.args.get(2)).isSameAs(scenario);
   }
 
   @Test
   void validateEntryは_引数をそのまま中へ渡し_中の返り値をそのまま返す() throws Exception {
     var spy = new Spy();
-    spy.entryReturns = Context.just(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+    spy.entryReturns = Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
     var course = new String("basics");
     var sceneName = new String(ENTRY);
     var raw = RawValues.of(Map.of("k", "v"));
-    var scenario = scenario();
 
-    var returned = new Plain<>(spy).validateEntry(actor, course, sceneName, raw, scenario);
+    var returned = new Plain<>(spy).validateEntry(actor, course, sceneName, raw);
 
     assertThat(returned).isSameAs(spy.entryReturns);
-    assertThat(spy.args).hasSize(5);
+    assertThat(spy.args).hasSize(4);
     assertThat(spy.args.get(0)).isSameAs(actor);
     assertThat(spy.args.get(1)).isSameAs(course);
     assertThat(spy.args.get(2)).isSameAs(sceneName);
     assertThat(spy.args.get(3)).isSameAs(raw);
-    assertThat(spy.args.get(4)).isSameAs(scenario);
   }
 
   @Test
@@ -279,19 +247,18 @@ class ScenarioDelegateWrapperTest {
   @Test
   void unauthorizedは_引数をそのまま中へ渡し_中の返り値をそのまま返す() throws Exception {
     var spy = new Spy();
-    spy.unauthorizedReturns = Context.just(new ListConversations.サインインしていない場合_システムはサインインを求める());
+    spy.unauthorizedReturns =
+        Context.just(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める());
     var course = new String("basics");
     var sceneName = new String(ENTRY);
-    var scenario = scenario();
 
-    var returned = new Plain<>(spy).unauthorized(actor, course, sceneName, scenario);
+    var returned = new Plain<>(spy).unauthorized(actor, course, sceneName);
 
     assertThat(returned).isSameAs(spy.unauthorizedReturns);
-    assertThat(spy.args).hasSize(4);
+    assertThat(spy.args).hasSize(3);
     assertThat(spy.args.get(0)).isSameAs(actor);
     assertThat(spy.args.get(1)).isSameAs(course);
     assertThat(spy.args.get(2)).isSameAs(sceneName);
-    assertThat(spy.args.get(3)).isSameAs(scenario);
   }
 
   @Test
@@ -314,23 +281,22 @@ class ScenarioDelegateWrapperTest {
     spy.throwsFromNext = new Exception("next で失敗");
     var to =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME));
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
 
-    assertThatThrownBy(() -> new Plain<>(spy).next(to, actor, scenario()))
-        .isSameAs(spy.throwsFromNext);
+    assertThatThrownBy(() -> new Plain<>(spy).next(to, actor)).isSameAs(spy.throwsFromNext);
   }
 
   @Test
   void validateEntryで中が投げた検査例外とSceneNotFoundは_そのまま通る() {
     var spy = new Spy();
     spy.throwsFromEntry = new Exception("validateEntry で失敗");
-    assertThatThrownBy(() ->
-            new Plain<>(spy).validateEntry(actor, "basics", ENTRY, RawValues.empty(), scenario()))
+    assertThatThrownBy(
+            () -> new Plain<>(spy).validateEntry(actor, "basics", ENTRY, RawValues.empty()))
         .isSameAs(spy.throwsFromEntry);
 
     spy.throwsFromEntry = new SceneNotFound("messaging.listConversations.endpoints.basics.知らない");
-    assertThatThrownBy(() ->
-            new Plain<>(spy).validateEntry(actor, "basics", "知らない", RawValues.empty(), scenario()))
+    assertThatThrownBy(
+            () -> new Plain<>(spy).validateEntry(actor, "basics", "知らない", RawValues.empty()))
         .isSameAs(spy.throwsFromEntry);
   }
 
@@ -351,11 +317,11 @@ class ScenarioDelegateWrapperTest {
   void unauthorizedで中が投げた検査例外とNotImplementedYetは_そのまま通る() {
     var spy = new Spy();
     spy.throwsFromUnauthorized = new Exception("unauthorized で失敗");
-    assertThatThrownBy(() -> new Plain<>(spy).unauthorized(actor, "basics", ENTRY, scenario()))
+    assertThatThrownBy(() -> new Plain<>(spy).unauthorized(actor, "basics", ENTRY))
         .isSameAs(spy.throwsFromUnauthorized);
 
     spy.throwsFromUnauthorized = new NotImplementedYet("messaging.listConversations.unauthorized");
-    assertThatThrownBy(() -> new Plain<>(spy).unauthorized(actor, "basics", ENTRY, scenario()))
+    assertThatThrownBy(() -> new Plain<>(spy).unauthorized(actor, "basics", ENTRY))
         .isSameAs(spy.throwsFromUnauthorized);
   }
 
@@ -373,21 +339,20 @@ class ScenarioDelegateWrapperTest {
   @Test
   void 中のunauthorizedがgoalを返すなら_包んだものも返し_既定のnullにならない() throws Exception {
     var spy = new Spy();
-    spy.unauthorizedReturns = Context.just(new ListConversations.サインインしていない場合_システムはサインインを求める());
+    spy.unauthorizedReturns =
+        Context.just(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める());
 
-    assertThat(new Plain<>(spy).unauthorized(actor, "basics", ENTRY, scenario()))
+    assertThat(new Plain<>(spy).unauthorized(actor, "basics", ENTRY))
         .isSameAs(spy.unauthorizedReturns);
   }
 
   @Test
   void 中のvalidateEntryが成功するなら_包んだものも成功し_既定のSceneNotFoundにならない() {
     var spy = new Spy();
-    spy.entryReturns = Context.just(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+    spy.entryReturns = Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
 
     assertThatCode(() ->
-            assertThat(
-                    new Plain<>(spy)
-                        .validateEntry(actor, "basics", ENTRY, RawValues.empty(), scenario()))
+            assertThat(new Plain<>(spy).validateEntry(actor, "basics", ENTRY, RawValues.empty()))
                 .isSameAs(spy.entryReturns))
         .doesNotThrowAnyException();
   }
@@ -405,22 +370,15 @@ class ScenarioDelegateWrapperTest {
 
   @Test
   void completeだけ上書きして流すと_成功のとき_もとと同じ結果で_中のcompleteと足した処理が1回ずつこの順で呼ばれる() {
-    var R = new R();
     List<String> plainLog = new ArrayList<>();
     var plain =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
             .set(new ListingWithCompletion(plainLog))
             .interactedBy(actor);
 
     List<String> log = new ArrayList<>();
     var wrapped =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
             .set(new RecordingCompletion<>(new ListingWithCompletion(log), log))
             .interactedBy(actor);
 
@@ -430,30 +388,23 @@ class ScenarioDelegateWrapperTest {
     assertThat(wrapped.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.システムは参加している会話の一覧を取得する(ME),
-            new ListConversations.システムは会話の一覧を表示する(MINE));
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(plainLog).containsExactly("中の complete");
     assertThat(log).containsExactly("中の complete", "足した処理");
   }
 
   @Test
   void completeだけ上書きして流すと_権限が無いとき_もとと同じNotAuthorizedで_中のcompleteと足した処理が1回ずつこの順で呼ばれる() {
-    var R = new R();
     var nobody = new SampleActor.Nobody();
     var plain =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
             .set(new ListingWithCompletion(new ArrayList<>()))
             .interactedBy(nobody);
 
     List<String> log = new ArrayList<>();
     var wrapped =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
             .set(new RecordingCompletion<>(new ListingWithCompletion(log), log))
             .interactedBy(nobody);
 
@@ -464,31 +415,26 @@ class ScenarioDelegateWrapperTest {
     assertThat(wrapped.performedScenario())
         .isEqualTo(plain.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
     assertThat(log).containsExactly("中の complete", "足した処理");
   }
 
   @Test
   void 入口から流しても_中のvalidateEntryで進み_足した処理が呼ばれる() {
     List<String> log = new ArrayList<>();
-    var result =
-        new R()
-            .usecaseFrom(
-                "messaging",
-                "listConversations",
-                "basics",
-                ENTRY,
-                RawValues.empty(),
-                new Delegates(
-                    new Delegates.Messaging(
-                        () -> new RecordingCompletion<>(new ListingWithCompletion(log), log)),
-                    new Delegates.Sample(CountdownBehavior::new)))
-            .orElseThrow()
-            .interactedBy(actor);
+    var delegateMap =
+        DelegateMap.builder()
+            .put(
+                ListConversations.FACTORY,
+                () -> new RecordingCompletion<>(new ListingWithCompletion(log), log))
+            .build();
+    var usecase = ListConversations.FACTORY.usecaseFrom("basics", ENTRY, RawValues.empty());
+
+    var result = usecase.set(delegateMap.get(usecase)).interactedBy(actor);
 
     assertThat(result).isInstanceOf(InteractResult.Success.class);
     assertThat(result.performedScenario().getLast().scene())
-        .isEqualTo(new ListConversations.システムは会話の一覧を表示する(MINE));
+        .isEqualTo(new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(log).containsExactly("中の complete", "足した処理");
   }
 
@@ -536,52 +482,64 @@ class ScenarioDelegateWrapperTest {
   // 7. 全部のユースケースの委譲を、包む
 
   @Test
-  void DelegatesのSupplierを1つずつwrapで包み_Rの型の付いたusecaseFromで流すと_足した処理が呼ばれる() {
+  void DelegateMapに入れる作り方を1つずつwrapで包み_名前で引いて流すと_足した処理が呼ばれる() {
     List<String> log = new ArrayList<>();
-    // ユースケースごとの Supplier を、1 つずつ包む
-    var delegates =
-        new Delegates(
-            new Delegates.Messaging(() ->
-                wrap(
-                    new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE)),
-                    log)),
-            new Delegates.Sample(() -> wrap(new CountdownBehavior(), log)));
+    // ユースケースごとの作り方を、1 つずつ包む
+    var delegateMap =
+        DelegateMap.builder()
+            .put(
+                ListConversations.FACTORY,
+                () ->
+                    wrap(
+                        new ListConversationsBehavior(
+                            new ListConversationsBehavior.Deps(a -> MINE)),
+                        log))
+            .put(Countdown.FACTORY, () -> wrap(new CountdownBehavior(), log))
+            .build();
 
     InteractResult<?, ResponseDirective> listed =
-        new R()
-            .usecaseFrom(
-                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), delegates)
-            .orElseThrow()
-            .interactedBy(actor);
+        trigger(
+            R.FACTORIES
+                .usecaseFrom("messaging", "listConversations", "basics", ENTRY, RawValues.empty())
+                .orElseThrow(),
+            delegateMap,
+            actor);
     assertThat(listed).isInstanceOf(InteractResult.Success.class);
     assertThat(listed.performedScenario().getLast().scene())
-        .isEqualTo(new ListConversations.システムは会話の一覧を表示する(MINE));
+        .isEqualTo(new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(log).containsExactly("足した処理");
 
     InteractResult<?, ResponseDirective> refused =
-        new R()
-            .usecaseFrom(
-                "messaging", "listConversations", "basics", ENTRY, RawValues.empty(), delegates)
-            .orElseThrow()
-            .interactedBy(new SampleActor.Guest(ME));
+        trigger(
+            R.FACTORIES
+                .usecaseFrom("messaging", "listConversations", "basics", ENTRY, RawValues.empty())
+                .orElseThrow(),
+            delegateMap,
+            new SampleActor.Guest(ME));
     assertThat(((InteractResult.Failure<?, ResponseDirective>) refused).reason())
         .isInstanceOf(FailureReason.NotAuthorized.class);
     assertThat(log).containsExactly("足した処理", "足した処理");
 
     // ほかのユースケースも、同じ包みが付く。指示は、ResponseDirective の型のまま読める
     InteractResult<?, ResponseDirective> stopped =
-        new R()
-            .usecaseFrom(
-                "sample",
-                "countdown",
-                "basics",
-                "システムは数を減らす",
-                RawValues.of(Map.of("count", 13)),
-                delegates)
-            .orElseThrow()
-            .interactedBy(actor);
+        trigger(
+            R.FACTORIES
+                .usecaseFrom(
+                    "sample",
+                    "countdown",
+                    "basics",
+                    "システムは数を減らす",
+                    RawValues.of(Map.of("count", 13)))
+                .orElseThrow(),
+            delegateMap,
+            actor);
     ResponseDirective directive = stopped.performedScenario().getLast().directive();
     assertThat(directive).isEqualTo(new ResponseDirective.responseWith(409));
     assertThat(log).containsExactly("足した処理", "足した処理", "足した処理");
+  }
+
+  private static <S extends Scenes, D> InteractResult<S, D> trigger(
+      Usecase<S, D> usecase, DelegateMap delegateMap, Actor actor) {
+    return usecase.set(delegateMap.get(usecase)).interactedBy(actor);
   }
 }

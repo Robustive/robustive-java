@@ -41,10 +41,10 @@ public sealed interface InteractResult<S extends Scenes, D> {
   /** 通ったコンテキスト（Robustive-ts の {@code performedScenario}。変えられない並び） */
   List<Context<S, D>> performedScenario();
 
-  /** 始めた時刻（Robustive-ts の {@code startAt}。渡した時計で読む） */
+  /** 始めた時刻（Robustive-ts の {@code startAt}。系の時計で、その場で読む） */
   Instant startAt();
 
-  /** 終えた時刻（Robustive-ts の {@code endAt}。渡した時計で読む） */
+  /** 終えた時刻（Robustive-ts の {@code endAt}。系の時計で、その場で読む） */
   Instant endAt();
 
   /** かかった時間（Robustive-ts の {@code elapsedTimeMs}。単調な時計（{@link System#nanoTime()}）で測る） */

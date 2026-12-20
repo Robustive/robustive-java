@@ -2,29 +2,24 @@ package example;
 
 import example.messaging.AccountId;
 import example.messaging.ConversationSummary;
-import example.messaging.ListConversations;
 import example.messaging.ListConversationsBehavior;
-import example.messaging.ListConversationsBehaviorBase;
-import example.messaging.ListConversationsScenario;
 import example.messaging.ListConversationsSkeleton;
+import example.messaging.ListConversationsUsecase.ListConversations;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
 import io.github.robustive.Context;
+import io.github.robustive.DelegateMap;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
 import io.github.robustive.RawValues;
-import io.github.robustive.ScenarioDelegate;
-import io.github.robustive.Usecase;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
- * 利用側の見本の入口。書いてある振る舞いで、シナリオを流し、続けて、骨組みのままで流し、最後に、権限の無いアクターで流す（サインインしていない人は、入口のゴールで終える。表が許していない種別の人は、権限が無いときの行き先
- * （{@code unauthorized}）で終える）。振る舞いの持たせ方は 3 通り（{@code set}
- * で渡す形と、{@code Scenario} を継いだクラスが持つ形と、名前と生の値から作るときに、{@code R} の型の付いた {@code usecaseFrom} に
- * {@code R.Delegates} で渡す形）。{@code R.Delegates} の {@code Supplier} を {@link CompletionRecorder} で包んで、後始末を付ける形も、1 つ置く。出すのは、返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
+ * 利用側の見本の入口。振る舞いの置き場（{@link DelegateMap}）を組み、要求ごとのサービス（{@link Service}）の {@code trigger} で流す。書いてある
+ * 振る舞いで流し、続けて、骨組みのままで流し、権限の無いアクターで流し（サインインしていない人は、入口のゴールで終える。表が許していない種別の
+ * 人は、権限が無いときの行き先（{@code unauthorized}）で終える）、最後に、外から来た名前で引いて見つからないとき（404）を出す。出すのは、
+ * 返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
 
@@ -36,46 +31,56 @@ public final class Main {
 
   private Main() {}
 
+  /** 一覧を引く口は、偽物（決まった 1 件を返す） */
+  static final ListConversationsBehavior.ConversationQuery QUERY =
+      accountId -> List.of(new ConversationSummary("conversation-1", "はじめての会話"));
+
+  /** 本番の組み立て: 生成物の形の口で、全部の作り方を渡す。起動のときに、入れ忘れを確かめる */
+  static DelegateMap written() {
+    var delegateMap =
+        Delegates.of(
+            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(QUERY)));
+    delegateMap.requireAll(R.FACTORIES);
+    return delegateMap;
+  }
+
+  /** 骨組みのまま */
+  static DelegateMap skeleton() {
+    return Delegates.of(ListConversationsSkeleton::new);
+  }
+
+  /** 作り方を、後始末の包み（{@link CompletionRecorder}）で包んで入れる */
+  static DelegateMap writtenWithCompletion(Consumer<? super InteractResult<?, ?>> onComplete) {
+    return DelegateMap.builder()
+        .put(
+            ListConversations.FACTORY,
+            () ->
+                CompletionRecorder.wrap(
+                    new ListConversationsBehavior(new ListConversationsBehavior.Deps(QUERY)),
+                    onComplete))
+        .build();
+  }
+
   public static void main(String[] args) {
-    var actor = new SampleActor.SignedIn(new AccountId("account-1"));
-    // 一覧を引く口は、偽物（決まった 1 件を返す）
-    ListConversationsBehavior.ConversationQuery query =
-        accountId -> List.of(new ConversationSummary("conversation-1", "はじめての会話"));
-    var written = new ListConversationsBehavior(new ListConversationsBehavior.Deps(query));
-    var skeleton = new ListConversationsSkeleton();
+    var me = new SampleActor.SignedIn(new AccountId("account-1"));
 
     System.out.println("[書いてある振る舞い] messaging.listConversations");
-    System.out.println("(1) シーン " + COURSE + "." + ENTRY + " から流す。振る舞いは set で渡す");
-    print(fromScene(new R(), actor, written));
-    System.out.println("(2) (1) と同じシーンから流す。振る舞いは Scenario を継いだクラスが持つ（set しない）");
-    print(fromSceneHeld(holding(written), actor));
-    System.out.println("(3) (1) と同じシーンから、仮想スレッドで流す（interactedByAsync）。結果を待つ");
-    print(fromSceneAsync(new R(), actor, written));
     System.out.println(
-        "(4) 名前と生の値から、入口 "
-            + COURSE
-            + "/"
-            + ENTRY
-            + " から流す。振る舞いは Delegates で、その場で渡す（R の型の付いた usecaseFrom）");
-    print(
-        fromEntryWith(
-            new R(),
-            actor,
-            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
+        "(1) シーン " + COURSE + "." + ENTRY + " から流す（R.Messaging.ListConversations.Basics…）");
+    print(fromScene(new Service(written(), me), me));
+    System.out.println("(2) (1) と同じシーンから、仮想スレッドで流す（interactedByAsync）。結果を待つ");
+    print(fromSceneAsync(written(), me));
     System.out.println(
-        "(5) (4) と同じ。Delegates の Supplier を CompletionRecorder で包み、完了したときに 1 行出す（ユースケースごとに包む後始末）");
-    print(
-        fromEntryWithCompletion(
-            new R(),
-            actor,
-            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query)),
-            Main::printCompletion));
+        "(3) 外から来た名前と生の値で、入口 " + COURSE + "/" + ENTRY + " から流す（R.FACTORIES.usecaseFrom）");
+    print(fromEntry(new Service(written(), me)));
+    System.out.println("(4) (3) と同じ。作り方を CompletionRecorder で包み、完了したときに 1 行出す");
+    print(fromEntry(new Service(writtenWithCompletion(Main::printCompletion), me)));
 
     System.out.println("[骨組みのまま] messaging.listConversations");
-    System.out.println("(1) 同じシーンから流す。振る舞いは set で渡す");
-    print(fromScene(new R(), actor, skeleton));
-    System.out.println("(2) 同じ入口から流す。振る舞いは Delegates で、その場で渡す");
-    print(fromEntryWith(new R(), actor, ListConversationsSkeleton::new));
+    System.out.println("(1) 同じシーンから流す");
+    print(fromScene(new Service(skeleton(), me), me));
+    System.out.println("(2) 同じ入口から流す");
+    print(fromEntry(new Service(skeleton(), me)));
 
     System.out.println("[権限が無い] messaging.listConversations");
     System.out.println(
@@ -84,107 +89,33 @@ public final class Main {
             + "/"
             + ENTRY
             + " から流す。名義が無いので、入口がサインインを求めるゴールを返し、表を通らずに終える（権限で断った印は付かない）");
-    print(
-        fromEntryWith(
-            new R(),
-            new SampleActor.Nobody(),
-            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
+    print(fromEntry(new Service(written(), new SampleActor.Nobody())));
     System.out.println(
         "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。入口は始めのシーンを作るが、表が断り、振る舞いの unauthorized が返したエラー画面のゴール（403）で終える");
-    print(
-        fromEntryWith(
-            new R(),
-            new SampleActor.Guest(new AccountId("account-2")),
-            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(query))));
+    print(fromEntry(new Service(written(), new SampleActor.Guest(new AccountId("account-2")))));
+
+    System.out.println("[見つからない] 外から来た名前が、一覧に無い");
+    System.out.println("(1) messaging.知らない を引く");
+    print(new Service(written(), me).handle("messaging", "知らない", COURSE, ENTRY, RawValues.empty()));
   }
 
-  /** 振る舞いを、Scenario を継いだクラスが持つ形の R */
-  static R holding(ListConversationsBehaviorBase behavior) {
-    return new R(
-        R.Requirements.plain()
-            .withMessaging(messaging ->
-                messaging.withListConversations((domain, usecase, id) ->
-                    new ListConversationsScenario(domain, usecase, id, behavior))));
-  }
-
-  /** シーンから流す。振る舞いは set で渡す */
+  /** シーンから流す（{@code new} の無い形が、流す {@code Usecase} を返す） */
   static InteractResult<ListConversations, ResponseDirective> fromScene(
-      R R, SampleActor.SignedIn actor, ListConversationsBehaviorBase behavior) {
-    return R.messaging
-        .listConversations
-        .basics
-        .システムは参加している会話の一覧を取得する(actor.accountId())
-        .set(behavior)
-        .interactedBy(actor);
+      Service service, SampleActor.SignedIn actor) {
+    return service.trigger(
+        R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(actor.accountId()));
   }
 
   /** シーンから、仮想スレッドで流し、結果を待つ */
   static InteractResult<ListConversations, ResponseDirective> fromSceneAsync(
-      R R, SampleActor.SignedIn actor, ListConversationsBehaviorBase behavior) {
-    return R.messaging
-        .listConversations
-        .basics
-        .システムは参加している会話の一覧を取得する(actor.accountId())
-        .set(behavior)
-        .interactedByAsync(actor)
-        .join();
+      DelegateMap delegateMap, SampleActor.SignedIn actor) {
+    var usecase = R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(actor.accountId());
+    return usecase.set(delegateMap.get(usecase)).interactedByAsync(actor).join();
   }
 
-  /** シーンから流す。振る舞いは、R を作るときに渡してある（{@code Scenario} を継いだクラスが持つ。{@code set} しない） */
-  static InteractResult<ListConversations, ResponseDirective> fromSceneHeld(
-      R R, SampleActor.SignedIn actor) {
-    return R.messaging
-        .listConversations
-        .basics
-        .システムは参加している会話の一覧を取得する(actor.accountId())
-        .interactedBy(actor);
-  }
-
-  /**
-   * 名前と生の値から、入口で流す（HTTP の層の形）。振る舞いは、生成物の Delegates で、その場で渡す（{@code R} の型の付いた {@code
-   * usecaseFrom}。指示の型が付いたまま返る）
-   */
-  static InteractResult<?, ResponseDirective> fromEntryWith(
-      R R,
-      SampleActor actor,
-      Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> behavior) {
-    Optional<Usecase<?, ResponseDirective>> usecase =
-        R.usecaseFrom(
-            "messaging",
-            "listConversations",
-            COURSE,
-            ENTRY,
-            RawValues.empty(),
-            new R.Delegates(new R.Delegates.Messaging(behavior)));
-    if (usecase.isEmpty()) {
-      throw new IllegalStateException("登録に無い: messaging.listConversations");
-    }
-    return usecase.get().interactedBy(actor);
-  }
-
-  /**
-   * 名前と生の値から、入口で流す。振る舞いは、生成物の Delegates の {@code Supplier} が作る委譲を、{@link CompletionRecorder}
-   * で包んで渡す（完了するたびに、後始末を 1 回呼ぶ）。ユースケースごとの {@code Supplier} を、1 つずつ包む
-   */
-  static InteractResult<?, ResponseDirective> fromEntryWithCompletion(
-      R R,
-      SampleActor actor,
-      Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> behavior,
-      Consumer<? super InteractResult<?, ?>> onComplete) {
-    Optional<Usecase<?, ResponseDirective>> usecase =
-        R.usecaseFrom(
-            "messaging",
-            "listConversations",
-            COURSE,
-            ENTRY,
-            RawValues.empty(),
-            new R.Delegates(
-                new R.Delegates.Messaging(
-                    () -> CompletionRecorder.wrap(behavior.get(), onComplete))));
-    if (usecase.isEmpty()) {
-      throw new IllegalStateException("登録に無い: messaging.listConversations");
-    }
-    return usecase.get().interactedBy(actor);
+  /** 外から来た名前と生の値で、入口から流す（HTTP の層の形） */
+  static Service.Response fromEntry(Service service) {
+    return service.handle("messaging", "listConversations", COURSE, ENTRY, RawValues.empty());
   }
 
   /** 後始末の見本: 終えたユースケースと、結果の種類だけを出す（id と時刻は、毎回変わるので出さない） */
@@ -196,6 +127,15 @@ public final class Main {
           case InteractResult.Failure<?, ?> failure -> "失敗（" + kindOf(failure.reason()) + "）";
         };
     System.out.println("  後始末: " + result.domain() + "." + result.usecase() + " を終えた。" + outcome);
+  }
+
+  private static void print(Service.Response response) {
+    if (response.result() == null) {
+      System.out.println("  状態の番号: " + response.status() + "（ユースケースが見つからない）");
+      return;
+    }
+    print(response.result());
+    System.out.println("  状態の番号: " + response.status());
   }
 
   private static void print(InteractResult<?, ?> result) {
@@ -224,7 +164,7 @@ public final class Main {
 
   private static String describe(Context<?, ?> context) {
     String text = context.course() + "." + context.sceneName();
-    if (context.scene() instanceof ListConversations.システムは会話の一覧を表示する(var conversations)) {
+    if (context.scene() instanceof ListConversations.Goals.システムは会話の一覧を表示する(var conversations)) {
       text += "（会話 " + conversations.size() + " 件）";
     }
     return context.hasDirective() ? text + "（指示: " + context.directive() + "）" : text;

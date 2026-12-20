@@ -3,7 +3,7 @@ package example.messaging;
 import io.github.robustive.Actor;
 
 /**
- * 利用側の見本: 見本のアクター。種別（{@link SampleActorKind}）を返す。権限の表は、{@code R} が {@code register} に渡す、見本の確かめる関数
+ * 利用側の見本: 見本のアクター。種別（{@link SampleActorKind}）を返す。権限の表は、{@code FACTORY} が {@code UsecaseFactory.of} に渡す、見本の確かめる関数
  * （{@code example.SampleAuthorizer}）が、種別で引く
  */
 public sealed interface SampleActor extends Actor {
