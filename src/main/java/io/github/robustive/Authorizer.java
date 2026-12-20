@@ -6,7 +6,8 @@ package io.github.robustive;
  *
  * <p>{@link Usecase#interactedBy} は、流す頭で、始めのシーンが決まってから、これと、委譲の {@link ScenarioDelegate#authorize}
  * の両方を呼び、AND を取る（これが {@code false} なら、委譲の {@link ScenarioDelegate#authorize} は呼ばない。委譲は、これの拒否を
- * 覆せない）。呼ぶのは、1 つの {@link Usecase} で、始めのシーンの 1 回だけ（途中で着いたシーンでは、呼ばない）。
+ * 覆せない）。呼ぶのは、{@link Usecase} が、まだ始めのシーンから進んでいないときだけ（途中で着いたシーンでは、呼ばない。委譲の {@link
+ * ScenarioDelegate#authorize} は、流すたびに呼ぶ）。
  *
  * <p>だれでも通すときは、{@code (actor, course, sceneName) -> true} と書く。
  *

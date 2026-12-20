@@ -75,8 +75,17 @@ public final class Usecase<S extends Scenes, D> {
   /** 今のコンテキスト。入口から作り、まだ入口を呼んでいなければ {@code null} */
   private Context<S, D> current;
 
-  /** 権限の確かめが済んだか（通った。断られて、行き先へ進んだ。入口が終わりのシーンを返した）。済めば、もう確かめない */
-  private boolean authorizationSettled;
+  /**
+   * 始めのシーン（入口からなら、入口が返したシーン）から、もう進んだか（{@code next} か、{@code unauthorized} の行き先へ）。進めば、権限の表
+   * （{@link Authorizer}）は、もう引かない（D-48）
+   */
+  private boolean progressed;
+
+  /**
+   * 流して（{@link #interactedBy} の成功か、{@link #progress}）、終わりのシーンに着いたか（D-47）。着いたら、もう流せない。作った
+   * ばかりで、始めのシーンが終わりのシーンのとき（まだ流していない）は、{@code false}
+   */
+  private boolean finished;
 
   private Usecase(
       UsecaseFactory<S, D> factory,
@@ -222,11 +231,12 @@ public final class Usecase<S extends Scenes, D> {
    *       権限を確かめずに、その失敗で終える（通った並びは空）。入口が終わりのシーン（{@link Context#isTerminal()}: ゴールか、指示つき）を
    *       返したら、権限を確かめずに、ふつうの成功（{@link InteractResult.Success#unauthorized()} が {@code false}）で終える（通った並びは、
    *       そのシーンだけ）。ほかのときは、今のコンテキストが X。
-   *   <li>権限の確かめが、まだ済んでいなければ（作ってから、まだ進んでいなければ）、{@link Authorizer#canAuthorize} と、{@link
-   *       ScenarioDelegate#authorize} の AND を取る（{@link Authorizer} が {@code false} なら、{@link ScenarioDelegate#authorize} は
-   *       呼ばない）。渡すコースとシーンの名前は、{@link #course()} と {@link #scene()}。シーンから始めたときは、X が終わりのシーンでも
-   *       確かめる。
-   *   <li>通らなければ、{@link ScenarioDelegate#unauthorized} を呼ぶ。goals のシーンのコンテキストが返れば、成功（{@link
+   *   <li>権限を確かめる（呼ぶたびに。D-48）。まだ進んでいなければ（作ってから、{@code next} も {@code unauthorized} の行き先へも
+   *       進んでいなければ）、{@link Authorizer#canAuthorize} と、{@link ScenarioDelegate#authorize} の AND（{@link Authorizer} が {@code
+   *       false} なら、{@link ScenarioDelegate#authorize} は呼ばない）。進んだあと（{@link #progress} で進めた、前の流れが途中で失敗した）は、
+   *       {@link ScenarioDelegate#authorize} だけ。渡すコースとシーンの名前は、まだ進んでいなければ {@link #course()} と {@link #scene()}
+   *       （入口からなら、外から来たまま）、進んだあとは、今のコンテキストのもの。シーンから始めたときは、X が終わりのシーンでも確かめる。
+   *   <li>通らなければ、{@link ScenarioDelegate#unauthorized} を、確かめたときと同じ名前で呼ぶ。goals のシーンのコンテキストが返れば、成功（{@link
    *       InteractResult.Success#unauthorized()} が {@code true}）で、通った並びは {@code [X, 返ったもの]}。{@code null} か、goals で
    *       ないシーンなら、{@link FailureReason.NotAuthorized} で、通った並びは {@code [X]}。
    *   <li>通れば、{@code recursiveWrapper} に、続き（{@code recursive}）を渡して呼ぶ。続きは、X から、コンテキストが止まるまで {@link
@@ -256,13 +266,25 @@ public final class Usecase<S extends Scenes, D> {
    * @param actor 流すアクター
    * @param recursiveWrapper 続きを包む口（たとえば、トランザクションの文脈を用意して、{@code recursive.get()} を呼ぶ）
    * @return 結果（{@code recursiveWrapper} を呼んだときは、それが返したもの）。失敗も、投げずに返す
-   * @throws IllegalStateException {@code recursiveWrapper} が {@code recursive} を、呼ばなかった、2 回以上呼んだ
+   * <p><b>終わった {@code Usecase} は、流せない</b>（D-47）。流して終わりのシーン（ゴールか、指示つき）に着いた {@code Usecase} なら、{@link
+   * IllegalStateException} を投げる（{@code complete} も、{@code recursiveWrapper} も、呼ばない）。終わっていない所（{@link #progress}
+   * で途中まで進めた、前の流れが途中で失敗した）からは、着いた所から続ける。作ったばかりで、始めのシーンが終わりのシーンのもの（まだ流して
+   * いない）は、流せる（権限を確かめて、そのシーンで終える）。始めから流し直すときは、{@link #withId} で写しを作る。
+   * <b>Robustive-ts と変えている所</b>: Robustive-ts は、すぐ成功で返り、{@code complete} を、もう 1 回呼ぶ。
+   *
+   * @throws IllegalStateException 終わった {@code Usecase} を流した。{@code recursiveWrapper} が {@code recursive} を、呼ばなかった、2
+   *     回以上呼んだ
    */
   public InteractResult<S, D> interactedBy(
       Actor actor,
       Function<Supplier<InteractResult<S, D>>, InteractResult<S, D>> recursiveWrapper) {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(recursiveWrapper, "recursiveWrapper");
+    if (finished) {
+      // 終わった Usecase は、もう流せない。complete も包む口も呼ばない（D-47）
+      throw new IllegalStateException(
+          "終わった Usecase は、もう流せない（始めから流すときは、withId で写しを作る）: " + pathOf(current.scene()));
+    }
     return ScopedValue.where(RUNNING, this)
         .call(() -> new Run(actor, Robustive.stepLimit()).interact(recursiveWrapper));
   }
@@ -280,8 +302,8 @@ public final class Usecase<S extends Scenes, D> {
 
   /**
    * {@link #interactedBy(Actor, Function)} を、新しい仮想スレッド（{@link Thread#ofVirtual()}）の中で呼ぶ。すぐに戻る。結果で、返した
-   * {@link CompletableFuture} を完了する。例外か {@link Error} が出たときは（{@code recursive} を呼ばなかった、2 回以上呼んだときの {@link
-   * IllegalStateException} を含む）、その例外で完了する。{@code recursiveWrapper} も、仮想スレッドの
+   * {@link CompletableFuture} を完了する。例外か {@link Error} が出たときは（終わった {@code Usecase} を流した、{@code recursive} を
+   * 呼ばなかった、2 回以上呼んだときの {@link IllegalStateException} を含む）、その例外で完了する。{@code recursiveWrapper} も、仮想スレッドの
    * 中で走る（呼んだスレッドに結び付いたもの（{@link ScopedValue}、開いているトランザクション、ログの文脈）は、引き継がない。要るなら、{@code
    * recursiveWrapper} の中で用意する）。
    *
@@ -316,10 +338,10 @@ public final class Usecase<S extends Scenes, D> {
    *
    * <ul>
    *   <li>入口から作り、まだ入口を呼んでいなければ、{@link ScenarioDelegate#validateEntry} を呼んで、始めのシーンを作るだけ（それを返す）。
-   *       権限の確かめは、その次の 1 歩。入口が終わりのシーンを返したら、権限は確かめない（{@link #interactedBy} と同じ）。
+   *       入口の 1 歩では、権限を確かめない。
    *   <li>今のコンテキストが終わりのシーン（ゴールか、指示つき）なら、{@link IllegalStateException}。
-   *   <li>権限の確かめが、まだ済んでいなければ（初めの 1 歩）、{@link Authorizer} と {@link ScenarioDelegate#authorize} を確かめる。
-   *       断られたら、{@link ScenarioDelegate#unauthorized} のゴールに進む（それを返す）。ゴールが無ければ（{@code null} か、goals で
+   *   <li>呼ぶたびに、権限を確かめる（D-48。{@link #interactedBy} の 2 と同じ。表 {@link Authorizer} は、まだ進んでいないときだけ、委譲の
+   *       {@link ScenarioDelegate#authorize} は毎回。名前は、まだ進んでいなければ始めの名前、進んだあとは今のコンテキストのもの）。断られたら、{@link ScenarioDelegate#unauthorized} のゴールに進む（それを返す）。ゴールが無ければ（{@code null} か、goals で
    *       ないシーン）、{@link ActorNotAuthorized} を投げる。
    *   <li>通れば、{@link ScenarioDelegate#next} を 1 回呼び、返ったものを返す。
    * </ul>
@@ -337,30 +359,33 @@ public final class Usecase<S extends Scenes, D> {
 
   private Context<S, D> step(Actor actor) throws Exception {
     if (current == null) {
-      Context<S, D> entered = enter(actor);
-      if (entered.isTerminal()) {
-        authorizationSettled = true;
-      }
-      return entered;
+      // 入口の 1 歩は、権限を確かめない（D-27、D-48）
+      return reached(enter(actor));
     }
     if (current.isTerminal()) {
       throw new IllegalStateException("止まるコンテキストからは、進めない: " + pathOf(current.scene()));
     }
-    if (!authorizationSettled) {
-      if (!isAuthorized(actor)) {
-        Context<S, D> goal = unauthorized(actor);
-        if (!isGoal(goal)) {
-          throw new ActorNotAuthorized(actor, domain(), name());
-        }
-        current = goal;
-        authorizationSettled = true;
-        return goal;
+    if (!isAuthorized(actor)) {
+      Context<S, D> goal = unauthorized(actor);
+      if (!isGoal(goal)) {
+        throw new ActorNotAuthorized(actor, domain(), name());
       }
-      authorizationSettled = true;
+      current = goal;
+      progressed = true;
+      return reached(goal);
     }
     Context<S, D> next = returned(requireDelegate().next(current, actor), pathOf(current.scene()));
     current = next;
-    return next;
+    progressed = true;
+    return reached(next);
+  }
+
+  /** 終わりのシーンに着いたら、終わった印を付ける（D-47） */
+  private Context<S, D> reached(Context<S, D> context) {
+    if (context.isTerminal()) {
+      finished = true;
+    }
+    return context;
   }
 
   /** 入口を呼び、返ったものを、今のコンテキストにする */
@@ -374,17 +399,33 @@ public final class Usecase<S extends Scenes, D> {
   }
 
   /**
-   * {@link UsecaseFactory#of} に渡した {@link Authorizer} と、委譲の {@link ScenarioDelegate#authorize} の AND。{@link Authorizer} が
-   * {@code false} なら、委譲は呼ばない。委譲が無ければ、委譲の分は {@code true}。名前は、始めのコースとシーンの名前（入口からなら、外から来たまま）
+   * 権限の確かめ（D-48）。まだ進んでいなければ、{@link UsecaseFactory#of} に渡した {@link Authorizer} と、委譲の {@link
+   * ScenarioDelegate#authorize} の AND（{@link Authorizer} が {@code false} なら、委譲は呼ばない）。進んだあとは、委譲の {@link
+   * ScenarioDelegate#authorize} だけ。委譲が無ければ、委譲の分は {@code true}。名前は {@link #authorizingCourse()} と {@link
+   * #authorizingSceneName()}
    */
   private boolean isAuthorized(Actor actor) {
-    return factory.authorizer().canAuthorize(actor, course, sceneName)
-        && (delegate == null || delegate.authorize(actor, domain(), name(), course, sceneName));
+    String atCourse = authorizingCourse();
+    String atScene = authorizingSceneName();
+    return (progressed || factory.authorizer().canAuthorize(actor, atCourse, atScene))
+        && (delegate == null || delegate.authorize(actor, domain(), name(), atCourse, atScene));
   }
 
-  /** 委譲の {@link ScenarioDelegate#unauthorized}。委譲が無ければ {@code null}（行き先なし） */
+  /** 委譲の {@link ScenarioDelegate#unauthorized}（名前は、確かめたときと同じ）。委譲が無ければ {@code null}（行き先なし） */
   private Context<S, D> unauthorized(Actor actor) throws Exception {
-    return delegate == null ? null : delegate.unauthorized(actor, course, sceneName);
+    return delegate == null
+        ? null
+        : delegate.unauthorized(actor, authorizingCourse(), authorizingSceneName());
+  }
+
+  /** 権限を確かめるコースの名前。まだ進んでいなければ、始めの名前（入口からなら、外から来たまま）。進んだあとは、今のコンテキストのもの */
+  private String authorizingCourse() {
+    return progressed ? Scenes.courseOf(current.scene()).name() : course;
+  }
+
+  /** 権限を確かめるシーンの名前。まだ進んでいなければ、始めの名前（入口からなら、外から来たまま）。進んだあとは、今のコンテキストのもの */
+  private String authorizingSceneName() {
+    return progressed ? Scenes.nameOf(current.scene()) : sceneName;
   }
 
   /** goals のシーンのコンテキストか（指示が付いているだけでは、goal としない） */
@@ -469,24 +510,21 @@ public final class Usecase<S extends Scenes, D> {
           performed.add(entered);
           // 入口が返した終わりのシーン（始めのシーンを作れなかった答え）は、権限を確かめずに、そのシーンで終える（D-26、D-27）
           if (entered.isTerminal()) {
-            authorizationSettled = true;
             return success(false);
           }
         } else {
           performed.add(current);
         }
-        if (!authorizationSettled) {
-          if (!isAuthorized(actor)) {
-            Context<S, D> goal = unauthorized(actor);
-            if (!isGoal(goal)) {
-              return failure(new FailureReason.NotAuthorized());
-            }
-            performed.add(goal);
-            current = goal;
-            authorizationSettled = true;
-            return success(true);
+        // 権限は、interactedBy を呼ぶたびに確かめる（表は、まだ進んでいないときだけ。D-48）
+        if (!isAuthorized(actor)) {
+          Context<S, D> goal = unauthorized(actor);
+          if (!isGoal(goal)) {
+            return failure(new FailureReason.NotAuthorized());
           }
-          authorizationSettled = true;
+          performed.add(goal);
+          current = goal;
+          progressed = true;
+          return success(true);
         }
         return null;
       } catch (Exception error) {
@@ -512,6 +550,7 @@ public final class Usecase<S extends Scenes, D> {
           at = returned(requireDelegate().next(at, actor), pathOf(at.scene()));
           performed.add(at);
           current = at;
+          progressed = true;
         }
         return success(false);
       } catch (Exception error) {
@@ -526,6 +565,8 @@ public final class Usecase<S extends Scenes, D> {
     }
 
     private InteractResult<S, D> success(boolean unauthorized) {
+      // 成功は、いつも終わりのシーンで終わる（D-47）
+      finished = true;
       Duration elapsed = Duration.ofNanos(System.nanoTime() - began);
       return new InteractResult.Success<>(
           id, domain(), name(), actor, performed, startAt, Instant.now(), elapsed, unauthorized);

@@ -113,18 +113,68 @@ class ProgressTest {
     assertThat(usecase.currentContext()).isEqualTo(COUNTED);
     assertThat(calls)
         .containsExactly(
-            "canAuthorize basics/" + COUNT, "authorize basics/" + COUNT, "next", "next", "next");
+            "canAuthorize basics/" + COUNT,
+            "authorize basics/" + COUNT,
+            "next",
+            "authorize basics/" + COUNT,
+            "next",
+            "authorize basics/" + COUNT,
+            "next");
   }
 
   @Test
-  void 権限は初めの1歩でだけ確かめる() throws Exception {
+  void 表は初めの1歩でだけ引き_振る舞いのauthorizeはprogressのたびに呼ぶ() throws Exception {
     var usecase = factory(true).create(new Countdown.Basics.システムは数を減らす(3)).set(new Probe());
 
     usecase.progress(ME);
     usecase.progress(ME);
+    usecase.progress(ME);
 
     assertThat(calls).filteredOn(call -> call.startsWith("canAuthorize")).hasSize(1);
-    assertThat(calls).filteredOn(call -> call.startsWith("authorize")).hasSize(1);
+    assertThat(calls).filteredOn(call -> call.startsWith("authorize")).hasSize(3);
+  }
+
+  @Test
+  void 進んだあとのauthorizeとunauthorizedには_今のコンテキストのコースとシーンの名前が渡る() throws Exception {
+    var refuse = new java.util.concurrent.atomic.AtomicBoolean();
+    var usecase =
+        factory(true)
+            .create(new Countdown.Basics.システムは数を減らす(1))
+            .set(
+                new ScenarioDelegateWrapper<>(new CountdownBehavior()) {
+                  @Override
+                  public Context<Countdown, ResponseDirective> next(
+                      Context<Countdown, ResponseDirective> to, Actor actor) {
+                    calls.add("next");
+                    return Context.just(new Countdown.Alternatives.不吉な数の場合_システムは数えるのをやめる(1));
+                  }
+
+                  @Override
+                  public boolean authorize(
+                      Actor actor, String domain, String usecase, String course, String sceneName) {
+                    calls.add("authorize " + course + "/" + sceneName);
+                    return !refuse.get();
+                  }
+
+                  @Override
+                  public Context<Countdown, ResponseDirective> unauthorized(
+                      Actor actor, String course, String sceneName) {
+                    calls.add("unauthorized " + course + "/" + sceneName);
+                    return COUNTED;
+                  }
+                });
+
+    usecase.progress(ME);
+    refuse.set(true);
+    assertThat(usecase.progress(ME)).isSameAs(COUNTED);
+
+    assertThat(calls)
+        .containsExactly(
+            "canAuthorize basics/" + COUNT,
+            "authorize basics/" + COUNT,
+            "next",
+            "authorize alternatives/不吉な数の場合_システムは数えるのをやめる",
+            "unauthorized alternatives/不吉な数の場合_システムは数えるのをやめる");
   }
 
   @Test
@@ -225,7 +275,7 @@ class ProgressTest {
   }
 
   @Test
-  void 入口が終わりのシーンを返したら_権限は確かめず_そのあとinteractedByしても確かめない() throws Exception {
+  void 入口が終わりのシーンを返したら_権限は確かめず_終わったのでprogressもinteractedByも投げる() throws Exception {
     var probe = new Probe();
     probe.entryReturns = COUNTED;
     var usecase =
@@ -233,16 +283,12 @@ class ProgressTest {
 
     assertThat(usecase.progress(ME)).isSameAs(COUNTED);
     assertThatThrownBy(() -> usecase.progress(ME)).isInstanceOf(IllegalStateException.class);
-
-    var result = usecase.interactedBy(ME);
-    assertThat(result).isInstanceOf(InteractResult.Success.class);
-    assertThat(((InteractResult.Success<?, ?>) result).unauthorized()).isFalse();
-    assertThat(result.performedScenario()).containsExactly(COUNTED);
-    assertThat(calls).containsExactly("entry", "complete");
+    assertThatThrownBy(() -> usecase.interactedBy(ME)).isInstanceOf(IllegalStateException.class);
+    assertThat(calls).containsExactly("entry");
   }
 
   @Test
-  void progressのあとinteractedByは_今のコンテキストから続け_権限はもう確かめない() throws Exception {
+  void progressのあとinteractedByは_今のコンテキストから続け_表は引かず_authorizeはもう1回() throws Exception {
     var usecase = factory(true).create(new Countdown.Basics.システムは数を減らす(3)).set(new Probe());
 
     usecase.progress(ME);
@@ -251,9 +297,43 @@ class ProgressTest {
     assertThat(result.performedScenario())
         .containsExactly(counting(2), counting(1), counting(0), COUNTED);
     assertThat(calls).filteredOn(call -> call.startsWith("canAuthorize")).hasSize(1);
-    assertThat(calls).filteredOn(call -> call.startsWith("authorize")).hasSize(1);
+    assertThat(calls).filteredOn(call -> call.startsWith("authorize")).hasSize(2);
     assertThat(calls).filteredOn("complete"::equals).hasSize(1);
     assertThat(usecase.currentContext()).isEqualTo(COUNTED);
+  }
+
+  @Test
+  void 続きを別のアクターで流すと_authorizeが呼ばれて断られ_unauthorizedに訊く() throws Exception {
+    var usecase =
+        factory(true)
+            .create(new Countdown.Basics.システムは数を減らす(3))
+            .set(
+                new ScenarioDelegateWrapper<>(new Probe()) {
+                  @Override
+                  public boolean authorize(
+                      Actor actor, String domain, String usecase, String course, String sceneName) {
+                    calls.add("authorize " + actor.kind());
+                    return actor == ME;
+                  }
+                });
+    usecase.progress(ME);
+
+    var guest = new SampleActor.Guest(new AccountId("a-2"));
+    var result = usecase.interactedBy(guest);
+
+    assertThat(((InteractResult.Failure<?, ?>) result).reason())
+        .isEqualTo(new FailureReason.NotAuthorized());
+    assertThat(result.performedScenario()).containsExactly(counting(2));
+    assertThat(calls)
+        .containsExactly(
+            "canAuthorize basics/" + COUNT,
+            "authorize MEMBER",
+            "next",
+            "authorize GUEST",
+            "unauthorized",
+            "complete");
+    // 表は、別のアクターでも、もう引かない
+    assertThat(calls).filteredOn(call -> call.startsWith("canAuthorize")).hasSize(1);
   }
 
   @Test

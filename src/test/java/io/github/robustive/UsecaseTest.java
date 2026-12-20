@@ -202,19 +202,104 @@ class UsecaseTest {
   }
 
   @Test
-  void 同じUsecaseを2回流すと_2回目は着いた所から続け_振る舞いは呼ばず_completeはもう1回() {
+  void 終わったUsecaseをもう1回流すと_IllegalStateExceptionで_振る舞いもcompleteも包む口も呼ばない() {
     var behavior = new CountdownBehavior();
     var usecase = Countdown.Basics.システムは数を減らす(2).set(rec(behavior));
     var actor = new SampleActor.SignedIn(ME);
+    var wrapped = new AtomicInteger();
 
     var first = usecase.interactedBy(actor);
-    var second = usecase.interactedBy(actor);
 
     assertThat(first.performedScenario()).hasSize(4);
+    assertThatThrownBy(() -> usecase.interactedBy(actor))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("終わった");
+    assertThatThrownBy(() ->
+            usecase.interactedBy(
+                actor,
+                recursive -> {
+                  wrapped.incrementAndGet();
+                  return recursive.get();
+                }))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(behavior.calls()).isEqualTo(3);
+    assertThat(wrapped).hasValue(0);
+    assertThat(completed).containsExactly(first);
+  }
+
+  @Test
+  void 終わったUsecaseをinteractedByAsyncで流すと_CompletableFutureがIllegalStateExceptionで終わる() {
+    var usecase = Countdown.Basics.システムは数を減らす(0).set(rec(new CountdownBehavior()));
+    usecase.interactedBy(new SampleActor.SignedIn(ME));
+
+    var future = usecase.interactedByAsync(new SampleActor.SignedIn(ME));
+
+    assertThatThrownBy(() -> future.get(10, java.util.concurrent.TimeUnit.SECONDS))
+        .isInstanceOf(java.util.concurrent.ExecutionException.class)
+        .cause()
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(completed).hasSize(1);
+  }
+
+  @Test
+  void 権限で断られた行き先で終わったものも_入口が終わりのシーンを返したものも_もう流せない() {
+    var refused =
+        countdownFrom((actor, course, sceneName) -> false, new Countdown.Basics.システムは数を減らす(1))
+            .set(
+                new ScenarioDelegateWrapper<>(new CountdownBehavior()) {
+                  @Override
+                  public Context<Countdown, ResponseDirective> unauthorized(
+                      Actor actor, String course, String sceneName) {
+                    return COUNTED;
+                  }
+                });
+    refused.interactedBy(new SampleActor.Nobody());
+    assertThatThrownBy(() -> refused.interactedBy(new SampleActor.Nobody()))
+        .isInstanceOf(IllegalStateException.class);
+
+    var signIn = listingEntry("basics", ENTRY).set(listing(a -> MINE));
+    signIn.interactedBy(new SampleActor.Nobody());
+    assertThatThrownBy(() -> signIn.interactedBy(new SampleActor.SignedIn(ME)))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void 作ったばかりの_終わりのシーンから始めるUsecaseは_まだ流していないので流せる() {
+    var usecase = Countdown.Goals.システムは数え終わったことを伝える().set(rec(new CountdownBehavior()));
+
+    assertThat(usecase.interactedBy(new SampleActor.SignedIn(ME)))
+        .isInstanceOf(InteractResult.Success.class);
+    assertThatThrownBy(() -> usecase.interactedBy(new SampleActor.SignedIn(ME)))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void 途中で失敗したUsecaseは_着いた所から続けられる() {
+    var fail = new java.util.concurrent.atomic.AtomicBoolean(true);
+    var behavior = new CountdownBehavior();
+    var usecase =
+        Countdown.Basics.システムは数を減らす(2)
+            .set(
+                rec((to, actor) -> {
+                  if (to.scene() instanceof Countdown.Basics.システムは数を減らす(long count)
+                      && count == 1
+                      && fail.getAndSet(false)) {
+                    throw new IOException("いちど失敗");
+                  }
+                  return behavior.next(to, actor);
+                }));
+
+    var first = usecase.interactedBy(new SampleActor.SignedIn(ME));
+    var second = usecase.interactedBy(new SampleActor.SignedIn(ME));
+
+    assertThat(reasonOf(first)).isInstanceOf(FailureReason.BehaviorThrew.class);
     assertThat(second).isInstanceOf(InteractResult.Success.class);
     assertThat(second.performedScenario())
-        .containsExactly(Context.just(new Countdown.Goals.システムは数え終わったことを伝える()));
-    assertThat(behavior.calls()).isEqualTo(3);
+        .extracting(Context::scene)
+        .containsExactly(
+            new Countdown.Basics.システムは数を減らす(1),
+            new Countdown.Basics.システムは数を減らす(0),
+            new Countdown.Goals.システムは数え終わったことを伝える());
     assertThat(completed).containsExactly(first, second);
   }
 

@@ -1,9 +1,9 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-21（包む口が `recursive` を、呼ばなかった／2 回以上呼んだら、`IllegalStateException`（D-46）を入れた）
+最終更新: 2026-12-21（終わった `Usecase` を流すと投げる（D-47）、振る舞いの `authorize` は流すたびに確かめる（D-48）を入れた）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
-- もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-44（組み直し）、D-46（包む口の確かめ）
+- もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）
 - 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)、[decisions/D-30-robustive-ts-capabilities.md](../decisions/D-30-robustive-ts-capabilities.md)
 - 手本: Robustive-ts 1.5.0（未公開。先方のブランチ `feature/authorizations`）の `src/usecase.ts`、`src/actor.ts`
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -158,17 +158,19 @@ public final class Usecase<S extends Scenes, D> {
 
 - 作るのは、`UsecaseFactory` の口だけ（コンストラクタは、公開しない）。
 - 今のコンテキストを持つ（Robustive-ts と同じ）。`interactedBy` と `progress` は、今のコンテキストから進め、進んだ先を今のコンテキストにする。1 つの `Usecase` を、2 つのスレッドから同時に進めない。
-- `interactedBy` を 2 回呼ぶと、2 回目は、1 回目に着いた所から続ける（止まるコンテキストに着いていれば、振る舞いは呼ばず、並びは `[着いた所]` の成功で、`complete` は、もう 1 回呼ぶ）。**前の形（「いつも始めから。状態を持ち越さない」）から変わった**（D-42 の「Robustive-ts の動きを、そのまま写す」）。
-- 権限の確かめは、1 つの `Usecase` で 1 回（済むのは、通ったとき、断られて行き先へ進んだとき、入口が終わりのシーンを返したとき）。断られて `NotAuthorized` で終えたときは、済んでいない（次に流せば、また確かめる）。
+- **終わった `Usecase` は、流せない**（D-47）。流して終わりのシーン（ゴールか、指示つき）に着いたもの（`interactedBy` が成功した、`progress` で着いた、入口が終わりのシーンを返した、断られて行き先へ進んだ）に、`interactedBy`／`interactedByAsync` を呼ぶと、`IllegalStateException`（非同期は、`CompletableFuture` が例外で終わる）。`complete` も、包む口も、呼ばない。終わっていない所（`progress` で途中まで進めた、流れが途中で失敗した、権限で断られて `NotAuthorized` で終えた）からは、着いた所から続ける。作ったばかりで、始めのシーンが終わりのシーンのもの（まだ流していない）は、流せる（6 節）。始めから流し直すときは、`withId` で写しを作る。
+- **権限の確かめは、2 段に分ける**（D-48。Robustive-ts と同じ）。権限の表（`Authorizer`）は、まだ進んでいない（`next` も、`unauthorized` の行き先へも、進んでいない）ときだけ。振る舞いの `authorize` は、`interactedBy`、`interactedByAsync`、`progress` を呼ぶたびに 1 回（入口の 1 歩を除く）。続きを別のアクターで流したときにも、効く。
 - `withId` の写しは、始めのシーン（か入口）から作り直す（もとが進んでいても、写しは進んでいない。権限もまだ）。もとに `set` で渡してあった委譲を、引き継ぐ。
 - 委譲が無いとき: `next` と `validateEntry` は `IllegalStateException`（文に、ドメインとユースケースを入れる）。`authorize` は `true`（`Authorizer` は、委譲が無くても呼ばれる）。`unauthorized` は `null`。`complete` は何もしない。
 
 ### 2.4 `interactedBy` の手順
 
+終わった `Usecase` なら、はじめに `IllegalStateException`（D-47。`complete` も包む口も呼ばない）。ほかのときは:
+
 1. 始めのシーン X を決める。入口から作り、まだ入口を呼んでいなければ、`validateEntry(actor, course, sceneName, raw)` を呼び、返ったもの（**権限の確かめより先**。だれに対しても呼ぶ。D-25、D-27）。`validateEntry` が失敗したら（`SceneNotFound`、投げた、`null` を返した）、権限を確かめずに、その失敗で終える（通った並びは空）。ほかのときは、今のコンテキストが X。
 2. 入口が、終わりのシーン（`Context#isTerminal()`: goals のシーンか、指示がある）を返したら、権限を確かめずに（`Authorizer`、`authorize`、`unauthorized` を呼ばずに）、ふつうの成功（`unauthorized() == false`）で終える。通った並びは `[X]`（D-26、D-27）。シーンから始めたときは、X が終わりのシーンでも、権限を確かめる。
-3. 権限の確かめが済んでいなければ、`FACTORY` の `authorizer.canAuthorize(actor, course, sceneName)` と、委譲の `authorize(actor, domain, usecase, course, sceneName)` の AND を取る（`Authorizer` が `false` なら、`authorize` は呼ばない。委譲は、表の拒否を覆せない）。名前は、`Usecase` の `course()` と `scene()`。
-4. 通らなければ、`unauthorized(actor, course, sceneName)` を呼ぶ。goals のシーンのコンテキストが返れば、成功（`unauthorized() == true`）で、通った並びは `[X, 返ったもの]`。`null` か、goals でないシーンなら、失敗（`NotAuthorized`）で、通った並びは `[X]`。どちらも、`next` は呼ばない。
+3. 権限を確かめる（呼ぶたびに。D-48）。まだ進んでいなければ、`FACTORY` の `authorizer.canAuthorize(actor, course, sceneName)` と、委譲の `authorize(actor, domain, usecase, course, sceneName)` の AND（`Authorizer` が `false` なら、`authorize` は呼ばない。委譲は、表の拒否を覆せない）。進んだあとは、委譲の `authorize` だけ。名前は、まだ進んでいなければ `Usecase` の `course()` と `scene()`（入口からなら、外から来た名前）、進んだあとは、今のコンテキストのコースとシーンの名前。
+4. 通らなければ、`unauthorized(actor, course, sceneName)` を、3 と同じ名前で呼ぶ。goals のシーンのコンテキストが返れば、成功（`unauthorized() == true`）で、通った並びは `[X, 返ったもの]`。`null` か、goals でないシーンなら、失敗（`NotAuthorized`）で、通った並びは `[X]`。どちらも、`next` は呼ばない。
 5. 通れば、`recursiveWrapper` に、続き（`recursive`）を渡して呼ぶ。続きは、X から、コンテキストが止まるまで `next(current, actor)` を呼び、結果を作り、`complete` を呼んで、結果を返す。
 6. 振る舞いを呼んだ回数（入口を含む。`unauthorized` は含まない。`progress` で進めた分は含まない）が、上限（流し始めるときに読んだ `Robustive.stepLimit()`）に着いても止まらなければ、失敗（`StepLimitExceeded`）。
 7. どの場合も、`complete` を、ちょうど 1 回呼んでから、返す（`recursiveWrapper` が続きを呼ばなかったときは、`complete` を呼ばずに `IllegalStateException`。2.5 節）。
@@ -220,9 +222,9 @@ usecase.interactedBy(actor, recursive -> {
 - `progress(actor)`: 1 歩だけ進めて、進んだ先を返す。`complete` は呼ばない。結果は作らない。上限に数えない。失敗は、例外で出る（振る舞いが投げたものを、そのまま。`null` を返したら `NullPointerException`）。
   - 入口から作ったとき: 初めの `progress` は、`validateEntry` を呼んで、始めのシーンを作るだけ（それを返す）。権限の確かめは、その次の 1 歩。入口が終わりのシーンを返したら、権限は確かめない。
   - 今のコンテキストが終わりのシーン（ゴールか、指示つき）なら、`IllegalStateException`。
-  - 権限の確かめが済んでいなければ（初めの 1 歩）、`Authorizer` と `authorize` を確かめる。断られたら、`unauthorized` のゴールに進む（それを返す）。ゴールが無ければ、`ActorNotAuthorized` を投げる（進まない）。
+  - 呼ぶたびに、権限を確かめる（D-48。2.4 節の 3 と同じ。表は、まだ進んでいないときだけ。`authorize` は毎回。名前は、そのときの今のコンテキストのもの）。断られたら、`unauthorized` に同じ名前で訊き、`unauthorized` のゴールに進む（それを返す）。ゴールが無ければ、`ActorNotAuthorized` を投げる（進まない）。
   - 通れば、`next` を 1 回呼ぶ。
-- `progress` のあとに `interactedBy` を呼ぶと、今のコンテキストから、続きを流す。権限は、もう確かめない（`Authorizer` も、委譲の `authorize` も）。通った並びは、今のコンテキストから。
+- `progress` のあとに `interactedBy` を呼ぶと、今のコンテキストから、続きを流す。表（`Authorizer`）は、もう引かない。委譲の `authorize` は、もう 1 回呼ぶ（今のコンテキストの名前で）。通った並びは、今のコンテキストから。`progress` で終わりのシーンに着いたあとは、`interactedBy` も投げる（D-47）。
 
 ### 2.7 実行の id（`Usecase.currentId()`。D-44）
 
@@ -383,8 +385,9 @@ public final class Delegates {
 - 入口（`validateEntry`）は、アクターと生の値を確かめて、始めのシーンを作る。権限の確かめより先に、だれに対しても呼ぶ。
 - 入口が終わりのシーンを返したら、権限を確かめずに、ふつうの成功で終える（印は付かない）。シーンから始めたときは、いつも権限を確かめる。
 - 入口が返すゴールは、表を通らない。アクターと値の理由のものだけにし、データを引いて返さない。入口に、副作用を書かない（雛形の規約。ライブラリでは止められない）。
-- 権限は、`Authorizer` と委譲の `authorize` の AND。`Authorizer` が断れば、`authorize` は呼ばない。委譲は、表の拒否を覆せない。1 つの `Usecase` で、確かめは 1 回。
-- `Authorizer` と `authorize` と `unauthorized` に渡す名前は、始めのコースとシーンの名前（入口からなら、外から来た名前）。
+- 権限は、`Authorizer` と委譲の `authorize` の AND。`Authorizer` が断れば、`authorize` は呼ばない。委譲は、表の拒否を覆せない。表は、まだ進んでいないときだけ。`authorize` は、流すたびに（`progress` も）1 回。
+- `Authorizer` と `authorize` と `unauthorized` に渡す名前は、まだ進んでいなければ始めのコースとシーンの名前（入口からなら、外から来た名前）、進んだあとは今のコンテキストのもの。
+- 終わった `Usecase` は、流せない（`IllegalStateException`）。
 - 権限が無く、行き先も無いときも、`interactedBy` は `complete` を呼ぶ。
 - 入口、権限、`unauthorized` は、`recursiveWrapper` の外。
 - シーンは、コースと名前の組で指す。名前だけで引かない。
@@ -403,7 +406,8 @@ public final class Delegates {
 | 権限が無い（行き先がある） | `unauthorized: true` の success。`[始めようとした scene, goal]`。`complete` を呼ぶ | 同じ | 揃えた（D-21、D-25） |
 | `unauthorized` が投げた | `ActorNotAuthorizedToInteractIn` に包んで reject | `next` が投げたときと同じ種類の失敗（`progress` では、そのまま出る） | 骨組みの、まだ書いていない行き先が、印で分かる |
 | 権限の表と種別の置き場 | シナリオの `static authorizations` と `IActor.kind`。ライブラリが表を読む | 生成物が、種別（enum）と表を持ち、`Authorizer` を `UsecaseFactory.of` に渡す | 種別を enum のままにし、表の形を、公開の型にしない（D-22） |
-| 権限の確かめの回数 | `progress` と `interactedBy` のたびに、委譲の `authorize` を呼ぶ（表は、進んだあとは、種別の鍵だけ） | 1 つの `Usecase` で 1 回（表と `authorize` の両方）。進んだあとは、どちらも呼ばない | D-42 の「初めの 1 歩」と、Java の「流す頭で 1 回」に揃えた（6 節） |
+| 権限の確かめの回数 | `progress` と `interactedBy` のたびに、委譲の `authorize` を呼ぶ（表は、進んだあとは、種別の鍵だけ） | 同じ: 委譲の `authorize` は、流すたびに（入口の 1 歩を除く）。表（`Authorizer`）は、まだ進んでいないときだけ（進んだあとは、引かない） | 揃えた（D-48） |
+| 終わった `Usecase` を、もう 1 回流す | すぐ成功で返り、`complete` を、もう 1 回呼ぶ | `IllegalStateException`。`complete` も包む口も呼ばない | 2 回流すのは、ふつうは書き間違いで、`complete` の記録が重なる（D-47） |
 | 種別の型 | `IActor.kind` は文字 | `Actor#kind()` は `Enum<?>` | 打ち間違いを型で止める（D-28） |
 | `canAccessPage` | 任意のメソッド（無ければ呼べない） | 既定の実装つき（既定 `false`） | 書き忘れたときに、閉じている側に倒す（D-43） |
 | 入口と権限の順 | 入口が無い。権限が先 | `validateEntry`（アクターを受ける）を、権限の確かめより先に、だれに対しても呼ぶ | Java は、値とアクターを確かめる前に、シーンの record を作れない（D-25〜D-27） |
@@ -418,14 +422,9 @@ public final class Delegates {
 
 ## 6. 決まっていないこと
 
-SPEC に書いていない判断を、実装で置いた所（いちばん素直な形にした。決めたら、SPEC に書き、ここを直す）。
+SPEC に書いていない判断を、実装で置いた所（決めたら、SPEC に書き、ここを直す）。組み直しで裁量で決めた細部は、SPEC の D-45。
 
-1. 権限の確かめが「済む」範囲。D-42 は、`progress` の初めの 1 歩で「表と `authorize`」を確かめる、`interactedBy` では「表の確かめは、まだ進んでいないときだけ」とだけ書く。今は、表と委譲の `authorize` の両方を、1 つの `Usecase` で 1 回にした（Robustive-ts は、委譲の `authorize` を毎回呼ぶ）。
-2. `interactedBy` を 2 回呼んだときの動き。D-42（今のコンテキストを持つ）に従い、2 回目は着いた所から続ける。前の「いつも始めから、状態を持ち越さない」は、無くなった。
-3. `withId` の写しが、もとの進み具合を持ち越すか。今は、始めから（持ち越さない）。
-4. 公開の名前とシグネチャで、SPEC に無いもの: `DelegateMap#requireAll(UsecaseFactoryMap<?>)`、`DelegateMap.Builder`（`builder()` が返す型）、`ActorNotAuthorized` の `actor()`／`domain()`／`usecase()`（コンストラクタは公開しない）、`Robustive.DEFAULT_STEP_LIMIT`（前からの定数を、100 にして残した）。
-5. 投げる例外の種類: `DelegateMap.Builder#put` の二重と、`UsecaseFactoryMap.of` の名前の重なりは、`IllegalArgumentException`（前の `register` の二重は `IllegalStateException`）。`DelegateMap#get` で、作り方が `null` を返したら `NullPointerException`。
-6. `DelegateMap` の鍵を、`FACTORY` そのもの（名前ではない）にした。同じ名前で束ねた別の `UsecaseFactory` は、別の鍵（型の守りのため）。
+1. 「終わった `Usecase`」（D-47）の範囲。D-47 の字面は「今のコンテキストが終わりのシーン」だが、作ったばかりで、始めのシーンが終わりのシーンのもの（`R.….Goals.シーン(値)`。まだ流していない）を投げると、D-26 の「シーンから始めたときは、始めのシーンが終わりのシーンでも、権限を確かめる」と、ぶつかる。今は、「流して（`interactedBy` の成功か、`progress`）終わりのシーンに着いたもの」だけを、終わったものとした。作ったばかりのものは、1 回だけ流せる（権限を確かめて、そのシーンで終える）。
 
 ## 7. 確かめていないこと、置いていないもの
 

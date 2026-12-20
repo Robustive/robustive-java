@@ -79,15 +79,17 @@ public interface ScenarioDelegate<S extends Scenes, D> {
    * このアクターが、このコースのこのシーンから、ユースケースを始めてよいか（Robustive-ts の {@code IScenarioDelegate.authorize}）。既定は、
    * だれでも可（Robustive-ts と同じ）。
    *
-   * <p>権限の確かめは、1 つの {@link Usecase} で、始めのシーンが決まってから 1 回だけ（{@link Usecase#interactedBy} の頭か、{@link
-   * Usecase#progress} の初めの 1 歩）。{@link UsecaseFactory#of} に渡した {@link Authorizer} が {@code false} なら、呼ばれない
-   * （ここで {@code true} を返しても、{@link Authorizer} の拒否は覆せない。AND）。{@code false} なら、{@link #unauthorized} が呼ばれる。
+   * <p>{@link Usecase#interactedBy}、{@link Usecase#interactedByAsync}、{@link Usecase#progress} を呼ぶたびに、1 回呼ばれる（入口の 1 歩
+   * を除く。D-48。Robustive-ts と同じ）。続きを、別のアクターで流したときにも効く。まだ進んでいないときは、{@link UsecaseFactory#of} に渡した
+   * {@link Authorizer} が先に呼ばれ、それが {@code false} なら、これは呼ばれない（ここで {@code true} を返しても、{@link Authorizer} の
+   * 拒否は覆せない。AND）。進んだあとは、これだけ。{@code false} なら、{@link #unauthorized} が、同じ名前で呼ばれる。
    *
    * @param actor 流しているアクター
    * @param domain ドメインの名前
    * @param usecase ユースケースの名前
-   * @param course 始めのコースの名前。入口から始めたときは、外から来たまま（{@link #validateEntry} が返したシーンのコースではない）
-   * @param sceneName 始めのシーンの名前。入口から始めたときは、外から来たまま（{@link #validateEntry} が返したシーンの名前ではない）
+   * @param course まだ進んでいなければ、始めのコースの名前（入口から始めたときは、外から来たまま。{@link #validateEntry} が返したシーンの
+   *     コースではない）。進んだあとは、今のコンテキストのコース
+   * @param sceneName まだ進んでいなければ、始めのシーンの名前（入口から始めたときは、外から来たまま）。進んだあとは、今のコンテキストのシーン
    */
   default boolean authorize(
       Actor actor, String domain, String usecase, String course, String sceneName) {
@@ -96,7 +98,7 @@ public interface ScenarioDelegate<S extends Scenes, D> {
 
   /**
    * 権限が無かったときの行き先（Robustive-ts 1.5.0 の {@code IScenarioDelegate.unauthorized}）。{@link Authorizer#canAuthorize}
-   * か {@link #authorize} が {@code false} のときだけ、1 回呼ばれる。既定は {@code null}（行き先なし）。
+   * か {@link #authorize} が {@code false} のときだけ、1 回呼ばれる（呼ぶたびに確かめるので、続きを流したときにも呼ばれうる）。既定は {@code null}（行き先なし）。
    *
    * <p>goals のシーン（{@link Scenes#courseOf} が {@link Course#goals}）のコンテキストを返すと、{@link Usecase#interactedBy}
    * は、成功（{@link InteractResult.Success#unauthorized()} が {@code true}）で終え、通った並びは {@code [始めのシーン, 返したもの]}。
@@ -109,8 +111,8 @@ public interface ScenarioDelegate<S extends Scenes, D> {
    * FailureReason.NotAuthorized} の失敗を返し、{@link #complete} を呼ぶ。
    *
    * @param actor 流しているアクター
-   * @param course 始めのコースの名前（{@link #authorize} に渡したのと同じ）
-   * @param sceneName 始めのシーンの名前（{@link #authorize} に渡したのと同じ）
+   * @param course コースの名前（{@link #authorize} に渡したのと同じ）
+   * @param sceneName シーンの名前（{@link #authorize} に渡したのと同じ）
    * @return goals のシーンのコンテキスト。行き先が無ければ {@code null}
    */
   default Context<S, D> unauthorized(Actor actor, String course, String sceneName)
