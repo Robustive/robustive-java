@@ -377,7 +377,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 
 - 日付: 2026-12-20
 - 決定: ライブラリの印 `Scene` を `Scenes` に変える（コースの印は `Scenes.Basic`、`Scenes.Alternative`、`Scenes.Goal`。`Scenes.nameOf(…)`、`Scenes.courseOf(…)`。型引数は `S extends Scenes`）。仕組みは、変えない。1 つのシーンを指す名前（`Context#scene()`、`SceneNotFound`、`NoSuchScene`、引数の `sceneName`）は、そのまま。
-- 理由: ユースケースの型（`sealed interface AssignPredictions`）は、TS で言う Union Type（`Basics | Alternatives | Goals`）で、「シーンの、どれか」。それが `Scene` を継ぎ、コースも `Scene.Basic` を継ぐと、シーンの中にシーンがあるように読める。Robustive-ts は、同じものを `Scenes<D, U>` と呼ぶ（名前が揃う）。
+- 理由: ユースケースの型（`sealed interface AssignPredictions`）は、TS で言う Union Type（`Basics | Alternatives | Goals`）で、「シーンの、どれか」。それが `Scene` を継ぎ、コースも `Scene.Basic` を継ぐと、シーンの中にシーンがあるように読める。Robustive-ts の型 `Scenes`（`{ basics, alternatives, goals }` の形。プロダクトは、`Scenes<D, U>` のような別名で引く）と、名前が揃う。
 - 却下した案: 今のまま（`Scene`）。まとまりを `Scenario`、葉を `Scene` と分ける（`Scenario` は、振る舞いを持つクラスの名前で、使っている。record は、まとまりの印の一種に必ずなるので、葉の印は、型の検査に何も足さない）。
 - 代償: 公開の型の名前（雛形との約束）が変わる。雛形の生成物と、試作の `Scene` を、全部直す。
 - **測っていないもの**: 雛形と試作の、直す量。

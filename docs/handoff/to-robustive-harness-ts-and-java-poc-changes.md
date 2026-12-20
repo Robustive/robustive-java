@@ -19,7 +19,7 @@
 | | 場所 | 状態 |
 | --- | --- | --- |
 | 前の形 | ブランチ `main`、作業ツリー `/Users/yusuke/Workspaces/jibunstyle/robustive-java` | コードは、D-20 までの形 |
-| 未公開の版 | ブランチ `feature/authorization`（`2ecda45`）、作業ツリー `/Users/yusuke/Workspaces/jibunstyle/robustive-java-authorization` | push していない |
+| 未公開の版 | ブランチ `feature/authorization`、作業ツリー `/Users/yusuke/Workspaces/jibunstyle/robustive-java-authorization` | push していない |
 
 - 手本: 未公開の版の `examples/consumer/src/main/java/example/`（`R.java`、`SampleAuthorizer.java`、`SampleActorKind.java`、`SampleActor.java`、`messaging/`）。
 - 型と流れ: 未公開の版の `docs/specifications/robustive-flow.md`。
@@ -106,7 +106,7 @@ public sealed interface ListConversations extends Scenes {
 
 - 変わるのは、名前だけ: `Scenes`、`Scenes.Basic`、`Scenes.Alternative`、`Scenes.Goal`、`Scenes.nameOf(…)`、`Scenes.courseOf(…)`、型引数の `S extends Scenes`。
 - 変わらない: 1 つのシーンを指す名前（`Context#scene()`、`SceneNotFound`、`FailureReason.NoSuchScene`、引数の `sceneName`）。
-- わけ: ユースケースの型は、「シーンの、どれか」（TS の Union Type）。Robustive-ts の `Scenes<D, U>` と、名前を揃える。
+- わけ: ユースケースの型は、「シーンの、どれか」（TS の Union Type）。Robustive-ts の型 `Scenes` と、名前を揃える。
 - 効く所: 雛形の生成物と、試作の、`Scene` を書いている所の全部（`import`、`extends Scene`、`Scene.Basic` など、`Scene.nameOf`）。
 
 ## 3. それぞれに効く所
