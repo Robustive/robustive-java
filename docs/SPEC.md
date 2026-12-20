@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-20（D-35: 名前と権限を束ねた定数は `UsecaseFactory`／`FACTORY`。シーンの値から作る口は `create(scene)`）
+最終更新: 2026-12-20（D-36: 振る舞いの置き場は、ライブラリの `DelegateMap`。`FACTORY` を鍵に入れ、`get(usecase)` で引く）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -488,6 +488,29 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 書いて流すこと。
 - 覆す条件: なし。
 
+### D-36: 振る舞いの置き場は、ライブラリの `DelegateMap`（未決 17(c)）
+
+- 日付: 2026-12-20
+- 決定: ライブラリに `DelegateMap` を置く。`FACTORY` を鍵にして、振る舞いの作り方（`Supplier<ScenarioDelegate<S, D>>`）を入れ、`get(usecase)` で、型の付いたまま引く。
+
+  ```java
+  DelegateMap delegateMap = DelegateMap.builder()
+      .put(R.Messaging.AssignPredictions.FACTORY, () -> new AssignPredictionsBehavior(repository))   // S、D が合わないと、コンパイルが止まる
+      .build();
+
+  // プロダクトの trigger
+  public <S extends Scenes, D> InteractResult<S, D> trigger(Usecase<S, D> usecase) {
+    return usecase.set(delegateMap.get(usecase)).interactedBy(actor);
+  }
+  ```
+
+  細かい所（裁量で決めた。変えるときは、ユーザーに知らせる）: 作ったあとは、変えられない（`builder` で作る）。同じ鍵を 2 回入れたら、投げる。`get(usecase)` は、呼ぶたびに、作り方（`Supplier`）を 1 回呼んで、返す。入っていなければ、`IllegalStateException`（ドメインとユースケースの名前を、文に出す）。入れ忘れを、起動のときに確かめる口を持つ（一覧を渡すと、足りないものを挙げて投げる。名前は、未決 17(d) の一覧の型と一緒に決める）。キャストは、この型の中の 1 か所だけ。
+- 理由: 生成物が減る（今の `R.Delegates` の record と、`switch` が要らない）。鍵で入れるので、読みやすい。試験や、フロントとバックで扱うユースケースが違うときに、一部だけ入れられる。名前は、ユーザーの決定。
+- 却下した案: 生成物の record（`R.Delegates`。入れ忘れが、コンパイルで止まる。生成物に、record と `switch` が増える。全部の部品を埋める必要がある）。
+- 代償: 入れ忘れに気づくのが、コンパイルではなく、起動のとき（確かめる口を呼んだとき）か、流したとき。
+- **測っていないもの**: 書いて流すこと。
+- 覆す条件: 入れ忘れが、起動の確かめをすり抜けて、実際に起きたとき（生成物の record に戻す）。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -506,7 +529,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
 - [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
-- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場（ライブラリの型か、生成物の record か。入れ忘れを、どこで止めるか）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
+- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
 - [ ] 15. `progress` と `currentContext` の形（D-32）。決めること: 名前、戻りの型（Robustive-ts は、次のコンテキスト）、失敗したとき（投げるか、結果で返すか）、権限と `validateEntry` を、初めの 1 歩でどう扱うか、`interactedBy` と混ぜて呼んだとき。
 - [ ] 16. `Actor#canAccessPage` の形（D-32）。決めること: 既定の実装（Robustive-ts は、任意のメソッド）、引数の型。
 
