@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-20（D-30: 設計の軸を、「Robustive-ts でできることを実現し、形は Java で単純に」に改めた。未決 14 を足した）
+最終更新: 2026-12-20（D-31: 振る舞いの渡し方を `set(delegate)` だけにする。D-32: `progress` と `currentContext`、`canAccessPage` を足す。形は、未決 15、16）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -393,6 +393,26 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: Robustive-ts でできることの一覧（まだ、突き合わせていない）。
 - 覆す条件: なし。
 
+### D-31: 振る舞いの渡し方を、`set(delegate)` だけにする（D-12 の「両方」のうち、`Scenario` を継ぐ形をやめる）
+
+- 日付: 2026-12-20
+- 決定: 振る舞いは、委譲（`ScenarioDelegate`）に書き、`Usecase#set(delegate)` で渡す。`Scenario` を継いだクラスに書く形（`Requirements`、`ScenarioFactory` で差し替える）は、やめる。**実装は、未決 14（組み直し）と一緒に。それまで、今の型は残す。**
+- 理由: prototype-boilerplate では、`Scenario` を継いだクラスは、シーンの定義と権限の表を持つだけで、`next` を上書きしている所が無い（0）。渡し方が 1 つになり、`Requirements` と `ScenarioFactory` が要らなくなる。
+- 却下した案: 両方残す（D-12）。
+- 代償: Robustive-ts でできること（C2）を、1 つ落とす。
+- **測っていないもの**: inspector での使われ方（数えきれていない）。
+- 覆す条件: `Scenario` を継いだクラスに振る舞いを書いているプロダクトが、Java に移るとき。
+
+### D-32: `progress`、`currentContext`、`canAccessPage` を足す（Robustive-ts でできることを、漏らさない）
+
+- 日付: 2026-12-20
+- 決定: Robustive-ts にあって Java に無い、次の 3 つを足す。(1) `Usecase` の、1 歩だけ進める口（Robustive-ts の `progress(actor)`）。(2) `Usecase` の、今のコンテキストを読む口（`currentContext`）。(3) `Actor` の、ページを見てよいかを答える、任意の口（`canAccessPage(pageId)`）。**名前とシグネチャは、未決 15、16。決まるまで、実装しない。**
+- 理由: D-30（Robustive-ts でできることを実現する）。ユーザーの決定。
+- 却下した案: 足さない（どちらのプロダクトでも、`progress` は使われていない。`canAccessPage` は、フロントの画面の話）。
+- 代償: `Usecase` が、今のコンテキストを覚える。`Actor` のメソッドが増える。
+- **測っていないもの**: Java での使い道（まだ、使う側が無い）。
+- 覆す条件: なし。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -411,6 +431,8 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
 - [ ] 13. シーンの record を、コースの interface の中に入れ子にするか（`new AssignPredictions.Basics.シーン(…)`。今は `new AssignPredictions.シーン(…)`）。Java で書けることは、小さなコードで確かめた。生成物の形なので、robustive-harness-ts と一緒に決める。急がない（ユーザー、2026-12-20）。
 - [ ] 14. 生成物と公開の型を、D-30 の軸で組み直すか。案（2026-12-20。書いただけで、コンパイルしていない）: `R` のインスタンス、`Requirements`、コースの型（`…Courses`）、`register`、基底クラスの `Robustive` を無くす。ユースケースごとの 1 ファイルに、シーンの型と、同じ名前の static な口（`ListConversations.Basics.シーン(値)` が `Usecase` を返す。`new` を付けると、シーンの値）と、名前と権限を束ねた定数を置く。振る舞いは、定数を鍵にした置き場から引いて、`trigger` の中で `set` する。未決 12、13 と、一緒に決める。先に、Robustive-ts でできることの一覧と、突き合わせる。
+- [ ] 15. `progress` と `currentContext` の形（D-32）。決めること: 名前、戻りの型（Robustive-ts は、次のコンテキスト）、失敗したとき（投げるか、結果で返すか）、権限と `validateEntry` を、初めの 1 歩でどう扱うか、`interactedBy` と混ぜて呼んだとき。
+- [ ] 16. `Actor#canAccessPage` の形（D-32）。決めること: 既定の実装（Robustive-ts は、任意のメソッド）、引数の型。
 
 ---
 
