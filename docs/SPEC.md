@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-20（D-33: 生成物と公開の型を、組み直すと決めた。細かい形は、未決 12〜17 を順に詰めてから、実装する）
+最終更新: 2026-12-20（D-34: 道のたどり方。クラス `R` の、型の入れ子でたどる。インスタンスは作らない）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -426,6 +426,37 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 案の全体を、コンパイルして流すこと（同じ名前の型と static なメソッドの共存、入れ子の型を継いでたどることだけ、小さなコードで試した）。エディタの補完の効き方。
 - 覆す条件: 実装して、書けない所、試験で差し替えられない所が出たとき。
 
+### D-34: 道のたどり方: クラス `R` の、型の入れ子でたどる。インスタンスは作らない（未決 13、17(a)）
+
+- 日付: 2026-12-20
+- 決定: 生成物のクラス `R`（インスタンスを作らない。コンストラクタは `private`）の中に、ドメインごとの interface を置き、ユースケースごとのファイルの入れ物を、継いで取り込む。シーンの record は、コースの interface の中に入れ子にする（未決 13 を、ここで決める）。コースの interface に、シーンと同じ名前の static な口を置く。
+
+  ```java
+  new R.Messaging.AssignPredictions.Basics.確認する("x")     // new あり: シーンの値
+      R.Messaging.AssignPredictions.Basics.確認する("x")     // new なし: 流すもの（Usecase）
+  ```
+
+  ```java
+  public final class R {                                                    // 生成物
+    private R() {}
+    public interface Messaging extends AssignPredictionsUsecase, ListConversationsUsecase {}   // ドメインごとに 1 行
+  }
+  public interface AssignPredictionsUsecase {                               // ユースケースごとに 1 ファイル。入れ物（名前は、仮）
+    sealed interface AssignPredictions extends Scenes {
+      sealed interface Basics extends AssignPredictions, Scenes.Basic {
+        record 確認する(String search) implements Basics {}
+        static Usecase<AssignPredictions, ResponseDirective> 確認する(String search) { … }
+      }
+    }
+  }
+  ```
+
+- 理由: 道が 1 本になる（`new` の有無で、シーンの値と、流すものを書き分ける）。`R` から、補完で、ドメインとユースケースをたどれる（Robustive-ts の探し方が残る）。ユースケースごとに、ファイルを分けられる。たどるためだけのクラス（今のコースの型）が要らない。
+- 却下した案: ユースケースの型から直にたどる（`R` が無い。ドメインとユースケースを、`R` から探せない）。インスタンスを作って、フィールドをたどる（`Requirements R = new Requirements()`。Java では、変数から型をたどれないので、道が 2 本になり、たどるためのクラスが要る。試して確かめた）。
+- 代償: ユースケースごとのファイルに、入れ物が 1 枚増える（実行時の型の名前が、その分長い）。`R` という名前の変数があると、`new` の無いほうが、コンパイルできない（Java が、変数を選ぶ）。型の名前は大文字始まりで、Robustive-ts の小文字の道とは、見た目が違う。
+- **測っていないもの**: 本物の `Usecase` を返す形で、書いて流すこと（仕組みだけの小さなコードで、6 通りの組み合わせを試した）。エディタの補完が、入れ物を通した型でも効くか。
+- 覆す条件: エディタの補完が、効かないとき。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -442,9 +473,9 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 10. `Actor#isAuthorizedTo` を消すか → D-23（消す）。
 - [x] 11. 足す口の名前とシグネチャ → D-25。
 - [ ] 12. `interactedBy(actor, recursiveWrapper)` を足すか（Robustive-ts にあり、Java に無い。食い違い）。使い道（ユーザー、2026-12-20）: 流れをまたぐ文脈（Robustive-ts では `AsyncLocalStorage`）で、トランザクションを持つ（シーン 1 で始め、シーン 3 で確定する）。決めること: 引数の型と名前、`interactedByAsync` にも付けるか、`validateEntry` を包みの中に入れるか（ユーザー: どちらでもよい）。Robustive-ts は、権限の確かめと `unauthorized` を、包みの外に置く。
-- [ ] 13. シーンの record を、コースの interface の中に入れ子にするか（`new AssignPredictions.Basics.シーン(…)`。今は `new AssignPredictions.シーン(…)`）。Java で書けることは、小さなコードで確かめた。生成物の形なので、robustive-harness-ts と一緒に決める。急がない（ユーザー、2026-12-20）。
+- [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
-- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方（`R` を名前の入れ物として残すか）と、型、パッケージの名前。(b) 名前と権限を束ねた定数の型と名前。(c) 振る舞いの置き場（ライブラリの型か、生成物の record か。入れ忘れを、どこで止めるか）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
+- [ ] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数の型と名前。(c) 振る舞いの置き場（ライブラリの型か、生成物の record か。入れ忘れを、どこで止めるか）。(d) 外から来た名前で始める口と、一覧。(e) 上限と時計の置き場。(f) `Scenario` を残すか（`next` の 3 つめの引数）。
 - [ ] 15. `progress` と `currentContext` の形（D-32）。決めること: 名前、戻りの型（Robustive-ts は、次のコンテキスト）、失敗したとき（投げるか、結果で返すか）、権限と `validateEntry` を、初めの 1 歩でどう扱うか、`interactedBy` と混ぜて呼んだとき。
 - [ ] 16. `Actor#canAccessPage` の形（D-32）。決めること: 既定の実装（Robustive-ts は、任意のメソッド）、引数の型。
 
