@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -242,8 +243,73 @@ class RecursiveWrapperTest {
   }
 
   @Test
-  void 包む口がrecursiveを呼ばなければ_続きは流れず_completeも呼ばず_包む口の返り値をそのまま返す() {
+  void 包む口がrecursiveを呼ばずに戻ると_戻ったあとにIllegalStateException_completeは呼ばない() {
     var usecase = Countdown.Basics.システムは数を減らす(1).set(new Probe());
+
+    assertThatThrownBy(() -> usecase.interactedBy(ME, recursive -> null))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("呼ばずに戻った");
+    assertThat(calls).containsExactly("authorize");
+    // 続きは流れていない
+    assertThat(usecase.currentContext())
+        .isEqualTo(Context.just(new Countdown.Basics.システムは数を減らす(1)));
+  }
+
+  @Test
+  void 包む口がrecursiveを2回呼ぶと_2回めはrecursiveの中でIllegalStateException_包む側のfinallyを通り_completeは1回() {
+    var results = new CopyOnWriteArrayList<InteractResult<?, ?>>();
+
+    assertThatThrownBy(() ->
+            Countdown.Basics.システムは数を減らす(1)
+                .set(new Probe())
+                .interactedBy(
+                    ME,
+                    recursive -> {
+                      try {
+                        results.add(recursive.get());
+                        calls.add("2 回め");
+                        return recursive.get();
+                      } catch (IllegalStateException inWrapper) {
+                        calls.add("包む口の中で例外");
+                        throw inWrapper;
+                      } finally {
+                        calls.add("包む側の後始末");
+                      }
+                    }))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("2 回以上");
+    assertThat(results).hasSize(1);
+    assertThat(calls)
+        .containsExactly(
+            "authorize", "next 文脈なし", "next 文脈なし", "complete 文脈なし", "2 回め", "包む口の中で例外", "包む側の後始末");
+  }
+
+  @Test
+  void 二回めの例外は包む口の中で出るので_包む口が捕まえて1回めの結果を返せば_そのまま返る() {
+    var first = new CopyOnWriteArrayList<InteractResult<Countdown, ResponseDirective>>();
+
+    var result =
+        Countdown.Basics.システムは数を減らす(1)
+            .set(new Probe())
+            .interactedBy(
+                ME,
+                recursive -> {
+                  first.add(recursive.get());
+                  try {
+                    recursive.get();
+                  } catch (IllegalStateException again) {
+                    calls.add("捕まえた");
+                  }
+                  return first.getFirst();
+                });
+
+    assertThat(result).isSameAs(first.getFirst());
+    assertThat(calls).filteredOn(call -> call.startsWith("complete")).hasSize(1);
+    assertThat(calls).contains("捕まえた");
+  }
+
+  @Test
+  void 包む口は_recursiveを1回呼んだうえで_別の結果を返してよい() {
     var at = Instant.now();
     InteractResult<Countdown, ResponseDirective> own =
         new InteractResult.Failure<>(
@@ -257,40 +323,73 @@ class RecursiveWrapperTest {
             Duration.ZERO,
             new FailureReason.NotAuthorized());
 
-    var result = usecase.interactedBy(ME, recursive -> own);
-
-    assertThat(result).isSameAs(own);
-    assertThat(calls).containsExactly("authorize");
-    // 進んでいない
-    assertThat(usecase.currentContext())
-        .isEqualTo(Context.just(new Countdown.Basics.システムは数を減らす(1)));
-    // 包む口が null を返せば、null がそのまま返る（いちばん素直な形。確かめない）
-    assertThat(Countdown.Basics.システムは数を減らす(1).set(new Probe()).interactedBy(ME, r -> null))
-        .isNull();
-  }
-
-  @Test
-  void 包む口がrecursiveを2回呼ぶと_2回目は着いた所から続け_振る舞いは呼ばず_completeはもう1回() {
-    var results = new CopyOnWriteArrayList<InteractResult<?, ?>>();
-
     var result =
         Countdown.Basics.システムは数を減らす(1)
             .set(new Probe())
             .interactedBy(
                 ME,
                 recursive -> {
-                  results.add(recursive.get());
-                  var second = recursive.get();
-                  results.add(second);
-                  return second;
+                  recursive.get();
+                  return own;
                 });
 
-    assertThat(results).hasSize(2);
-    assertThat(results.get(0)).isNotSameAs(results.get(1));
-    assertThat(results.get(1).performedScenario()).isEqualTo(results.get(0).performedScenario());
-    assertThat(result).isSameAs(results.get(1));
-    assertThat(calls)
-        .containsExactly("authorize", "next 文脈なし", "next 文脈なし", "complete 文脈なし", "complete 文脈なし");
+    assertThat(result).isSameAs(own);
+    assertThat(calls).filteredOn(call -> call.startsWith("complete")).hasSize(1);
+  }
+
+  @Test
+  void 非同期で_recursiveを呼ばずに戻ると_CompletableFutureがIllegalStateExceptionで終わる() {
+    var future = Countdown.Basics.システムは数を減らす(1).set(new Probe()).interactedByAsync(ME, r -> null);
+
+    assertThatThrownBy(() -> future.get(10, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .cause()
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("呼ばずに戻った");
+    assertThat(calls).noneMatch(call -> call.startsWith("complete"));
+  }
+
+  @Test
+  void 非同期で_recursiveを2回呼ぶと_CompletableFutureがIllegalStateExceptionで終わり_completeは1回() {
+    var future =
+        Countdown.Basics.システムは数を減らす(1)
+            .set(new Probe())
+            .interactedByAsync(
+                ME,
+                recursive -> {
+                  recursive.get();
+                  return recursive.get();
+                });
+
+    assertThatThrownBy(() -> future.get(10, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .cause()
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("2 回以上");
+    assertThat(calls).filteredOn(call -> call.startsWith("complete")).hasSize(1);
+  }
+
+  @Test
+  void 包む引数の無い形は_確かめに当たらず_completeは1回() {
+    var result = Countdown.Basics.システムは数を減らす(1).set(new Probe()).interactedBy(ME);
+    var asyncResult =
+        assertThatCodeReturns(() ->
+            Countdown.Basics.システムは数を減らす(1)
+                .set(new Probe())
+                .interactedByAsync(ME)
+                .get(10, TimeUnit.SECONDS));
+
+    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(asyncResult).isInstanceOf(InteractResult.Success.class);
+    assertThat(calls).filteredOn(call -> call.startsWith("complete")).hasSize(2);
+  }
+
+  private static <T> T assertThatCodeReturns(java.util.concurrent.Callable<T> call) {
+    try {
+      return call.call();
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
   }
 
   @Test

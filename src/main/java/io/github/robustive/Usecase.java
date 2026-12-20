@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -236,10 +237,14 @@ public final class Usecase<S extends Scenes, D> {
    *
    * <p><b>包む範囲</b>: {@code recursiveWrapper} が包むのは、4 の続き（繰り返しと、結果を作って {@code complete} を呼ぶ所）だけ。1〜3（入口、
    * 権限、{@code unauthorized}）は、包みの外。1〜3 で終わるときは、{@code recursiveWrapper} を呼ばず、{@code complete} は、包みの外で
-   * 呼ぶ。{@code recursiveWrapper} が返したものを、そのまま返す。{@code recursiveWrapper} が投げたら、そのまま出る。{@code
-   * recursiveWrapper} が {@code recursive} を呼ばなければ、続きは流れない（{@code complete} も呼ばない）。2 回呼べば、2 回目は、
-   * 1 回目に着いた所から続け（止まるコンテキストに着いていれば、振る舞いは呼ばない）、新しい結果を作って、{@code complete} を、もう 1 回呼ぶ
-   * （Robustive-ts と同じ）。
+   * 呼ぶ。{@code recursiveWrapper} が返したものを、そのまま返す（{@code recursive} の結果と別のものを返すことは、止めない）。{@code
+   * recursiveWrapper} が投げたら、そのまま出る。
+   *
+   * <p><b>{@code recursive} は、ちょうど 1 回呼ぶ</b>（D-46）。2 回め以降の呼び出しは、{@code recursive} の中で {@link
+   * IllegalStateException} を投げる（包む口の中で出るので、包む側の後始末を通る。続きは流れず、{@code complete} は、もう呼ばない）。1 回も
+   * 呼ばずに戻ったら、戻ったあとに {@link IllegalStateException} を投げる（{@code complete} は呼ばない）。どちらも、失敗の結果ではなく、例外
+   * として出る。包む引数の無い形は、中で 1 回呼ぶので、当たらない。<b>Robustive-ts と変えている所</b>: Robustive-ts は確かめない
+   * （呼ばなければ流れず、2 回呼べば {@code complete} が 2 回）。
    *
    * <p>振る舞い（入口、{@link ScenarioDelegate#unauthorized}、{@link Authorizer} を含む）が投げた {@link Exception} は、種類に分けて
    * {@link InteractResult.Failure} にする（{@link SceneNotFound}、{@link ShouldNotRunHere}、{@link NotImplementedYet} は、それぞれの
@@ -251,6 +256,7 @@ public final class Usecase<S extends Scenes, D> {
    * @param actor 流すアクター
    * @param recursiveWrapper 続きを包む口（たとえば、トランザクションの文脈を用意して、{@code recursive.get()} を呼ぶ）
    * @return 結果（{@code recursiveWrapper} を呼んだときは、それが返したもの）。失敗も、投げずに返す
+   * @throws IllegalStateException {@code recursiveWrapper} が {@code recursive} を、呼ばなかった、2 回以上呼んだ
    */
   public InteractResult<S, D> interactedBy(
       Actor actor,
@@ -274,7 +280,8 @@ public final class Usecase<S extends Scenes, D> {
 
   /**
    * {@link #interactedBy(Actor, Function)} を、新しい仮想スレッド（{@link Thread#ofVirtual()}）の中で呼ぶ。すぐに戻る。結果で、返した
-   * {@link CompletableFuture} を完了する。例外か {@link Error} が出たときは、その例外で完了する。{@code recursiveWrapper} も、仮想スレッドの
+   * {@link CompletableFuture} を完了する。例外か {@link Error} が出たときは（{@code recursive} を呼ばなかった、2 回以上呼んだときの {@link
+   * IllegalStateException} を含む）、その例外で完了する。{@code recursiveWrapper} も、仮想スレッドの
    * 中で走る（呼んだスレッドに結び付いたもの（{@link ScopedValue}、開いているトランザクション、ログの文脈）は、引き継がない。要るなら、{@code
    * recursiveWrapper} の中で用意する）。
    *
@@ -436,7 +443,21 @@ public final class Usecase<S extends Scenes, D> {
         complete(settled);
         return settled;
       }
-      return recursiveWrapper.apply(this::proceed);
+      // recursive は、ちょうど 1 回（D-46）。包む口が別のスレッドから呼んでも壊れないように、AtomicBoolean で印を付ける
+      AtomicBoolean called = new AtomicBoolean();
+      InteractResult<S, D> result =
+          recursiveWrapper.apply(() -> {
+            if (!called.compareAndSet(false, true)) {
+              throw new IllegalStateException(
+                  "包む口（recursiveWrapper）が、recursive を 2 回以上呼んだ: " + Usecase.this);
+            }
+            return proceed();
+          });
+      if (!called.get()) {
+        throw new IllegalStateException(
+            "包む口（recursiveWrapper）が、recursive を呼ばずに戻った: " + Usecase.this);
+      }
+      return result;
     }
 
     /** 包みの外: 入口と権限。ここで終わるなら、その結果。続けるなら {@code null} */

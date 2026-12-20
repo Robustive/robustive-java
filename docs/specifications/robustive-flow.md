@@ -1,9 +1,9 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-21（公開の型と流れを、組み直しのあとの形（D-33〜D-44）に書き直した）
+最終更新: 2026-12-21（包む口が `recursive` を、呼ばなかった／2 回以上呼んだら、`IllegalStateException`（D-46）を入れた）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
-- もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-44（組み直し）
+- もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-44（組み直し）、D-46（包む口の確かめ）
 - 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)、[decisions/D-30-robustive-ts-capabilities.md](../decisions/D-30-robustive-ts-capabilities.md)
 - 手本: Robustive-ts 1.5.0（未公開。先方のブランチ `feature/authorizations`）の `src/usecase.ts`、`src/actor.ts`
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -171,7 +171,7 @@ public final class Usecase<S extends Scenes, D> {
 4. 通らなければ、`unauthorized(actor, course, sceneName)` を呼ぶ。goals のシーンのコンテキストが返れば、成功（`unauthorized() == true`）で、通った並びは `[X, 返ったもの]`。`null` か、goals でないシーンなら、失敗（`NotAuthorized`）で、通った並びは `[X]`。どちらも、`next` は呼ばない。
 5. 通れば、`recursiveWrapper` に、続き（`recursive`）を渡して呼ぶ。続きは、X から、コンテキストが止まるまで `next(current, actor)` を呼び、結果を作り、`complete` を呼んで、結果を返す。
 6. 振る舞いを呼んだ回数（入口を含む。`unauthorized` は含まない。`progress` で進めた分は含まない）が、上限（流し始めるときに読んだ `Robustive.stepLimit()`）に着いても止まらなければ、失敗（`StepLimitExceeded`）。
-7. どの場合も、`complete` を、ちょうど 1 回呼んでから、返す（`recursiveWrapper` が続きを呼ばない、2 回呼ぶ、のときを除く。2.5 節）。
+7. どの場合も、`complete` を、ちょうど 1 回呼んでから、返す（`recursiveWrapper` が続きを呼ばなかったときは、`complete` を呼ばずに `IllegalStateException`。2.5 節）。
 
 | 起きたこと | 結果 |
 | --- | --- |
@@ -193,9 +193,14 @@ public final class Usecase<S extends Scenes, D> {
 
 - **包む範囲**: 2.4 節の 5〜7（繰り返しと、結果を作って `complete` を呼ぶ所）。Robustive-ts と同じ。
 - **包みの外**: 1〜4（`validateEntry`、権限の確かめ、`unauthorized`）。ここで終わるとき（入口が失敗した、入口が終わりのシーンを返した、権限で断られた）は、`recursiveWrapper` を呼ばない。そのときの `complete` は、包みの外で呼ぶ（文脈を当てにできない）。
-- `recursiveWrapper` が返したものを、そのまま返す。投げたら、そのまま出る。
-- `recursiveWrapper` が `recursive` を呼ばなかったら: 続きは流れず、`complete` も呼ばず、`recursiveWrapper` が返したもの（`null` でも）を、そのまま返す。今のコンテキストは、X のまま。
-- `recursive` を 2 回呼んだら: 2 回目は、1 回目に着いた所から続ける（止まるコンテキストに着いていれば、振る舞いは呼ばない）。新しい結果（並びは、1 回目と同じ）を作り、`complete` を、もう 1 回呼ぶ（Robustive-ts と同じ。TS も、同じ並びの配列で続け、`complete` をもう 1 回呼ぶ）。**この 2 つの扱いは、SPEC で決めていない（6 節）。**
+- `recursiveWrapper` が返したものを、そのまま返す（`recursive` の結果と別のものを返すことは、止めない）。投げたら、そのまま出る。
+- **`recursive` は、ちょうど 1 回呼ぶ**（D-46。ライブラリが確かめる）。
+  - 2 回め以降の呼び出しは、`recursive` の中で `IllegalStateException`。包む口の中で例外になるので、包む側の後始末（`finally`、`try-with-resources`）を通る。続きはもう流れず、`complete` は 1 回のまま。包む口が、この例外を捕まえて、1 回めの結果を返せば、それがそのまま返る。
+  - 1 回も呼ばずに戻ったら、戻ったあとに `IllegalStateException`。続きは流れず、`complete` は呼ばない。今のコンテキストは、X のまま。
+  - どちらも、失敗の結果ではなく、例外として出る（`interactedByAsync` では、`CompletableFuture` が、その例外で終わる）。
+  - 印は `AtomicBoolean`（包む口が、別のスレッドで `recursive` を呼んでも、印は壊れない。その使い方は、確かめていない）。
+  - 包む引数の無い形（`interactedBy(actor)`、`interactedByAsync(actor)`）は、中で 1 回呼ぶので、当たらない。
+  - Robustive-ts は確かめない（呼ばなければ流れず、2 回呼べば `complete` が 2 回）。
 - `interactedByAsync` では、`recursiveWrapper` も、仮想スレッドの中で走る。呼んだスレッドの `ScopedValue` は、届かない（要るなら、`recursiveWrapper` の中で用意する）。
 
 ```java
@@ -372,8 +377,8 @@ public final class Delegates {
 
 - 本体は、JDK だけを読む。
 - 振る舞いの側（`ScenarioDelegate`）に、非同期の型を入れない。入れてよいのは `Usecase#interactedByAsync` の返り値だけ。
-- `complete` は、`interactedBy` の 1 回で、ちょうど 1 回（`Error` のときと、`recursiveWrapper` が続きを呼ばない、2 回呼ぶ、のときを除く）。`progress` では呼ばない。
-- 失敗は、`interactedBy` では、投げずに、結果で返す（`Error` と、`complete` か `recursiveWrapper` が投げたときを除く）。`progress` では、例外で出る。
+- `complete` は、`interactedBy` の 1 回で、ちょうど 1 回（`Error` のときと、`recursiveWrapper` が続きを呼ばなかったとき（0 回。例外になる）を除く）。`progress` では呼ばない。
+- 失敗は、`interactedBy` では、投げずに、結果で返す（`Error` と、`complete` か `recursiveWrapper` が投げたとき、`recursive` を呼ばなかった／2 回以上呼んだときを除く）。`progress` では、例外で出る。
 - 振る舞いを呼ぶ回数は、上限を超えない。
 - 入口（`validateEntry`）は、アクターと生の値を確かめて、始めのシーンを作る。権限の確かめより先に、だれに対しても呼ぶ。
 - 入口が終わりのシーンを返したら、権限を確かめずに、ふつうの成功で終える（印は付かない）。シーンから始めたときは、いつも権限を確かめる。
@@ -404,6 +409,7 @@ public final class Delegates {
 | 入口と権限の順 | 入口が無い。権限が先 | `validateEntry`（アクターを受ける）を、権限の確かめより先に、だれに対しても呼ぶ | Java は、値とアクターを確かめる前に、シーンの record を作れない（D-25〜D-27） |
 | 入口から作った直後の `currentContext` | 始めのシーン（値をそのまま写したもの） | `IllegalStateException`。初めの `progress` が、入口を呼ぶだけの 1 歩 | 型の付いていない値を、シーンの record に入れられない |
 | 包む引数の型 | `(recursive: () => Promise<R>) => Promise<R>` | `Function<Supplier<R>, R>` | JDK の型で足りる（D-41） |
+| 包む口が `recursive` を呼ぶ回数 | 確かめない（呼ばなければ流れず `complete` も無し。2 回なら `complete` が 2 回） | ちょうど 1 回を確かめる。0 回、2 回以上は `IllegalStateException` | `complete` を 1 回呼ぶことが、黙って崩れない（D-46） |
 | 上限 | 無い | 既定 100（`Robustive.setStepLimit` で上書き） | 回り続けないための止め（D-40） |
 | 時計 | その場で読む | その場で読む（差し替えは無い） | 揃えた（D-40） |
 | `set` の返り値 | 無い | 自分を返す | つなげて書くため |
@@ -414,13 +420,12 @@ public final class Delegates {
 
 SPEC に書いていない判断を、実装で置いた所（いちばん素直な形にした。決めたら、SPEC に書き、ここを直す）。
 
-1. `recursiveWrapper` が `recursive` を呼ばなかった、2 回呼んだときの扱い（D-41 で「実装のときに決めて書く」とした所）。今は、呼ばなければ、続きは流れず、`complete` も呼ばず、`recursiveWrapper` が返したもの（`null` でも）を、そのまま返す。2 回呼べば、2 回目は着いた所から続け、`complete` を、もう 1 回呼ぶ（Robustive-ts と同じ）。ほかの案: 呼ばなかったら `IllegalStateException`、2 回目は `IllegalStateException`、2 回目は 1 回目の結果を返す。
-2. 権限の確かめが「済む」範囲。D-42 は、`progress` の初めの 1 歩で「表と `authorize`」を確かめる、`interactedBy` では「表の確かめは、まだ進んでいないときだけ」とだけ書く。今は、表と委譲の `authorize` の両方を、1 つの `Usecase` で 1 回にした（Robustive-ts は、委譲の `authorize` を毎回呼ぶ）。
-3. `interactedBy` を 2 回呼んだときの動き。D-42（今のコンテキストを持つ）に従い、2 回目は着いた所から続ける。前の「いつも始めから、状態を持ち越さない」は、無くなった。
-4. `withId` の写しが、もとの進み具合を持ち越すか。今は、始めから（持ち越さない）。
-5. 公開の名前とシグネチャで、SPEC に無いもの: `DelegateMap#requireAll(UsecaseFactoryMap<?>)`、`DelegateMap.Builder`（`builder()` が返す型）、`ActorNotAuthorized` の `actor()`／`domain()`／`usecase()`（コンストラクタは公開しない）、`Robustive.DEFAULT_STEP_LIMIT`（前からの定数を、100 にして残した）。
-6. 投げる例外の種類: `DelegateMap.Builder#put` の二重と、`UsecaseFactoryMap.of` の名前の重なりは、`IllegalArgumentException`（前の `register` の二重は `IllegalStateException`）。`DelegateMap#get` で、作り方が `null` を返したら `NullPointerException`。
-7. `DelegateMap` の鍵を、`FACTORY` そのもの（名前ではない）にした。同じ名前で束ねた別の `UsecaseFactory` は、別の鍵（型の守りのため）。
+1. 権限の確かめが「済む」範囲。D-42 は、`progress` の初めの 1 歩で「表と `authorize`」を確かめる、`interactedBy` では「表の確かめは、まだ進んでいないときだけ」とだけ書く。今は、表と委譲の `authorize` の両方を、1 つの `Usecase` で 1 回にした（Robustive-ts は、委譲の `authorize` を毎回呼ぶ）。
+2. `interactedBy` を 2 回呼んだときの動き。D-42（今のコンテキストを持つ）に従い、2 回目は着いた所から続ける。前の「いつも始めから、状態を持ち越さない」は、無くなった。
+3. `withId` の写しが、もとの進み具合を持ち越すか。今は、始めから（持ち越さない）。
+4. 公開の名前とシグネチャで、SPEC に無いもの: `DelegateMap#requireAll(UsecaseFactoryMap<?>)`、`DelegateMap.Builder`（`builder()` が返す型）、`ActorNotAuthorized` の `actor()`／`domain()`／`usecase()`（コンストラクタは公開しない）、`Robustive.DEFAULT_STEP_LIMIT`（前からの定数を、100 にして残した）。
+5. 投げる例外の種類: `DelegateMap.Builder#put` の二重と、`UsecaseFactoryMap.of` の名前の重なりは、`IllegalArgumentException`（前の `register` の二重は `IllegalStateException`）。`DelegateMap#get` で、作り方が `null` を返したら `NullPointerException`。
+6. `DelegateMap` の鍵を、`FACTORY` そのもの（名前ではない）にした。同じ名前で束ねた別の `UsecaseFactory` は、別の鍵（型の守りのため）。
 
 ## 7. 確かめていないこと、置いていないもの
 
@@ -431,5 +436,6 @@ SPEC に書いていない判断を、実装で置いた所（いちばん素直
 5. 雛形（robustive-harness-ts の `scaffold`）と、試作（robustive-java-poc）は、まだ、組み直しの形（D-33〜D-44）に合わせていない。雛形の、`Authorizer` の本物の形、全部の作り方を受けて `DelegateMap` を返す口の名前と置き場、入れ物の名前も、まだ決まっていない。
 6. 権限まわりの実装と、組み直しは、`main` には入っていない（権限まわりは `feature/authorization`、組み直しは `feature/restructure`）。
 7. エディタの補完が、入れ物を通した型（`R.Messaging.ListConversations.Basics.…`）でも効くか（コンパイルと実行は、見本と試験で確かめた）。
-8. `ScopedValue` で文脈を用意する包む口を、実際のトランザクション（DB）と組み合わせること（試験は、`ScopedValue` の値が振る舞いと `complete` に届くことまで）。
-9. 試作と、雛形の見本で、100 歩を超えるシナリオがあるか（D-40 の測っていないもの）。
+8. 包む口が、別のスレッドで `recursive` を呼ぶ使い方（D-46 の測っていないもの。印は `AtomicBoolean` にした）。
+9. `ScopedValue` で文脈を用意する包む口を、実際のトランザクション（DB）と組み合わせること（試験は、`ScopedValue` の値が振る舞いと `complete` に届くことまで）。
+10. 試作と、雛形の見本で、100 歩を超えるシナリオがあるか（D-40 の測っていないもの）。
