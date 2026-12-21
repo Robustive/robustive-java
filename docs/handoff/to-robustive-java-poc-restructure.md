@@ -1,10 +1,10 @@
 # 知らせ: 公開の型を組み直した版（robustive-java-poc 向け）
 
-最終更新: 2026-12-21（振る舞いの形を、雛形の決まった形（`<Usecase>Delegate`、`BehaviorDelegates`）に合わせた）
+最終更新: 2026-12-21（手本が、雛形の実際に出す形に揃ったことを反映した）
 
 - 宛先: robustive-java-poc（試作。このライブラリを、composite build で読んでいる側）
 - 出どころ: robustive-java。SPEC の D-27〜D-49（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
-- 版の場所: ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`5e462a7`。**push も公開もしていない**）。`main`（今、試作が読んでいる形）は、変えていない
+- 版の場所: ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`f16b4e2`。**push も公開もしていない**）。`main`（今、試作が読んでいる形）は、変えていない
 - 正: `docs/SPEC.md`。型と流れは、そのブランチの `docs/specifications/robustive-flow.md`。形の手本は、そのブランチの `examples/consumer/src/main/java/example/`
 - 雛形（robustive-harness-ts）の Java の層は、この形に合った（先方の手元のコミット `22c02aa`。手元では `../robustive-d`。**push も公開も、まだ**）。試作で、雛形を作り直して、組み立てて確かめてほしい（3 節）。始める時期は、ユーザーの指示で。先に読んで、困る所があれば、教えてほしい（4 節）
 - 雛形の作るものの手本は、先方の `examples/app-java/java`、説明は、先方の `docs/specifications/scaffold-java.md` の 6 節
@@ -154,5 +154,5 @@ void complete(InteractResult<S, D> result);
 
 ## 5. 確かめていること、いないこと
 
-- 確かめた: 組み直しの版の、根 223 件、見本 20 件の試験（失敗 0、飛ばし 0）。雛形の見本（先方の `examples/app-java`）が、組み直しの版の jar と合わせて、コンパイルでき、試験 7 件が通ったこと（先方が流した。こちらは、流していない）。
+- 確かめた: 組み直しの版の、根 225 件、見本 21 件の試験（失敗 0、飛ばし 0）。雛形の見本（先方の `examples/app-java`）が、組み直しの版の jar と合わせて、コンパイルでき、試験 7 件が通ったこと（先方が流した。こちらは、流していない）。
 - 確かめていない: 試作で、組み立てること。エディタの補完が、`R.Messaging.…` で効くか。Robustive-ts 1.5.0 の公開後の形（D-46、D-47 と同じ確かめは、robustive-ts の手元のブランチに入った。先方の D-26、D-27。push は、まだ）。
