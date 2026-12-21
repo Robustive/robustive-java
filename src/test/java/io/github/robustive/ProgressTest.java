@@ -22,6 +22,15 @@ class ProgressTest {
   private static final Context<Countdown, ResponseDirective> COUNTED =
       Context.just(new Countdown.Goals.システムは数え終わったことを伝える());
 
+  private static final String UNLUCKY = "不吉な数の場合_システムは数えるのをやめる";
+  private static final Context<Countdown, ResponseDirective> UNLUCKY_STOP =
+      Context.withDirective(
+          new Countdown.Alternatives.不吉な数の場合_システムは数えるのをやめる(13),
+          new ResponseDirective.responseWith(409));
+  private static final Context<Countdown, ResponseDirective> DIRECTED_GOAL =
+      Context.withDirective(
+          new Countdown.Goals.システムは数え終わったことを伝える(), new ResponseDirective.responseWith(401));
+
   private final List<String> calls = new CopyOnWriteArrayList<>();
 
   /** 書き留める委譲 */
@@ -30,6 +39,9 @@ class ProgressTest {
     Context<Countdown, ResponseDirective> unauthorizedReturns;
     Context<Countdown, ResponseDirective> entryReturns;
     Exception throwsFromNext;
+
+    /** 指示つきで止まったシーン（不吉な数）から、{@code next} が返すもの（D-49） */
+    Context<Countdown, ResponseDirective> afterDirective;
 
     Probe() {
       super(new CountdownBehavior());
@@ -41,6 +53,9 @@ class ProgressTest {
       calls.add("next");
       if (throwsFromNext != null) {
         throw throwsFromNext;
+      }
+      if (to.scene() instanceof Countdown.Alternatives && afterDirective != null) {
+        return afterDirective;
       }
       return super.next(to, actor);
     }
@@ -235,26 +250,141 @@ class ProgressTest {
   }
 
   @Test
-  void 終わりのシーンで呼ぶと_IllegalStateException() {
+  void ゴールのシーンで呼ぶと_指示つきのゴールでも_IllegalStateException() throws Exception {
     var goal = Countdown.Goals.システムは数え終わったことを伝える().set(new Probe());
-    var directed =
-        factory(true)
-            .create(new Countdown.Basics.システムは数を減らす(13))
-            .set(
-                new ScenarioDelegateWrapper<>(new CountdownBehavior()) {
-                  @Override
-                  public Context<Countdown, ResponseDirective> next(
-                      Context<Countdown, ResponseDirective> to, Actor actor) {
-                    return Context.withDirective(
-                        new Countdown.Alternatives.不吉な数の場合_システムは数えるのをやめる(13),
-                        new ResponseDirective.responseWith(409));
-                  }
-                });
 
     assertThatThrownBy(() -> goal.progress(ME)).isInstanceOf(IllegalStateException.class);
     assertThat(calls).isEmpty();
-    assertThatCodeRuns(() -> directed.progress(ME));
-    assertThatThrownBy(() -> directed.progress(ME)).isInstanceOf(IllegalStateException.class);
+
+    // 指示つきのゴール（D-49: 指示の有る無しは問わない）
+    var probe = new Probe();
+    probe.afterDirective = DIRECTED_GOAL;
+    var directed = stoppedAtDirective(probe);
+    assertThat(directed.progress(ME)).isEqualTo(DIRECTED_GOAL);
+    calls.clear();
+
+    assertThatThrownBy(() -> directed.progress(ME))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("ゴール");
+    assertThat(calls).isEmpty();
+    assertThat(directed.currentContext()).isEqualTo(DIRECTED_GOAL);
+  }
+
+  @Test
+  void 指示つきで止まったら_progressで1歩進み_終わりでない所に着けば_interactedByが続きを流す() throws Exception {
+    var probe = new Probe();
+    probe.afterDirective = counting(2);
+    var usecase = stoppedAtDirective(probe);
+    calls.clear();
+
+    assertThat(usecase.progress(ME)).isEqualTo(counting(2));
+    assertThat(calls).containsExactly("authorize alternatives/" + UNLUCKY, "next");
+    assertThat(usecase.currentContext()).isEqualTo(counting(2));
+
+    calls.clear();
+    var result = usecase.interactedBy(ME);
+
+    assertThat(result).isInstanceOf(InteractResult.Success.class);
+    assertThat(result.performedScenario())
+        .containsExactly(counting(2), counting(1), counting(0), COUNTED);
+    assertThat(calls)
+        .containsExactly("authorize basics/" + COUNT, "next", "next", "next", "complete");
+    assertThat(usecase.currentContext()).isEqualTo(COUNTED);
+    // ゴールに着いたので、また終わった
+    assertThatThrownBy(() -> usecase.interactedBy(ME)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void 指示つきで止まったあと_progressで進めれば_interactedByAsyncも続きを流す() throws Exception {
+    var probe = new Probe();
+    probe.afterDirective = counting(0);
+    var usecase = stoppedAtDirective(probe);
+    usecase.progress(ME);
+
+    var result = usecase.interactedByAsync(ME).get(10, java.util.concurrent.TimeUnit.SECONDS);
+
+    assertThat(result.performedScenario()).containsExactly(counting(0), COUNTED);
+  }
+
+  @Test
+  void 指示つきで止まり_progressの先がまた指示つきかゴールなら_interactedByは投げる() throws Exception {
+    var again = new Probe();
+    again.afterDirective = UNLUCKY_STOP;
+    var stoppedAgain = stoppedAtDirective(again);
+    assertThat(stoppedAgain.progress(ME)).isEqualTo(UNLUCKY_STOP);
+    assertThatThrownBy(() -> stoppedAgain.interactedBy(ME))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("終わった");
+    // 指示つきで、ゴールでないので、まだ progress では進める
+    again.afterDirective = counting(0);
+    assertThat(stoppedAgain.progress(ME)).isEqualTo(counting(0));
+    assertThat(stoppedAgain.interactedBy(ME)).isInstanceOf(InteractResult.Success.class);
+
+    var toGoal = new Probe();
+    toGoal.afterDirective = COUNTED;
+    var reachedGoal = stoppedAtDirective(toGoal);
+    assertThat(reachedGoal.progress(ME)).isEqualTo(COUNTED);
+    assertThatThrownBy(() -> reachedGoal.interactedBy(ME))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(calls).filteredOn("complete"::equals).hasSize(3);
+  }
+
+  @Test
+  void 指示つきで止まり_progressで断られたら_unauthorizedのゴールへ進み_終わったまま() throws Exception {
+    var probe = new Probe();
+    probe.afterDirective = counting(2);
+    var usecase = stoppedAtDirective(probe);
+    probe.authorizeReturns = false;
+    probe.unauthorizedReturns = COUNTED;
+    calls.clear();
+
+    assertThat(usecase.progress(ME)).isSameAs(COUNTED);
+    assertThat(calls).containsExactly("authorize alternatives/" + UNLUCKY, "unauthorized");
+    assertThatThrownBy(() -> usecase.interactedBy(ME)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> usecase.progress(ME)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void 指示つきで止まり_progressで断られ_行き先が無ければ_ActorNotAuthorizedで_今のコンテキストも印も変わらない() throws Exception {
+    var probe = new Probe();
+    probe.afterDirective = counting(2);
+    var usecase = stoppedAtDirective(probe);
+    probe.authorizeReturns = false;
+    calls.clear();
+
+    assertThatThrownBy(() -> usecase.progress(ME)).isInstanceOf(ActorNotAuthorized.class);
+    assertThat(usecase.currentContext()).isEqualTo(UNLUCKY_STOP);
+    assertThatThrownBy(() -> usecase.interactedBy(ME))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("終わった");
+    assertThat(calls).containsExactly("authorize alternatives/" + UNLUCKY, "unauthorized");
+
+    // 断られなくなれば、同じ所から進められる
+    probe.authorizeReturns = true;
+    assertThat(usecase.progress(ME)).isEqualTo(counting(2));
+  }
+
+  @Test
+  void 指示つきで止まったあと_progressを挟まないinteractedByは_IllegalStateException() {
+    var probe = new Probe();
+    probe.afterDirective = counting(2);
+    var usecase = stoppedAtDirective(probe);
+    calls.clear();
+
+    assertThatThrownBy(() -> usecase.interactedBy(ME))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("終わった");
+    assertThat(calls).isEmpty();
+    assertThat(usecase.currentContext()).isEqualTo(UNLUCKY_STOP);
+  }
+
+  /** 13 から流して、指示つきのシーン（不吉な数）で止まった {@code Usecase} */
+  private Usecase<Countdown, ResponseDirective> stoppedAtDirective(Probe probe) {
+    var usecase = factory(true).create(new Countdown.Basics.システムは数を減らす(13)).set(probe);
+    var result = usecase.interactedBy(ME);
+    assertThat(result.performedScenario()).containsExactly(counting(13), UNLUCKY_STOP);
+    assertThat(usecase.currentContext()).isEqualTo(UNLUCKY_STOP);
+    return usecase;
   }
 
   @Test
@@ -385,18 +515,5 @@ class ProgressTest {
     calls.clear();
     copy.progress(ME);
     assertThat(calls).first().asString().startsWith("canAuthorize");
-  }
-
-  private static void assertThatCodeRuns(ThrowingRunnable run) {
-    try {
-      run.run();
-    } catch (Exception e) {
-      throw new AssertionError(e);
-    }
-  }
-
-  @FunctionalInterface
-  private interface ThrowingRunnable {
-    void run() throws Exception;
   }
 }

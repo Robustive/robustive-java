@@ -83,7 +83,8 @@ public final class Usecase<S extends Scenes, D> {
 
   /**
    * 流して（{@link #interactedBy} の成功か、{@link #progress}）、終わりのシーンに着いたか（D-47）。着いたら、もう流せない。作った
-   * ばかりで、始めのシーンが終わりのシーンのとき（まだ流していない）は、{@code false}
+   * ばかりで、始めのシーンが終わりのシーンのとき（まだ流していない）は、{@code false}。指示つきのシーンから {@link #progress} で
+   * 終わりでない所へ進んだら、{@code false} に戻る（D-49）
    */
   private boolean finished;
 
@@ -269,7 +270,8 @@ public final class Usecase<S extends Scenes, D> {
    * <p><b>終わった {@code Usecase} は、流せない</b>（D-47）。流して終わりのシーン（ゴールか、指示つき）に着いた {@code Usecase} なら、{@link
    * IllegalStateException} を投げる（{@code complete} も、{@code recursiveWrapper} も、呼ばない）。終わっていない所（{@link #progress}
    * で途中まで進めた、前の流れが途中で失敗した）からは、着いた所から続ける。作ったばかりで、始めのシーンが終わりのシーンのもの（まだ流して
-   * いない）は、流せる（権限を確かめて、そのシーンで終える）。始めから流し直すときは、{@link #withId} で写しを作る。
+   * いない）は、流せる（権限を確かめて、そのシーンで終える）。指示つきのシーンで止まったものは、{@link #progress} で 1 歩進め、進んだ先が
+   * 終わりのシーンでなければ、また流せる（D-49）。始めから流し直すときは、{@link #withId} で写しを作る。
    * <b>Robustive-ts と変えている所</b>: Robustive-ts は、すぐ成功で返り、{@code complete} を、もう 1 回呼ぶ。
    *
    * @throws IllegalStateException 終わった {@code Usecase} を流した。{@code recursiveWrapper} が {@code recursive} を、呼ばなかった、2
@@ -339,18 +341,24 @@ public final class Usecase<S extends Scenes, D> {
    * <ul>
    *   <li>入口から作り、まだ入口を呼んでいなければ、{@link ScenarioDelegate#validateEntry} を呼んで、始めのシーンを作るだけ（それを返す）。
    *       入口の 1 歩では、権限を確かめない。
-   *   <li>今のコンテキストが終わりのシーン（ゴールか、指示つき）なら、{@link IllegalStateException}。
+   *   <li>今のコンテキストがゴールのシーン（コースが goals。指示の有る無しは問わない）なら、{@link IllegalStateException}。指示つきで、
+   *       ゴールでないシーン（{@link #interactedBy} が止まった所）からは、ほかのシーンと同じに進む（D-49）。
    *   <li>呼ぶたびに、権限を確かめる（D-48。{@link #interactedBy} の 2 と同じ。表 {@link Authorizer} は、まだ進んでいないときだけ、委譲の
    *       {@link ScenarioDelegate#authorize} は毎回。名前は、まだ進んでいなければ始めの名前、進んだあとは今のコンテキストのもの）。断られたら、{@link ScenarioDelegate#unauthorized} のゴールに進む（それを返す）。ゴールが無ければ（{@code null} か、goals で
    *       ないシーン）、{@link ActorNotAuthorized} を投げる。
    *   <li>通れば、{@link ScenarioDelegate#next} を 1 回呼び、返ったものを返す。
    * </ul>
    *
+   * <p><b>終わった印</b>（D-47、D-49）: 進んだ先が終わりのシーン（ゴールか、指示つき）なら、{@code Usecase} は終わった（そのあとの {@link
+   * #interactedBy} は投げる）。指示つきのシーンで止まったものを、{@code progress} で終わりでない所へ進めたら、終わった印を外す（そのあとの
+   * {@link #interactedBy} は、着いた所から続きを流す）。断られて {@code unauthorized} のゴールへ進んだら、終わったまま。
+   *
    * <p>失敗は、例外で出る（振る舞いが投げたものを、そのまま。振る舞いが {@code null} を返したら {@link NullPointerException}）。
    *
    * @param actor 流すアクター
    * @return 進んだ先のコンテキスト（今のコンテキストにもなる）
-   * @throws Exception 振る舞いが投げたもの。{@link ActorNotAuthorized}。終わりのシーンで呼んだときの {@link IllegalStateException}
+   * @throws Exception 振る舞いが投げたもの。{@link ActorNotAuthorized}（今のコンテキストも、終わった印も、変わらない）。ゴールのシーンで
+   *     呼んだときの {@link IllegalStateException}
    */
   public Context<S, D> progress(Actor actor) throws Exception {
     Objects.requireNonNull(actor, "actor");
@@ -362,8 +370,9 @@ public final class Usecase<S extends Scenes, D> {
       // 入口の 1 歩は、権限を確かめない（D-27、D-48）
       return reached(enter(actor));
     }
-    if (current.isTerminal()) {
-      throw new IllegalStateException("止まるコンテキストからは、進めない: " + pathOf(current.scene()));
+    if (isGoal(current)) {
+      // ゴールからは進めない。指示つきで、ゴールでないシーンからは、ほかと同じに進む（D-49）
+      throw new IllegalStateException("ゴールのシーンからは、進めない: " + pathOf(current.scene()));
     }
     if (!isAuthorized(actor)) {
       Context<S, D> goal = unauthorized(actor);
@@ -380,11 +389,12 @@ public final class Usecase<S extends Scenes, D> {
     return reached(next);
   }
 
-  /** 終わりのシーンに着いたら、終わった印を付ける（D-47） */
+  /**
+   * 着いた所で、終わった印を付け直す（D-47、D-49）。終わりのシーン（ゴールか、指示つき）なら付け、そうでなければ外す（指示つきのシーンから
+   * {@link #progress} で、終わりでない所へ進んだら、また流せる）
+   */
   private Context<S, D> reached(Context<S, D> context) {
-    if (context.isTerminal()) {
-      finished = true;
-    }
+    finished = context.isTerminal();
     return context;
   }
 
