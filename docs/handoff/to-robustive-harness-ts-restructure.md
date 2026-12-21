@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（15 節: 先方が、手で書く振る舞いの形を改めた。11 節の形は、置き換わった）
+最終更新: 2026-12-21（16 節: 15 節の形に、こちらの手本を合わせた結果）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -354,3 +354,25 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 こちらの見立て（決定ではない）: 来たアクターが、持っているものと違えば作り直し、`of(actor)` が返したものだけを局所変数で使う形なら、取り違えは起きない見込み。
 
 **12 節の手本（11 節の形）は、この形に書き直す。** 結果は、次の節に書く。
+
+## 16. 15 節の形に、こちらの手本を合わせた結果（2026-12-21。12 節は、置き換わった）
+
+組み直しの版（`../robustive-java-restructure`、ブランチ `feature/restructure`、コミット `5e462a7`）で、手本を 15 節の形に書き直した。本体（`src/main`）は、直していない。**本物のライブラリの型で、コンパイルでき、流れた**（根 223 件、見本 20 件、失敗 0、飛ばし 0。メインが流した）。ライブラリの公開の型が合わない所は、無かった。
+
+- 読む所: `src/test/java/io/github/robustive/sample/RelayDelegate.java`、`RelayBehavior.java`（同じ名前のシーンが、2 つのコースにあり、両方に入口）、`examples/consumer/src/main/java/example/messaging/ListConversationsDelegate.java`、`ListConversationsBehavior.java`、`Main.java`。
+- 組み立ては `() -> new XDelegate(actor -> new XBehavior(deps, actor))` を、`Delegates.of(…)`（`Supplier<ScenarioDelegate<…>>`）に渡す。`ScenarioDelegateWrapper` で、そのまま包めた。record の分解パターンの `switch` は、`default` 無しで通った。
+
+**形の側で、気づいた所（知らせ。本体の問題ではない）**:
+
+1. **`next` の枝を、別のコースの同じ名前のメソッドへ向け違えても、コンパイルで止まらない。** 引数を項目でばらすので、`case X.Alternatives.<シーン>(var value) -> b.basics.<シーン>(value)` が通る（項目の型が同じとき）。11 節の形（record を丸ごと渡す）では、型が違って止まっていた。道具が作るコードなので、人が書き違える所ではないが、道具の誤りは、試験でしか落ちない（サブエージェントが、壊して確かめた: コンパイルは通り、試験 3 件が落ちる）。
+2. **骨組みと、書いてあるものを、同じパッケージに並べられない。** `<Usecase>Delegate` が、`final` の具体的なクラス `<Usecase>Behavior` を名前で受けるため。こちらの手本は、骨組み（どのメソッドも `NotImplementedYet`）を、別のパッケージ `skeleton` に、同じ名前のクラスと `Delegate` の写しとして置いた。雛形は、もともと並べないので、困らない見込み。
+3. **試験の中で、その場だけの振る舞いを、差し込めない**（同じ理由）。手で書くクラスを 1 つに決めて、口の束（`Deps`）で動きを変える形になる。
+4. **フィールドの初期化子は、コンストラクタの本体より先に走る。** `deps`、`actor` を、無名のクラスのメソッドの中で使うのは問題ない。初期化子の中でじかに読むと `null`。骨組みの注釈に、書く値打ちがある。
+
+**こちらで置いた所（手本の中だけ。そちらの形を縛らない）**:
+
+- `of(actor)`: `private record Held(Actor actor, XBehavior behavior)` を、`private volatile Held held` の 1 つのフィールドに持つ。`var h = held; if (h != null && h.actor() == actor) return h.behavior();` で、違えば作り直して置き換える。同じアクターかは、同じインスタンス（`==`）で比べる。`next`、`validateEntry`、`unauthorized` は、どれも初めに `of(actor)` を呼び、返ったものだけを使う。
+- 試験: 同じアクターのあいだは、作るのが 1 回。`progress(A)` のあと `interactedBy(B)` で、作り直して B で動く。`equals` で等しくても、別のインスタンスなら作り直す。
+- どのメソッドにも `throws Exception`。`Endpoints`、`Unauthorized` のコンストラクタは `requireNonNull`。フロントのシーンは、`Delegate` の中で `ShouldNotRunHere`。goals は `IllegalStateException`。知らない入口は `SceneNotFound`。入口の無いシーンの `unauthorized` は `null`。
+
+**確かめていない**: 別のスレッドから、同じ `Delegate` に、同時に別のアクターが来るときの動き（試験していない。形の上で、`held` を 1 回だけ読むことを見ただけ）。`-Xlint:all`。見本の `run` の出力。壊して落ちることは、サブエージェントが 8 通り確かめた（メインは、流し直していない）。
