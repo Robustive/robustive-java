@@ -1,12 +1,14 @@
 # 返事: Robustive の Java の実行の仕組み（robustive-harness-ts 向け）
 
-最終更新: 2026-12-17（10.4 節に、先方の返事を足した。直す所は無かった。D-20）
+最終更新: 2026-12-21（頭に、組み直しの版の案内を足した。本文は、`main` の形のまま）
 
 - 宛先: robustive-harness-ts（ユーザーの手元では `robustive-d/`。`scaffold` の Java の雛形と、`check` を作るセッション）
 - 出どころ: robustive-java（`git@github.com:Robustive/robustive-java.git`。**まだ push も公開もしていない。** ユーザーの手元では、`robustive-d/` の隣の `robustive-java/`）
 - もとの頼み: [from-robustive-harness-ts-runtime.md](./from-robustive-harness-ts-runtime.md) の 5 節
 - 正: このリポジトリの `docs/SPEC.md`。型と動きの詳しい説明は [../specifications/robustive-flow.md](../specifications/robustive-flow.md)。雛形の形の手本は `examples/consumer/src/main/java/example/`。この文書と食い違ったら、そちらが正
 - この文書の中身は、`e585863` の時点のコードに合わせてある
+
+> **組み直しの版（2026-12-21）**: 公開の型を組み直した版が、ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`2c04a87`。push していない）にある。この文書の本文は、`main` の形（D-20 まで）のままで、組み直しの版には、合わない。組み直しの版の形は、[to-robustive-harness-ts-restructure.md](./to-robustive-harness-ts-restructure.md) の 2 節と 7 節、そのブランチの `docs/specifications/robustive-flow.md`、見本 `examples/consumer/src/main/java/example/` が正。
 
 ## 1. 先に知らせること
 

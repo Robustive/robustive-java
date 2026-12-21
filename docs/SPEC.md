@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-44: 振る舞いのメソッドから `scenario` の引数を外し、実行の id は `Usecase.currentId()` で読む）
+最終更新: 2026-12-21（D-49 を足した。指示つきのシーンからは、`progress` で進められる）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -616,7 +616,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   - `currentContext()`: 今のコンテキスト。作った直後は、始めのシーン。`progress` や `interactedBy` で進むと、進んだ先。外から来た名前で作った直後（`usecaseFrom`。まだ `validateEntry` を呼んでいない）は、`IllegalStateException`。
   - `progress(actor)`: 1 歩だけ進めて、進んだ先のコンテキストを返す。`complete` は呼ばない。結果（`InteractResult`）は作らない。上限に数えない。失敗は、例外で出る（振る舞いが投げたものを、そのまま）。
   - 権限は、初めの 1 歩で、表（`Authorizer`）と `authorize` を確かめる。断られたら、`unauthorized` のゴールに進む（それを返す）。ゴールが無ければ、例外 `ActorNotAuthorized`（新しい型。Robustive-ts の `ActorNotAuthorizedToInteractIn` に当たる）を投げる。`interactedBy` は、今までどおり、失敗の結果（`NotAuthorized`）を返す。
-  - 終わりのシーン（ゴールか、指示つき）で呼んだら、`IllegalStateException`。
+  - ゴールのシーンで呼んだら、`IllegalStateException`。指示つきのシーン（ゴールでないもの）からは、進められる（D-49 で直した。初めは、指示つきでも投げるとしていた）。
   - 外から来た名前で作ったとき: 初めの `progress` は、`validateEntry` を呼んで、始めのシーンを作るだけ（それを返す）。権限の確かめは、その次の 1 歩。
   - `progress` のあとに `interactedBy` を呼ぶと、今のコンテキストから、続きを流す。表の確かめは、まだ進んでいないときだけ（Robustive-ts と同じ）。
 - 理由: Robustive-ts でできること（D3）。D-32。
@@ -671,6 +671,79 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 書いて流すこと。
 - 覆す条件: なし。
 
+### D-45: 組み直しの実装で、裁量で決めた所
+
+- 日付: 2026-12-21
+- 決定（ブランチ `feature/restructure`）:
+  - `DelegateMap` の鍵は、`FACTORY` そのもの（同じ名前で作った別の `UsecaseFactory` は、別の鍵）。入れ忘れの確かめは `delegateMap.requireAll(UsecaseFactoryMap<?>)`（入っていないものを、全部挙げて投げる）。作り手は `DelegateMap.Builder`。
+  - `put` の二重と、`UsecaseFactoryMap.of` の名前の重なりは、`IllegalArgumentException`。作り方が `null` を返したら、`NullPointerException`。
+  - `Robustive.DEFAULT_STEP_LIMIT = 100` を、公開の定数として残す。
+  - `ActorNotAuthorized` は `RuntimeException`。`actor()`、`domain()`、`usecase()` を読める。コンストラクタは、公開しない。
+  - `withId` の写しは、もとが進んでいても、始めから（振る舞いは、引き継ぐ）。
+  - 既定の `validateEntry`（印を投げる）は、流れている `Usecase` から、場所の文字を作る。流れの外で直に呼ぶと、`IllegalStateException`。
+- 理由: SPEC に無い細部。公開の名前（`requireAll`、`Builder`）は、D-36 の「起動の確かめの口」「`builder()`」の中身。
+- 却下した案: なし。
+- 代償: なし。
+- **測っていないもの**: 本物の雛形と、試作で組み立てること。
+- 覆す条件: 雛形の側で、名前が合わないとき。
+
+### D-46: 包む口が、`recursive` を、呼ばなかった／2 回以上呼んだら、`IllegalStateException`（未決 18）
+
+- 日付: 2026-12-21
+- 決定: `interactedBy(actor, recursiveWrapper)`、`interactedByAsync(actor, recursiveWrapper)` で、包む口が、渡された `recursive` を、ちょうど 1 回呼ぶことを、ライブラリが確かめる。
+  - 2 回め以降の呼び出しは、`recursive` の中で、`IllegalStateException`（包む口の中で例外になるので、包む側の後始末を通る）。
+  - 1 回も呼ばずに戻ってきたら、戻ったあとに、`IllegalStateException`。`complete` は、呼ばれない。
+  - どちらも、失敗の結果ではなく、例外として出る（`interactedByAsync` では、`CompletableFuture` が、例外で終わる）。
+  - 包む口が、`recursive` の結果とは別のものを返すことは、止めない。包む引数の無い形は、中で 1 回呼ぶので、当たらない。
+- 理由: ユーザーの決定。「どの場合も、`complete` を 1 回呼ぶ」が、黙って崩れない。包む側の書き間違いに、すぐ気づく。
+- 却下した案: 今のまま（Robustive-ts と同じ。呼ばなければ、流れず、`complete` も呼ばれない。2 回呼べば、`complete` が 2 回）。2 回めは、1 回めの結果を返す。
+- 代償: Robustive-ts でできること（包む側が、流さないことを選ぶ）を、狭める（使われている所は、見つかっていない）。Robustive-ts と、動きが違う（同じ確かめを、Robustive-ts にも入れられる。頼むかは、ユーザーが決める）。
+- **測っていないもの**: 包む口が、別のスレッドで `recursive` を呼ぶ使い方。
+- 覆す条件: 「条件によって、流さない」包み方が、要るとき。
+
+### D-47: 終わった `Usecase` を、もう 1 回流したら、`IllegalStateException`（未決 19 の前半）
+
+- 日付: 2026-12-21
+- 決定: **流して**（`interactedBy` の成功か、`progress`）、終わりのシーン（ゴールか、指示つき）に着いた `Usecase` に、`interactedBy`／`interactedByAsync` を呼んだら、`IllegalStateException`（`interactedByAsync` では、`CompletableFuture` が、例外で終わる）。`complete` は、呼ばない。包む口も、呼ばない。
+  - 指示つきのシーンで終わったものは、`progress` で 1 歩進め、進んだ先が終わりのシーンでなければ、また流せる（D-49）。
+  - 終わっていない所（`progress` で途中まで進めた、流れが途中で失敗した）からの `interactedBy` は、今までどおり、着いた所から続ける。
+  - 作ったばかりで、まだ流していない `Usecase` は、始めのシーンが終わりのシーン（`R.….Goals.シーン(値)`）でも、1 回は流せる（D-26 の「シーンから始めたときは、始めが終わりのシーンでも、権限を確かめる」を保つ）。
+  - 始めから流し直したいときは、`withId` で写しを作る（写しは、始めから。D-45）か、作り直す。
+- 理由: ユーザーの決定。同じ `Usecase` を 2 回流すのは、ふつうは書き間違いで、`complete` の記録が重なる。
+- 却下した案: 今のまま（Robustive-ts と同じ。すぐ成功で返り、`complete` を、もう 1 回呼ぶ）。始めから流し直す（前の Java。`currentContext` と、両立しない）。
+- 代償: Robustive-ts と、動きが違う。
+- **測っていないもの**: なし。
+- 覆す条件: なし。
+
+### D-48: 振る舞いの `authorize` は、`progress`／`interactedBy` を呼ぶたびに確かめる（未決 19 の残り）
+
+- 日付: 2026-12-21
+- 決定: 権限の確かめの 2 段を、分ける（Robustive-ts と同じ）。
+  - **権限の表**（`Authorizer`）: 1 つの `Usecase` で、まだ進んでいないときだけ（D-42 のまま）。
+  - **振る舞いの `authorize`**: `progress`、`interactedBy`、`interactedByAsync` を呼ぶたびに、1 回。渡すコースとシーンの名前は、そのときの今のコンテキストのもの（まだ進んでいないときは、始めの名前。入口から作ったときは、入口の名前。D-27）。
+  - 断られたら、`unauthorized(actor, そのコース, そのシーンの名前)` に訊く。ゴールが返れば、そこへ進んで終える（`interactedBy` は、`unauthorized` が `true` の成功）。無ければ、`interactedBy` は失敗の結果（`NotAuthorized`）、`progress` は `ActorNotAuthorized`。どれも、包みの外。
+  - 入口の 1 歩（`validateEntry`）では、今までどおり、確かめない（入口が先。D-27）。終わった `Usecase` は、確かめる前に、D-47 で投げる。
+- 理由: ユーザーの決定。Robustive-ts と同じ動き。続きを、別のアクターで流したときに、確かめが効く。
+- 却下した案: 1 つの `Usecase` で 1 回だけ（組み直しの初めの実装。Robustive-ts と違う。選んだ理由が無かった）。
+- 代償: `progress` を続けて呼ぶと、そのたびに `authorize` が呼ばれる。
+- **測っていないもの**: 使う側が、まだ無い。
+- 覆す条件: なし。
+
+### D-49: 指示つきのシーンで止まった `Usecase` は、`progress` で進められる
+
+- 日付: 2026-12-21
+- 決定: D-42 の「終わりのシーンで `progress` を呼んだら、投げる」を、ゴールだけにする。
+  - 今のコンテキストが、**ゴールのシーン**（コースが goals。指示の有る無しは問わない）: `progress` は、今までどおり、`IllegalStateException`。
+  - 今のコンテキストが、**指示つきで、ゴールでないシーン**: `progress` は、ほかのシーンと同じに進む（振る舞いの `authorize` を確かめ（D-48）、`next` を 1 回呼ぶ）。
+  - 進んだ先が、終わりのシーン（ゴールか、指示つき）でなければ、「終わった」の印（D-47）を外す。そのあとの `interactedBy`／`interactedByAsync` は、着いた所から続きを流す。進んだ先が、また終わりのシーンなら、印は付いたまま。
+  - 断られて、`unauthorized` のゴールへ進んだときは、ゴールに着くので、印は付いたまま。
+  - 指示つきのシーンで止まった `Usecase` に、`progress` を挟まずに `interactedBy` を呼んだら、D-47 のとおり、投げる。
+- 理由: ユーザーの決定。Robustive-ts でできること（指示で止まったあと、`progress` で 1 歩進めて、`interactedBy` で続ける）を、漏らさない（D-30）。ゴールは、進む先が無いので、呼び間違いを早く出す。
+- 却下した案: 今のまま（指示つきでも投げる。Robustive-ts でできることを 1 つ落とす）。Robustive-ts と全く同じ（ゴールでも、振る舞いの `next` を呼ぶ。呼び間違いが、`next` の書き方しだいの誤りになる）。
+- 代償: 「終わりのシーン」の扱いが、ゴールと指示つきで分かれる。ゴールで `progress` を呼んだときの動きは、Robustive-ts と違う。
+- **測っていないもの**: 使う側が、まだ無い（inspector、prototype-boilerplate、試作のどれも、この使い方をしていない）。
+- 覆す条件: 使う側が出て、形が合わないとき。
+
 ## 5. 未決事項
 
 決まっていないことを明示する。ここにある項目は実装してはいけない。番号は、指示書の 4 節に合わせる。
@@ -690,6 +763,8 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - [x] 13. シーンの record を、コースの interface の中に入れ子にするか → D-34（入れ子にする）。
 - [x] 14. 生成物と公開の型を、D-30 の軸で組み直すか → D-33（組み直す）。
 - [x] 17. 組み直しの細かい形（D-33）。順に決める: (a) 道のたどり方 → D-34（済み。入れ物の名前と、パッケージの名前は、雛形と決める）。(b) 名前と権限を束ねた定数 → D-35（済み）。(c) 振る舞いの置き場 → D-36（済み）。(d) 外から来た名前で始める口と、一覧 → D-39（済み）。(e) 上限と時計の置き場 → D-40（済み）。(f) `Scenario` を残すか → D-44（済み。引数から外す）。
+- [x] 18. 包む口が、`recursive` を、呼ばなかった／2 回呼んだ、ときの扱い → D-46（投げる）。
+- [x] 19. 1 つの `Usecase` を、2 回流したときの動き → D-47（終わったものは、投げる）、D-48（振る舞いの `authorize` は、毎回）。
 - [x] 15. `progress` と `currentContext` の形 → D-42。
 - [x] 16. `Actor#canAccessPage` の形 → D-43。
 

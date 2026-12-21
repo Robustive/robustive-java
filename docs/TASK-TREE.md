@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-21（組み直しの形が決まった（D-37〜D-44）。実装を、ブランチ `feature/restructure` で始める）
+最終更新: 2026-12-21（組み直しの版に D-46〜D-48 が入り、未決が全部閉じた。人の目は、まだ）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -50,6 +50,8 @@
 - [~] **T-1.14** ライブラリの、名前から引く口（`Robustive#usecaseFrom` の 2 つ）と `DelegateProvider` を消した。本体から、未検査のキャストが無くなった。根 120 件、見本 15 件、失敗 0、飛ばし 0（メインが流した。件数が減ったのは、消した口の試験と、重なる試験を除いたため）。14 通り壊して、どれも落ちた（壊したのは、サブエージェント）。「1 か所で、型の付いたまま、全部の委譲を包む」口（`DelegateWrapping`）は、足していない。試作と robustive-harness-ts には、セッションの間の知らせで伝えた（2026-12-17）。試作は、もう合わせてある（試作の `e29e9ab`。試作の検査が通った、は先方の知らせ。こちらは、コードを読んだだけ）。robustive-harness-ts も、合わせてある（先方の `97b6b97`。こちらの `819981d` のソースと合わせて `javac -Xlint:all` で誤り 0、見本の試験 6 件、は先方の知らせ。`819981d` から今まで、こちらの `src` と `examples` は変わっていない。Gradle と座標で組み立てることは、どちらもしていない） → SPEC D-20
 - [~] **T-1.15** 権限まわりを、Robustive-ts 1.5.0 に合わせる（SPEC D-21〜D-26）。**別のブランチ `feature/authorization`（作業ツリー `../robustive-java-authorization`）に実装した。`main` には、まだ入れていない**（雛形の枠と試作が、同時に直すまでコンパイルできなくなるため。順は、robustive-harness-ts が Java の層を入れる → 試作が確かめる → `main` に入れる）。入れたもの: `Authorizer#canAuthorize`、`register` は 4 引数、`Actor#isAuthorizedTo` を消した、`authorize` の 5 引数、`unauthorized`、`Success#unauthorized()`、`entry` → `validateEntry`（アクターを渡さない）、順は `validateEntry` → 権限。根 143 件、見本 17 件、失敗 0、飛ばし 0（メインが流した）。壊して確かめたのは、サブエージェント（1 回め 15 通り、2 回め 6 通りと、流し直し 12 通り）。仕様の文書（`robustive-flow.md`）も、ブランチの側で直した。D-27（`validateEntry` にアクター）、D-28（`Actor#kind`）も、ブランチに入れた（根 148 件、見本 19 件）。D-29（`Scene` → `Scenes`）も、ブランチに入れた。**D-33 で、生成物と公開の型を組み直すと決めた。細かい形（SPEC の未決 12、13、15〜17）を詰めている所。決まるまで、実装しない。**残り: robustive-harness-ts と試作が合わせたら、`main` に入れる → SPEC D-21〜D-26
   - 2026-12-21: 組み直しの細かい形が、ひととおり決まった（D-34〜D-44。未決 12〜17 を閉じた）。robustive-harness-ts に知らせた（`docs/handoff/to-robustive-harness-ts-restructure.md` の 7 節）。実装は、作業ツリー `../robustive-java-restructure`（ブランチ `feature/restructure`。`feature/authorization` から）で、サブエージェントに渡す。`main` と `feature/authorization` には、触らない。
+  - 2026-12-21: `[~]` 組み直しの実装が、`feature/restructure` に入った（D-33〜D-45）。メインが流し直して、根 202 件、見本 20 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（メインは、流し直していない）。残り: 未決 18、19。robustive-harness-ts と試作への知らせ。`docs/handoff/to-robustive-harness-ts.md` の直し。
+  - 2026-12-21: `[~]` D-46〜D-48 が入った（`feature/restructure`）。メインが流し直して、根 213 件、見本 20 件、失敗 0、飛ばし 0。未決 18、19 を閉じた。待ち: robustive-ts の返事（`recursive` を 1 回だけ呼ぶ確かめ。`to-robustive-ts-recursive-wrapper-once.md`）、robustive-harness-ts が読んだ感想。残り: 試作への知らせ（まとめの文書を、組み直しの形に書き直す）。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
