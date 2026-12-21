@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-47 の「終わった」を、「流して、終わりのシーンに着いた」と書き直した）
+最終更新: 2026-12-21（D-49 を足した。指示つきのシーンからは、`progress` で進められる）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -616,7 +616,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   - `currentContext()`: 今のコンテキスト。作った直後は、始めのシーン。`progress` や `interactedBy` で進むと、進んだ先。外から来た名前で作った直後（`usecaseFrom`。まだ `validateEntry` を呼んでいない）は、`IllegalStateException`。
   - `progress(actor)`: 1 歩だけ進めて、進んだ先のコンテキストを返す。`complete` は呼ばない。結果（`InteractResult`）は作らない。上限に数えない。失敗は、例外で出る（振る舞いが投げたものを、そのまま）。
   - 権限は、初めの 1 歩で、表（`Authorizer`）と `authorize` を確かめる。断られたら、`unauthorized` のゴールに進む（それを返す）。ゴールが無ければ、例外 `ActorNotAuthorized`（新しい型。Robustive-ts の `ActorNotAuthorizedToInteractIn` に当たる）を投げる。`interactedBy` は、今までどおり、失敗の結果（`NotAuthorized`）を返す。
-  - 終わりのシーン（ゴールか、指示つき）で呼んだら、`IllegalStateException`。
+  - ゴールのシーンで呼んだら、`IllegalStateException`。指示つきのシーン（ゴールでないもの）からは、進められる（D-49 で直した。初めは、指示つきでも投げるとしていた）。
   - 外から来た名前で作ったとき: 初めの `progress` は、`validateEntry` を呼んで、始めのシーンを作るだけ（それを返す）。権限の確かめは、その次の 1 歩。
   - `progress` のあとに `interactedBy` を呼ぶと、今のコンテキストから、続きを流す。表の確かめは、まだ進んでいないときだけ（Robustive-ts と同じ）。
 - 理由: Robustive-ts でできること（D3）。D-32。
@@ -704,7 +704,8 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 ### D-47: 終わった `Usecase` を、もう 1 回流したら、`IllegalStateException`（未決 19 の前半）
 
 - 日付: 2026-12-21
-- 決定: **流して**（`interactedBy` の成功か、`progress`）、終わりのシーン（ゴールか、指示つき）に着いた `Usecase` に、`interactedBy`／`interactedByAsync` を呼んだら、`IllegalStateException`（`interactedByAsync` では、`CompletableFuture` が、例外で終わる）。`complete` は、呼ばない。包む口も、呼ばない。`progress` を終わりのシーンで呼んだとき（D-42）と、揃う。
+- 決定: **流して**（`interactedBy` の成功か、`progress`）、終わりのシーン（ゴールか、指示つき）に着いた `Usecase` に、`interactedBy`／`interactedByAsync` を呼んだら、`IllegalStateException`（`interactedByAsync` では、`CompletableFuture` が、例外で終わる）。`complete` は、呼ばない。包む口も、呼ばない。
+  - 指示つきのシーンで終わったものは、`progress` で 1 歩進め、進んだ先が終わりのシーンでなければ、また流せる（D-49）。
   - 終わっていない所（`progress` で途中まで進めた、流れが途中で失敗した）からの `interactedBy` は、今までどおり、着いた所から続ける。
   - 作ったばかりで、まだ流していない `Usecase` は、始めのシーンが終わりのシーン（`R.….Goals.シーン(値)`）でも、1 回は流せる（D-26 の「シーンから始めたときは、始めが終わりのシーンでも、権限を確かめる」を保つ）。
   - 始めから流し直したいときは、`withId` で写しを作る（写しは、始めから。D-45）か、作り直す。
@@ -727,6 +728,21 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: `progress` を続けて呼ぶと、そのたびに `authorize` が呼ばれる。
 - **測っていないもの**: 使う側が、まだ無い。
 - 覆す条件: なし。
+
+### D-49: 指示つきのシーンで止まった `Usecase` は、`progress` で進められる
+
+- 日付: 2026-12-21
+- 決定: D-42 の「終わりのシーンで `progress` を呼んだら、投げる」を、ゴールだけにする。
+  - 今のコンテキストが、**ゴールのシーン**（コースが goals。指示の有る無しは問わない）: `progress` は、今までどおり、`IllegalStateException`。
+  - 今のコンテキストが、**指示つきで、ゴールでないシーン**: `progress` は、ほかのシーンと同じに進む（振る舞いの `authorize` を確かめ（D-48）、`next` を 1 回呼ぶ）。
+  - 進んだ先が、終わりのシーン（ゴールか、指示つき）でなければ、「終わった」の印（D-47）を外す。そのあとの `interactedBy`／`interactedByAsync` は、着いた所から続きを流す。進んだ先が、また終わりのシーンなら、印は付いたまま。
+  - 断られて、`unauthorized` のゴールへ進んだときは、ゴールに着くので、印は付いたまま。
+  - 指示つきのシーンで止まった `Usecase` に、`progress` を挟まずに `interactedBy` を呼んだら、D-47 のとおり、投げる。
+- 理由: ユーザーの決定。Robustive-ts でできること（指示で止まったあと、`progress` で 1 歩進めて、`interactedBy` で続ける）を、漏らさない（D-30）。ゴールは、進む先が無いので、呼び間違いを早く出す。
+- 却下した案: 今のまま（指示つきでも投げる。Robustive-ts でできることを 1 つ落とす）。Robustive-ts と全く同じ（ゴールでも、振る舞いの `next` を呼ぶ。呼び間違いが、`next` の書き方しだいの誤りになる）。
+- 代償: 「終わりのシーン」の扱いが、ゴールと指示つきで分かれる。ゴールで `progress` を呼んだときの動きは、Robustive-ts と違う。
+- **測っていないもの**: 使う側が、まだ無い（inspector、prototype-boilerplate、試作のどれも、この使い方をしていない）。
+- 覆す条件: 使う側が出て、形が合わないとき。
 
 ## 5. 未決事項
 
