@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（14 節: 先方の決定。権限の行き先を作るシーンと、`@next` のコース）
+最終更新: 2026-12-21（15 節: 先方が、手で書く振る舞いの形を改めた。11 節の形は、置き換わった）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -309,3 +309,48 @@ public class BorrowBookBehavior extends BorrowBookBehaviorBase {
 - 先方が案として決めた所: コースの頭は、どの `@next` にも書ける。書かなくてよいのは、名前が 1 つのコースにしか無いとき（今ある定義は、そのまま読める）。
 - これで、D-37 について、先方が決める分は、そろった。雛形の実装は、ユーザーの指示を待つ、とのこと。
 - こちらの手本（12 節）は、1 と 3 のとおりに書いてあるので、直す所は無い。
+
+## 15. 先方の決定（改め）: 手書きは、何も継がないクラス。道具が `<Usecase>Delegate` を作る（2026-12-21、セッションの間の知らせ。先方のユーザーの決定）
+
+**11 節の形（生成の抽象クラスを継ぎ、コースごとの中身をコンストラクタで渡す）は、置き換わった。** 正は、先方の `docs/decisions/041-java-behavior-nested-by-course.md` の追記「改めた形」（手元では `../robustive-d`）。Inspector（TypeScript）の behavior の書き方に寄せたもの。
+
+1. 手書きは、何も継がないクラス。コンストラクタが `(Deps deps, Actor actor)`。メソッドの引数に、`actor` は無い。
+2. フィールドは 4 つ: `endpoints`、`unauthorized`、`basics`、`alternatives`（`public final`。中は、その場で書くクラスで、外の `deps`、`actor`、助けのメソッドを、じかに使える）。`endpoints` と `unauthorized` の中は、コースごと（`endpoints.basics.<シーン>(raw)`、`unauthorized.basics.<シーン>()`）。
+3. メソッドの名前は、どこでも、シーンの名前そのまま（`入口_`、`権限なし_` の頭は、無くなる）。
+4. シーンのメソッドの引数は、シーンの項目（record を丸ごと、ではない）。
+5. そのまま: コースごとに分ける。権限の行き先は、入口のあるシーンだけ（既定は `null`）。入口の戻りは `Context<…>`。`@next` にコースを書ける。
+
+```java
+// 手書き
+public final class BorrowBookBehavior {
+  public BorrowBookBehavior(Deps deps, Actor actor) { … }
+  private Context<…> forbidden() { … }   // 助け
+  public final Endpoints endpoints = new Endpoints(new Endpoints.Basics() { @Override public Context<…> <シーン>(RawValues raw) { … } }, new Endpoints.Alternatives() { … });
+  public final Unauthorized unauthorized = new Unauthorized(new Unauthorized.Basics() { … }, new Unauthorized.Alternatives() {});
+  public final Basics basics = new Basics() { @Override public Context<…> <シーン>(BookId bookId, MemberId memberId) { … } };
+  public final Alternatives alternatives = new Alternatives() { … };
+}
+// 道具が毎回作る（前の <Usecase>BehaviorBase の代わり）
+public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, ResponseDirective> {
+  public interface Basics { … }  public interface Alternatives { … }
+  public static final class Endpoints { … }  public static final class Unauthorized { … }
+  public BorrowBookDelegate(Function<Actor, BorrowBookBehavior> create) { … }
+  // next: var b = of(actor); switch (to.scene()) { case BorrowBook.Basics.<シーン>(var bookId, var memberId) -> b.basics.<シーン>(bookId, memberId); … }
+  // validateEntry → b.endpoints.<コース>.<シーン>(raw)、unauthorized → b.unauthorized.<コース>.<シーン>()
+}
+```
+
+- 先方が案として決めた所: シーンの無いまとまりは、作らない。道具の作るクラスの名前は `<Usecase>Delegate`。手書きは、アクターが同じあいだ、1 つを使い回す（道具の作るクラスの中で持つ）。
+- 先方が確かめたこと: 小さな写し（型は仮のもの）を、JDK 25 でコンパイルして流した。本物の型とは、まだ。
+- こちらへの影響（先方の見立て）: ライブラリの公開の型に、頼むものは無い。
+
+**先方の問いと、こちらの答え**（1 つの `ScenarioDelegate` に、違うアクターが来るか。同じ `Usecase` を、複数のスレッドから同時に流すか）:
+
+1. 1 回の `interactedBy`／`progress` の中では、アクターは 1 人。
+2. 呼び出しをまたぐと、違うアクターが来ることがある（同じ `Usecase` に、`progress(actorA)` のあと `interactedBy(actorB)`。D-48）。使っているプロダクトは、無い。
+3. `DelegateMap#get` は、呼ぶたびに `Supplier` を 1 回呼ぶ。`Supplier` が毎回 new するなら、振る舞いは `Usecase` ごとに 1 つ。ライブラリは、毎回新しいものを返すことを、確かめていない（同じ 1 つを返すように書かれると、別々の要求が、同時に来る）。
+4. 1 つの `Usecase` を、2 つのスレッドから同時に進めない、が決まり（確かめてはいない）。`interactedByAsync` は、仮想スレッドの中で振る舞いを呼ぶ。
+
+こちらの見立て（決定ではない）: 来たアクターが、持っているものと違えば作り直し、`of(actor)` が返したものだけを局所変数で使う形なら、取り違えは起きない見込み。
+
+**12 節の手本（11 節の形）は、この形に書き直す。** 結果は、次の節に書く。
