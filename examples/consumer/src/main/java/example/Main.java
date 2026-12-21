@@ -3,7 +3,7 @@ package example;
 import example.messaging.AccountId;
 import example.messaging.ConversationSummary;
 import example.messaging.ListConversationsBehavior;
-import example.messaging.ListConversationsSkeleton;
+import example.messaging.ListConversationsDelegate;
 import example.messaging.ListConversationsUsecase.ListConversations;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
@@ -38,15 +38,19 @@ public final class Main {
   /** 本番の組み立て: 生成物の形の口で、全部の作り方を渡す。起動のときに、入れ忘れを確かめる */
   static DelegateMap written() {
     var delegateMap =
-        Delegates.of(
-            () -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(QUERY)));
+        Delegates.of(() ->
+            new ListConversationsDelegate(actor ->
+                new ListConversationsBehavior(new ListConversationsBehavior.Deps(QUERY), actor)));
     delegateMap.requireAll(R.FACTORIES);
     return delegateMap;
   }
 
-  /** 骨組みのまま */
+  /** 骨組みのまま（道具が作った形の、まだ書いていない振る舞い。書いてあるものと並べるため、別のパッケージに置く） */
   static DelegateMap skeleton() {
-    return Delegates.of(ListConversationsSkeleton::new);
+    return Delegates.of(() ->
+        new example.messaging.skeleton.ListConversationsDelegate(actor ->
+            new example.messaging.skeleton.ListConversationsBehavior(
+                new example.messaging.skeleton.ListConversationsBehavior.Deps(), actor)));
   }
 
   /** 作り方を、後始末の包み（{@link CompletionRecorder}）で包んで入れる */
@@ -56,7 +60,9 @@ public final class Main {
             ListConversations.FACTORY,
             () ->
                 CompletionRecorder.wrap(
-                    new ListConversationsBehavior(new ListConversationsBehavior.Deps(QUERY)),
+                    new ListConversationsDelegate(actor ->
+                        new ListConversationsBehavior(
+                            new ListConversationsBehavior.Deps(QUERY), actor)),
                     onComplete))
         .build();
   }

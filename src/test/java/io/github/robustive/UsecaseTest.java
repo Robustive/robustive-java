@@ -8,7 +8,7 @@ import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.ListConversationsBehavior;
-import io.github.robustive.sample.ListConversationsSkeleton;
+import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.ResponseDirective;
@@ -52,8 +52,9 @@ class UsecaseTest {
     };
   }
 
-  private static ListConversationsBehavior listing(ListConversationsBehavior.ConversationQuery q) {
-    return new ListConversationsBehavior(new ListConversationsBehavior.Deps(q));
+  private static ListConversationsDelegate listing(ListConversationsBehavior.ConversationQuery q) {
+    return new ListConversationsDelegate(
+        who -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(q), who));
   }
 
   private static Usecase<ListConversations, ResponseDirective> listingEntry(
@@ -498,9 +499,7 @@ class UsecaseTest {
   @Test
   void 骨組みのまま入口から_まだ書いていない() {
     var result =
-        listingEntry("basics", ENTRY)
-            .set(new ListConversationsSkeleton())
-            .interactedBy(new SampleActor.SignedIn(ME));
+        listingEntry("basics", ENTRY).set(skeleton()).interactedBy(new SampleActor.SignedIn(ME));
 
     var reason = reasonOf(result);
     assertThat(reason).isInstanceOf(FailureReason.NotImplementedYet.class);
@@ -513,7 +512,7 @@ class UsecaseTest {
   void 骨組みのままシーンから_まだ書いていない() {
     var result =
         ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
-            .set(new ListConversationsSkeleton())
+            .set(skeleton())
             .interactedBy(new SampleActor.SignedIn(ME));
 
     var reason = reasonOf(result);
@@ -1406,8 +1405,7 @@ class UsecaseTest {
     results.add(runOnce(listingEntry("basics", "無い").set(rec(listing(a -> MINE))), signedIn));
     results.add(
         runOnce(ListConversations.Basics.ユーザは会話の一覧を開く().set(rec(listing(a -> MINE))), signedIn));
-    results.add(
-        runOnce(listingEntry("basics", ENTRY).set(rec(new ListConversationsSkeleton())), signedIn));
+    results.add(runOnce(listingEntry("basics", ENTRY).set(rec(skeleton())), signedIn));
     results.add(
         runOnce(
             listingEntry("basics", ENTRY)
@@ -1542,5 +1540,12 @@ class UsecaseTest {
             case FailureReason.StepLimitExceeded r -> 500;
           };
     };
+  }
+
+  /** 骨組みのまま（道具が作った形の、まだ書いていない振る舞い） */
+  private static io.github.robustive.sample.skeleton.ListConversationsDelegate skeleton() {
+    return new io.github.robustive.sample.skeleton.ListConversationsDelegate(who ->
+        new io.github.robustive.sample.skeleton.ListConversationsBehavior(
+            new io.github.robustive.sample.skeleton.ListConversationsBehavior.Deps(), who));
   }
 }

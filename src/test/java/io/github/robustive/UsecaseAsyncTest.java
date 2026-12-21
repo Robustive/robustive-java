@@ -8,7 +8,7 @@ import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.ListConversationsBehavior;
-import io.github.robustive.sample.ListConversationsSkeleton;
+import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
@@ -51,7 +51,9 @@ class UsecaseAsyncTest {
 
   @Test
   void 成功の結果は_同期のときと同じ() throws Exception {
-    var behavior = new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
+    var behavior =
+        new ListConversationsDelegate(who ->
+            new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE), who));
 
     var expected = listing(behavior).interactedBy(actor);
     var usecase = listing(behavior);
@@ -64,8 +66,8 @@ class UsecaseAsyncTest {
 
   @Test
   void 失敗の結果も_投げずに_同期のときと同じ() throws Exception {
-    var expected = listing(new ListConversationsSkeleton()).interactedBy(actor);
-    var future = listing(new ListConversationsSkeleton()).interactedByAsync(actor);
+    var expected = listing(skeleton()).interactedBy(actor);
+    var future = listing(skeleton()).interactedByAsync(actor);
     var actual = future.get(WAIT_SECONDS, TimeUnit.SECONDS);
 
     assertThat(future.isCompletedExceptionally()).isFalse();
@@ -178,5 +180,12 @@ class UsecaseAsyncTest {
         .isInstanceOf(ExecutionException.class)
         .cause()
         .isSameAs(thrown);
+  }
+
+  /** 骨組みのまま（道具が作った形の、まだ書いていない振る舞い） */
+  private static io.github.robustive.sample.skeleton.ListConversationsDelegate skeleton() {
+    return new io.github.robustive.sample.skeleton.ListConversationsDelegate(who ->
+        new io.github.robustive.sample.skeleton.ListConversationsBehavior(
+            new io.github.robustive.sample.skeleton.ListConversationsBehavior.Deps(), who));
   }
 }

@@ -8,6 +8,7 @@ import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.ListConversationsBehavior;
+import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.ResponseDirective;
@@ -34,8 +35,9 @@ class UsecaseFactoryMapTest {
 
   private final SampleActor.SignedIn actor = new SampleActor.SignedIn(ME);
 
-  private static ListConversationsBehavior listing() {
-    return new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
+  private static ListConversationsDelegate listing() {
+    return new ListConversationsDelegate(
+        who -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE), who));
   }
 
   @Test

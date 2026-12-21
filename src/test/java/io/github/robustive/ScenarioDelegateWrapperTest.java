@@ -9,6 +9,7 @@ import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.ListConversationsBehavior;
+import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.ResponseDirective;
@@ -129,8 +130,9 @@ class ScenarioDelegateWrapperTest {
    */
   private static final class ListingWithCompletion
       implements ScenarioDelegate<ListConversations, ResponseDirective> {
-    private final ListConversationsBehavior behavior =
-        new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
+    private final ListConversationsDelegate behavior =
+        new ListConversationsDelegate(who ->
+            new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE), who));
     private final List<String> log;
 
     ListingWithCompletion(List<String> log) {
@@ -491,8 +493,9 @@ class ScenarioDelegateWrapperTest {
                 ListConversations.FACTORY,
                 () ->
                     wrap(
-                        new ListConversationsBehavior(
-                            new ListConversationsBehavior.Deps(a -> MINE)),
+                        new ListConversationsDelegate(who ->
+                            new ListConversationsBehavior(
+                                new ListConversationsBehavior.Deps(a -> MINE), who)),
                         log))
             .put(Countdown.FACTORY, () -> wrap(new CountdownBehavior(), log))
             .build();

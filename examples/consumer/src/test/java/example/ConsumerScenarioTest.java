@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import example.messaging.AccountId;
 import example.messaging.ConversationSummary;
 import example.messaging.ListConversationsBehavior;
-import example.messaging.ListConversationsSkeleton;
+import example.messaging.ListConversationsDelegate;
 import example.messaging.ListConversationsUsecase.ListConversations;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
@@ -26,7 +26,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * 利用側から、ライブラリを依存として読み、生成物の形のコード（R、ユースケースごとの入れ物、振る舞いの枠、振る舞いの置き場を組む口）で、
+ * 利用側から、ライブラリを依存として読み、生成物の形のコード（R、ユースケースごとの入れ物、道具が作る委譲、振る舞いの置き場を組む口）で、
  * シナリオを流す
  */
 class ConsumerScenarioTest {
@@ -38,8 +38,9 @@ class ConsumerScenarioTest {
 
   private final SampleActor.SignedIn actor = new SampleActor.SignedIn(ME);
 
-  private static ListConversationsBehavior written() {
-    return new ListConversationsBehavior(new ListConversationsBehavior.Deps(accountId -> MINE));
+  private static ListConversationsDelegate written() {
+    return new ListConversationsDelegate(who ->
+        new ListConversationsBehavior(new ListConversationsBehavior.Deps(accountId -> MINE), who));
   }
 
   private static DelegateMap writtenMap() {
@@ -125,7 +126,7 @@ class ConsumerScenarioTest {
 
   @Test
   void 骨組みのままだと_入口から_NotImplementedYetで止まる() {
-    var result = handle(Delegates.of(ListConversationsSkeleton::new), actor, "listConversations");
+    var result = handle(Main.skeleton(), actor, "listConversations");
 
     assertThat(result.status()).isEqualTo(500);
     var reason = ((InteractResult.Failure<?, ?>) result.result()).reason();
@@ -139,8 +140,7 @@ class ConsumerScenarioTest {
 
   @Test
   void 骨組みのままだと_シーンから_NotImplementedYetで止まる() {
-    var result =
-        Main.fromScene(new Service(Delegates.of(ListConversationsSkeleton::new), actor), actor);
+    var result = Main.fromScene(new Service(Main.skeleton(), actor), actor);
 
     var reason = ((InteractResult.Failure<?, ?>) result).reason();
     assertThat(((FailureReason.NotImplementedYet) reason).error().where())
@@ -180,7 +180,7 @@ class ConsumerScenarioTest {
   @Test
   void 権限が無く_行き先を書いていなければ_シーンから始めても_NotAuthorized() {
     var refused =
-        new Service(Delegates.of(ListConversationsSkeleton::new), new SampleActor.Nobody())
+        new Service(Main.skeleton(), new SampleActor.Nobody())
             .trigger(ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
 
     assertThat(((InteractResult.Failure<?, ?>) refused).reason())

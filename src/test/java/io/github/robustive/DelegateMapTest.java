@@ -9,9 +9,11 @@ import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.Delegates;
 import io.github.robustive.sample.ListConversationsBehavior;
+import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.RelayBehavior;
+import io.github.robustive.sample.RelayDelegate;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
 import java.lang.reflect.Modifier;
@@ -30,8 +32,14 @@ class DelegateMapTest {
   private static final List<ConversationSummary> MINE =
       List.of(new ConversationSummary("conversation-1", "はじめての会話"));
 
-  private static ListConversationsBehavior listing() {
-    return new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE));
+  private static RelayDelegate relay() {
+    return new RelayDelegate(
+        who -> new RelayBehavior(new RelayBehavior.Deps((actor, scene) -> {}), who));
+  }
+
+  private static ListConversationsDelegate listing() {
+    return new ListConversationsDelegate(
+        who -> new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE), who));
   }
 
   @Test
@@ -130,7 +138,7 @@ class DelegateMapTest {
 
   @Test
   void requireAllは_全部入っていれば投げない() {
-    Delegates.of(DelegateMapTest::listing, CountdownBehavior::new, RelayBehavior::new)
+    Delegates.of(DelegateMapTest::listing, CountdownBehavior::new, DelegateMapTest::relay)
         .requireAll(R.FACTORIES);
   }
 
@@ -148,13 +156,13 @@ class DelegateMapTest {
   @Test
   void 生成物の形の_全部の作り方を受ける口で作ると_どのユースケースも引ける() {
     var delegateMap =
-        Delegates.of(DelegateMapTest::listing, CountdownBehavior::new, RelayBehavior::new);
+        Delegates.of(DelegateMapTest::listing, CountdownBehavior::new, DelegateMapTest::relay);
 
     assertThat(delegateMap.get(ListConversations.Basics.ユーザは会話の一覧を開く()))
-        .isInstanceOf(ListConversationsBehavior.class);
+        .isInstanceOf(ListConversationsDelegate.class);
     assertThat(delegateMap.get(Countdown.Basics.システムは数を減らす(1)))
         .isInstanceOf(CountdownBehavior.class);
     assertThat(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)))
-        .isInstanceOf(RelayBehavior.class);
+        .isInstanceOf(RelayDelegate.class);
   }
 }
