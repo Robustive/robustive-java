@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（10 節: D-46〜D-49 への、先方の返事）
+最終更新: 2026-12-21（11 節: 先方の決定。手で書くメソッドは、コースごとの入れ子）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -238,3 +238,36 @@ actor.canAccessPage(pageId);      // 任意（既定の実装つき）
 - **組み直しの版（`2c04a87`）を読んだ感想**: `R`、`Delegates`、`<Usecase>Usecase`、`<Usecase>BehaviorBase`、`RelayUsecase`／`RelayBehavior`（同じ名前のシーン）を読んで、雛形の側で作れない形、読み手（コードから線を読む所）が読めない形は、見当たらない。9 節は、まだ読んでいない。
 - **まだ決まっていないもの（先方のユーザーの返事待ち）**: D-37 の、定義の `@next` にコースを書く書き方（`@next alternatives.<名前>`）と、手で書くメソッドの名前（重なるシーンだけ `basics_<シーン>` など）。権限の行き先を、生成の抽象クラスがどう振り分けるか。決まったら、決定として知らせる、とのこと。
 - 雛形の実装は、ユーザーの指示を待つ、とのこと。
+
+## 11. 先方の決定: 手で書くメソッドは、コースごとの入れ子（2026-12-21、セッションの間の知らせ。先方のユーザーの決定）
+
+8 節にあった案（重なるシーンだけ、メソッドの名前に `basics_` などの頭を付ける）は、取り下げ。
+
+1. 手で書くメソッドは、生成の抽象クラス（`<Usecase>BehaviorBase`）の中の、入れ子の interface（`Basics`、`Alternatives`）に入れる。メソッドの名前は、シーンの名前そのまま（入口は `入口_<シーン>`）。同じ名前のシーンが 2 つのコースにあっても（D-37）、ぶつからない。
+2. 抽象クラスは、コースごとの中身をコンストラクタで受け取り、`public final` のフィールド（`basics`、`alternatives`）に持つ。`next` の `switch` は `case X.Basics.<シーン> s -> basics.<シーン>(s, actor);`。
+3. 権限で断られたときの行き先は、同じ入れ子の `default` メソッド（`権限なし_<シーン>(Actor actor)`。既定は `null`）。抽象クラスの `unauthorized(actor, course, sceneName)` が、そこへ振り分ける。
+
+```java
+public abstract class BorrowBookBehaviorBase implements ScenarioDelegate<BorrowBook, ResponseDirective> {
+  public interface Basics {
+    Context<…> <シーン>(BorrowBook.Basics.<シーン> scene, Actor actor);
+    BorrowBook 入口_<シーン>(Actor actor, RawValues raw);
+    default Context<…> 権限なし_<シーン>(Actor actor) { return null; }
+  }
+  public interface Alternatives { … }
+  public final Basics basics;
+  public final Alternatives alternatives;
+  protected BorrowBookBehaviorBase(Basics basics, Alternatives alternatives) { … }
+}
+// 手書き
+public class BorrowBookBehavior extends BorrowBookBehaviorBase {
+  public BorrowBookBehavior(Deps deps) { super(new Basics(deps), new Alternatives(deps)); }
+  static final class Basics implements BorrowBookBehaviorBase.Basics { … }
+  static final class Alternatives implements BorrowBookBehaviorBase.Alternatives { … }
+}
+```
+
+- 先方が案として決めた所（先方のユーザーの個別の確認は無い）: シーンの無いコースの interface と引数は、作らない。goals の入れ子は、作らない。`権限なし_<シーン>` を作るのは、入口のあるシーンだけ。
+- 先方が確かめたこと: ライブラリを使わない小さな写し（型は仮のもの）を、JDK 25 でコンパイルして流した。本物の型と合わせたコンパイルは、まだ。
+- こちらへの影響（先方の見立て）: ライブラリの公開の型に、頼むものは無い。こちらの手本（`examples/consumer` の `<Usecase>BehaviorBase` と、手書きの振る舞い）は、合わせるなら書き直し。
+- まだ決まっていない（先方）: 定義の `@next` にコースを書く書き方（案は `@next alternatives.<名前>`）。
