@@ -1,6 +1,6 @@
 # 頼み: 終わった `Usecase` を、もう 1 回 `interactedBy` で流したら、誤りにする（robustive-ts 向け）
 
-最終更新: 2026-12-21（6 節: 先方の返事。入った）
+最終更新: 2026-12-21（7 節: Java の側の、そのあとの直し。D-49）
 
 - 宛先: robustive-ts（`@robustive/robustive-ts`。1.5.0 のブランチ `feature/authorizations`）
 - 出どころ: robustive-java（SPEC の D-47。ユーザーの決定。2026-12-21）。**ユーザーが、TS 版でも変えたい、と言っている**
@@ -43,3 +43,10 @@ Java と違う所（TS の側）:
 1. `progress` は、変えていない。終わりのシーンで呼べば、今までどおり、`next` を呼ぶ（Java は、`IllegalStateException`）。`progress` が、終わりでないシーンへ進んだら、印は外れる（指示で止まったあと、`progress` で 1 歩進めてから、`interactedBy` で続ける使い方を、止めないため）。
 2. 始めのシーンがゴールの、作ったばかりの `Usecase` は、TS では、権限の確かめで断られる（ゴールは、`static authorizations` に並べられない）。始めのコンテキストに指示が付いたものは、1 回は流せる。
 3. `currentContext` への代入（TS には、setter がある）は、印を変えない。
+
+## 7. Java の側の、そのあとの直し（2026-12-21。SPEC の D-49。ユーザーの決定）
+
+6 節の 1（`progress` の違い）を受けて、Java を、そちらに寄せた。
+
+- 指示つきで、ゴールでないシーンからは、`progress` で進められる。進んだ先が終わりのシーンでなければ、印を外す（そちらと同じ）。
+- ゴールで `progress` を呼んだら、`IllegalStateException` のまま（そちらは、`next` を呼ぶ）。違いは、ここだけ残る。そちらに、頼むことは無い。

@@ -1,9 +1,9 @@
 # 知らせ: 公開の型を組み直した版（robustive-java-poc 向け）
 
-最終更新: 2026-12-21（初版）
+最終更新: 2026-12-21（`progress` の行に D-49 を足した）
 
 - 宛先: robustive-java-poc（試作。このライブラリを、composite build で読んでいる側）
-- 出どころ: robustive-java。SPEC の D-27〜D-48（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
+- 出どころ: robustive-java。SPEC の D-27〜D-49（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
 - 版の場所: ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`216cfdc`。**push も公開もしていない**）。`main`（今、試作が読んでいる形）は、変えていない
 - 正: `docs/SPEC.md`。型と流れは、そのブランチの `docs/specifications/robustive-flow.md`。形の手本は、そのブランチの `examples/consumer/src/main/java/example/`
 - **今、直す必要は無い。** 雛形（robustive-harness-ts）が、この形に合わせて直ってから、雛形を作り直して、組み立てて確かめてほしい（3 節）。先に読んで、困る所があれば、教えてほしい（4 節）
@@ -109,7 +109,7 @@ void complete(InteractResult<S, D> result);
 | 流して終わった `Usecase` を、もう 1 回流す | `IllegalStateException`（D-47）。始めから流すなら、作り直すか `withId` |
 | 振る舞いを 100 回より多く呼ぶ | 失敗（`StepLimitExceeded`）。要るなら、起動のとき `Robustive.setStepLimit(n)` |
 | 振る舞いの `authorize` | `interactedBy`／`progress` を呼ぶたびに 1 回。表（`Authorizer`）は、まだ進んでいないときだけ（D-48） |
-| 足した口 | `usecase.currentContext()`、`usecase.progress(actor)`（1 歩だけ。D-42） |
+| 足した口 | `usecase.currentContext()`、`usecase.progress(actor)`（1 歩だけ。D-42）。ゴールで呼んだら `IllegalStateException`。指示つきで止まった所からは、`progress` で 1 歩進めて、`interactedBy` で続けられる（D-49） |
 
 ## 3. 試作に、頼みたいこと（雛形が直ってから）
 
@@ -129,4 +129,4 @@ void complete(InteractResult<S, D> result);
 ## 5. 確かめていること、いないこと
 
 - 確かめた: 組み直しの版の、根 213 件、見本 20 件の試験（失敗 0、飛ばし 0）。
-- 確かめていない: 本物の雛形と、試作で、組み立てること。エディタの補完が、`R.Messaging.…` で効くか。Robustive-ts 1.5.0 の公開後の形（D-46、D-47 と同じ確かめを、robustive-ts にも頼んでいる。返事は、まだ）。
+- 確かめていない: 本物の雛形と、試作で、組み立てること。エディタの補完が、`R.Messaging.…` で効くか。Robustive-ts 1.5.0 の公開後の形（D-46、D-47 と同じ確かめは、robustive-ts の手元のブランチに入った。先方の D-26、D-27。push は、まだ）。
