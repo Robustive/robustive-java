@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-21（組み直しの版の手本を、雛形の決まった形に合わせた。人の目は、まだ）
+最終更新: 2026-12-21（雛形の側の決定がそろった。次は、試作への知らせと、雛形の実装）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -54,6 +54,7 @@
   - 2026-12-21: `[~]` D-46〜D-48 が入った（`feature/restructure`）。メインが流し直して、根 213 件、見本 20 件、失敗 0、飛ばし 0。未決 18、19 を閉じた。待ち: robustive-ts の返事（`recursive` を 1 回だけ呼ぶ確かめ。`to-robustive-ts-recursive-wrapper-once.md`）、robustive-harness-ts が読んだ感想。残り: 試作への知らせ（まとめの文書を、組み直しの形に書き直す）。
   - 2026-12-21: robustive-ts の返事（`recursive` を 1 回だけ、終わった `Usecase` の再実行は誤り。どちらも先方の手元のブランチに入った）。試作向けのまとめを書いた（`docs/handoff/to-robustive-java-poc-restructure.md`。**ユーザーの指示で、まだ送っていない**）。`[~]` D-49（指示つきのシーンからは、`progress` で進められる）が入った（`feature/restructure`）。メインが流し直して、根 219 件、見本 20 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（7 通り。メインは、流し直していない）。残り: robustive-harness-ts に D-46〜D-49 を知らせる（文書の 9 節には書いた）。試作への知らせ（ユーザーの指示を待つ）。
   - 2026-12-21: robustive-harness-ts に D-46〜D-49 を知らせた（当たる所は無い、との返事）。先方の決定（手で書くメソッドは、コースごとの入れ子。`to-robustive-harness-ts-restructure.md` の 11 節）に、`[~]` こちらの手本を合わせた（`feature/restructure`。本体は直していない）。メインが流し直して、根 220 件、見本 20 件、失敗 0、飛ばし 0。合わなかった所は 1 つ（入口のメソッドの戻りの型。12 節）。待ち: 先方の `@next` の書き方の決定、入口の戻りの型の返事。
+  - 2026-12-21: 先方の決定がそろった（入口の戻りは `Context`、`権限なし_<シーン>` は入口のあるシーンだけ、`@next` にコースを書ける。文書の 13、14 節）。こちらの手本は、そのままで合っている。残り: 試作への知らせ（ユーザーの指示を待つ）→ 雛形の実装（先方が、ユーザーの指示を待っている）→ 試作で組み立てる → `main` に入れる（入れる前に、ユーザーに確かめる）。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
