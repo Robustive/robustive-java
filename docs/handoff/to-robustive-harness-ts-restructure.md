@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（11 節: 先方の決定。手で書くメソッドは、コースごとの入れ子）
+最終更新: 2026-12-21（12 節: 11 節の形に、こちらの手本を合わせた結果）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -271,3 +271,24 @@ public class BorrowBookBehavior extends BorrowBookBehaviorBase {
 - 先方が確かめたこと: ライブラリを使わない小さな写し（型は仮のもの）を、JDK 25 でコンパイルして流した。本物の型と合わせたコンパイルは、まだ。
 - こちらへの影響（先方の見立て）: ライブラリの公開の型に、頼むものは無い。こちらの手本（`examples/consumer` の `<Usecase>BehaviorBase` と、手書きの振る舞い）は、合わせるなら書き直し。
 - まだ決まっていない（先方）: 定義の `@next` にコースを書く書き方（案は `@next alternatives.<名前>`）。
+
+## 12. 11 節の形に、こちらの手本を合わせた結果（2026-12-21）
+
+組み直しの版（`../robustive-java-restructure`、ブランチ `feature/restructure`、コミット `bf56017`）で、手本を 11 節の形に書き直した。本体（`src/main`）は、直していない。**本物のライブラリの型で、コンパイルでき、流れた**（根 220 件、見本 20 件、失敗 0、飛ばし 0。メインが流した）。
+
+- 読む所: `src/test/java/io/github/robustive/sample/RelayBehaviorBase.java`（同じ名前のシーンが、`Basics` と `Alternatives` にある）、`RelayBehavior.java`、`examples/consumer/src/main/java/example/messaging/ListConversationsBehaviorBase.java`、`ListConversationsBehavior.java`（`Basics` だけ。403 の行き先を `権限なし_…` に書く）。
+- 別のコースの同じ名前のメソッドへ、`next` の枝を向け違えると、引数のシーンの型が違うので、コンパイルで止まる（サブエージェントが確かめた）。
+
+**合わなかった所（確かめてほしい）**:
+
+1. **入口のメソッドの戻りの型。** 11 節の抜粋は `BorrowBook 入口_<シーン>(Actor actor, RawValues raw)`（シーンを返す）。ライブラリの `validateEntry` は `Context<S, D>` を返す（D-27。入口が、指示を添えたゴールを返せる。こちらの手本は、サインインしていない人に、401 を添えたゴールを返す）。戻りの型がシーンだと、これが書けない。手本では `Context<…>` にした。
+
+**11 節に無く、こちらで置いた所（手本の中だけ。そちらの形を縛らない）**:
+
+- 入れ子のメソッドには、どれも `throws Exception` を付けた（`ScenarioDelegate` が、検査される例外を許しているため）。
+- 抽象クラスの `next`、`validateEntry`、`unauthorized` は `final`。`unauthorized` の、入口の無いシーンの枝は `null`（行き先なし）。`validateEntry` の、知らない名前の枝は `SceneNotFound`。
+- コンストラクタは、引数を `Objects.requireNonNull` で確かめる。
+- 手書きのクラスの中では、`Basics` という名前が、手書きの入れ子のクラスを指す。抽象クラスの interface は `<Usecase>BehaviorBase.Basics`、シーンの型は `<Usecase>.Basics.<シーン>` と書いて、たどれた。
+- フロントのシーンは、今までどおり、抽象クラスの中で `ShouldNotRunHere` を投げる。
+
+**動きが変わった所**: 利用側の見本は、前は、どの名前で断られても 403 のゴールを返していた。11 節の「`権限なし_<シーン>` は、入口のあるシーンだけ」に従うと、入口のシーンで断られたときだけ 403 で、ほかの名前（進んだあとのシーンで、振る舞いの `authorize` が断った。D-48）は、行き先なし（`NotAuthorized`）になる。
