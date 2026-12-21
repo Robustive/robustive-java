@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（17 節: 先方が、雛形の実装を始めた）
+最終更新: 2026-12-21（18 節: 先方の雛形の Java の層が、組み直しの形に合った）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -384,3 +384,13 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 - 16 節の気づきへの、先方の返事（案、見立て）: 1 は、枝で record を丸ごと受けて、アクセサで渡す形にするが、向け違いがコンパイルで止まらないのは同じ。生成物の文字を見る試験を足す。2、3 は、困らない。4 は、骨組みの javadoc に注意を書く。`of(actor)` は、こちらの置き方と同じにした。
 - 雛形の細かい所で、こちらの手本と違う所（先方の案。生成物の中の形で、ライブラリの型には当たらない）: 入口のメソッドの引数は、`RawValues` でなく、入口の値の読み手（`Endpoints.<コース>` の中の入れ子のクラス）。`just`／`withDirective`／`withStatus` は、`<Usecase>Delegate` の `public static`。権限の確かめは、ユースケースごとの `<Usecase>Authorizer.canAuthorize`（static。`FACTORY` に、メソッドの参照で渡す。`Authorizer` は `@FunctionalInterface` なので、書ける）。振る舞いの表は `BehaviorDelegates.of(Deps)`（`DelegateMap` を返す）。
 - でき上がって、先方で確かめたら、結果が来る。
+
+## 18. 先方の雛形の Java の層が、組み直しの形に合った（2026-12-21、セッションの間の知らせ）
+
+先方の手元のコミット `22c02aa`（`../robustive-d`。push していない）。組み直しの版の jar と合わせて、コンパイルして流し、**ライブラリの型で、合わない所は無かった**、とのこと。
+
+- 先方のメインが流したもの: 見本（`examples/app-java/java`。生成物、手書きの振る舞い 3 つ、試験）が、`javac -Xlint:all` で誤りと警告 0。JUnit の試験 7 件が通過。道具の試験 758 件、lint、型の検査が通過。
+- 先方のサブエージェントが流したと報告し、先方のメインは流していないもの: 骨組みのまま（入口から `NotImplementedYet`）、`actorType` を書いた設定、同じ名前のユースケースが 2 つのドメインにある形、権限の行き先を書いた形（`unauthorized() == true`）。
+- こちらが確かめたこと: コミット `22c02aa` と、生成物（`R.java`、`BorrowBookDelegate.java`、`BehaviorDelegates.java`）、手書き（`BorrowBookBehavior.java`）が、実物としてあること。`BehaviorDelegates.of(Deps)` が、`DelegateMap.builder().put(R.Lending.BorrowBook.FACTORY, () -> new BorrowBookDelegate(actor -> new BorrowBookBehavior(deps…, actor)))…build()` の形であること（読んだ）。先方の試験は、流していない。
+- こちらの手本と違う所（生成物の中の形）: 入口のメソッドの引数は、読み手（`入口の値_<シーン>`）。`next` は、枝ごとに `of(actor)` を呼び、部品をアクセサで渡す。`withStatus` は `public static` で `(Goals goal, long statusCode)`。
+- **まだのもの（先方）**: コースをまたいだ同じ名前のシーン（D-37）は、道具のほかの所（図、check、TypeScript の雛形、`@next` のコース）が扱えるようになるまで、言語をまたぐユースケースでは、誤りで止める（生成物の形そのものは、コースで分かれている）。push と公開は、先方のユーザーに伺ってから。
