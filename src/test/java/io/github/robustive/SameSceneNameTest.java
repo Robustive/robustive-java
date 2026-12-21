@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.robustive.sample.AccountId;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.RelayBehavior;
+import io.github.robustive.sample.RelayBehaviorBase;
 import io.github.robustive.sample.RelayUsecase.Relay;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
@@ -128,6 +129,68 @@ class SameSceneNameTest {
 
     assertThat(asked)
         .containsExactly("basics/" + SAME, "alternatives/" + SAME, "alternatives/" + SAME);
+  }
+
+  @Test
+  void 権限が無いときの行き先も_コースごとの入れ子へ振り分け_書かなければ断る() {
+    var refusing =
+        UsecaseFactory.<Relay, ResponseDirective>of(
+            "sample", "relay", (actor, course, sceneName) -> false);
+
+    var fromBasics =
+        refusing.create(new Relay.Basics.システムは値を確かめる(1)).set(refusedTo()).interactedBy(ME);
+    var fromAlternatives =
+        refusing.create(new Relay.Alternatives.システムは値を確かめる(2)).set(refusedTo()).interactedBy(ME);
+    var unwritten =
+        refusing.create(new Relay.Basics.システムは値を確かめる(3)).set(new RelayBehavior()).interactedBy(ME);
+
+    assertThat(((InteractResult.Success<?, ?>) fromBasics).unauthorized()).isTrue();
+    assertThat(fromBasics.performedScenario().getLast().scene())
+        .isEqualTo(new Relay.Goals.システムは値を返す(-1));
+    assertThat(((InteractResult.Success<?, ?>) fromAlternatives).unauthorized()).isTrue();
+    assertThat(fromAlternatives.performedScenario().getLast().scene())
+        .isEqualTo(new Relay.Goals.システムは直した値を返す(-2));
+    assertThat(((InteractResult.Failure<?, ?>) unwritten).reason())
+        .isInstanceOf(FailureReason.NotAuthorized.class);
+  }
+
+  /** 権限が無いときの行き先だけを、コースごとに別のゴールで書いた振る舞い（ほかは呼ばれない） */
+  private static RelayBehaviorBase refusedTo() {
+    return new RelayBehaviorBase(
+        new RelayBehaviorBase.Basics() {
+          @Override
+          public Context<Relay, ResponseDirective> システムは値を確かめる(
+              Relay.Basics.システムは値を確かめる scene, Actor actor) {
+            throw new AssertionError("呼ばれない");
+          }
+
+          @Override
+          public Context<Relay, ResponseDirective> 入口_システムは値を確かめる(Actor actor, RawValues raw) {
+            throw new AssertionError("呼ばれない");
+          }
+
+          @Override
+          public Context<Relay, ResponseDirective> 権限なし_システムは値を確かめる(Actor actor) {
+            return Context.just(new Relay.Goals.システムは値を返す(-1));
+          }
+        },
+        new RelayBehaviorBase.Alternatives() {
+          @Override
+          public Context<Relay, ResponseDirective> システムは値を確かめる(
+              Relay.Alternatives.システムは値を確かめる scene, Actor actor) {
+            throw new AssertionError("呼ばれない");
+          }
+
+          @Override
+          public Context<Relay, ResponseDirective> 入口_システムは値を確かめる(Actor actor, RawValues raw) {
+            throw new AssertionError("呼ばれない");
+          }
+
+          @Override
+          public Context<Relay, ResponseDirective> 権限なし_システムは値を確かめる(Actor actor) {
+            return Context.just(new Relay.Goals.システムは直した値を返す(-2));
+          }
+        }) {};
   }
 
   private static <S extends Scenes, D> InteractResult<S, D> trigger(

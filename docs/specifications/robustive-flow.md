@@ -1,6 +1,6 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-21（指示つきのシーンで止まった `Usecase` を、`progress` で進められるようにした（D-49））
+最終更新: 2026-12-21（手本の振る舞いの枠を、手で書くメソッドをコースごとの入れ子に入れる形（robustive-harness-ts の決定）に書き直した）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）、D-49（指示つきのシーンからの `progress`）
@@ -374,8 +374,29 @@ public final class Delegates {
 - `R.Messaging.ListConversations` と、`ListConversationsUsecase.ListConversations` は、同じ 1 つの型（試験で確かめた）。
 - コースが違えば、同じ名前のシーンを置ける（D-37。試験の見本 `RelayUsecase`: basics と alternatives に「システムは値を確かめる」）。振る舞いの枠は、シーンの型への `switch` と、入口のコースとシーンの名前の組への `switch` で振り分ける（名前だけで引かない）。
 - 振る舞いの枠（`<Usecase>BehaviorBase`）は、`ScenarioDelegate` を実装し、`scenario` の引数を受けない。場所の文字は `Usecase.pathOf(FACTORY.domain(), FACTORY.usecase(), scene)`。
-- 手で書く入口のメソッド（`入口_<シーン>(RawValues raw, Actor actor)`）は、アクターと値を確かめて、始めのシーンを作る（D-27）。作れないとき（見本では、名義の無い、サインインしていない人）は、そのことを表すゴール（見本では、サインインを求めるゴールに 401）を返す。
-- 行き先を書く所は 2 つ。始めのシーンを作れないときは、入口のメソッド。作れたが、表が許していないときは、手で書く振る舞いが `unauthorized(actor, course, sceneName)` を上書きして書く（見本は、エラー画面のゴールに 403）。
+- 手で書くメソッドは、枠の中の、コースごとの入れ子の interface（`Basics`、`Alternatives`）に入れる。名前は、シーンの名前そのまま（入口は `入口_<シーン>`）。コースが違えば、同じ名前のシーンでも、ぶつからない（試験の見本 `RelayBehaviorBase`）。シーンの無いコースの interface と、goals の入れ子は、作らない。枠は、コースごとの中身をコンストラクタで受け、`public final` のフィールド（`basics`、`alternatives`）に持つ。`next` は `case X.Basics.<シーン> s -> basics.<シーン>(s, actor);` と振り分ける。
+
+```java
+public abstract class ListConversationsBehaviorBase implements ScenarioDelegate<ListConversations, ResponseDirective> {
+  public interface Basics {
+    Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) throws Exception;
+    Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(Actor actor, RawValues raw) throws Exception;
+    default Context<ListConversations, ResponseDirective> 権限なし_システムは参加している会話の一覧を取得する(Actor actor) throws Exception { return null; }
+  }
+  public final Basics basics;
+  protected ListConversationsBehaviorBase(Basics basics) { … }
+  // next、validateEntry、unauthorized は final。コースと名前の組で、basics へ振り分ける
+}
+
+// 手書き
+public final class ListConversationsBehavior extends ListConversationsBehaviorBase {
+  public ListConversationsBehavior(Deps deps) { super(new Basics(deps)); }
+  static final class Basics implements ListConversationsBehaviorBase.Basics { … }
+}
+```
+
+- 手で書く入口のメソッド（`入口_<シーン>(Actor actor, RawValues raw)`）は、アクターと値を確かめて、始めのシーンを作る（D-27）。作れないとき（見本では、名義の無い、サインインしていない人）は、そのことを表すゴール（見本では、サインインを求めるゴールに 401）を返す。そのため、戻りの型は、シーンでなく `Context`（指示を添えられる）。
+- 行き先を書く所は 2 つ。始めのシーンを作れないときは、入口のメソッド。作れたが、表が許していないときは、同じ入れ子の `default` メソッド `権限なし_<シーン>(Actor actor)`（既定は `null`。見本は、エラー画面のゴールに 403）。枠の `unauthorized(actor, course, sceneName)` が、コースと名前の組で振り分ける。`権限なし_<シーン>` があるのは、入口のあるシーンだけで、ほかの名前は `null`（行き先なし）。
 - 全部のユースケースに同じ処理を付けたいとき（ログなど）: 置き場に入れる作り方を、1 つずつ `ScenarioDelegateWrapper` で包む（`() -> wrap(new 振る舞い(…))`）。
 - フロントの中だけのユースケースは、`FACTORY` を作らず、一覧にも載せない（D-38）。名前で叩かれたら、空（404）。
 - 手本: `examples/consumer/src/main/java/example/`（`R.java`、`Delegates.java`、`Service.java`（`trigger` と、名前で始める入口。見つからなければ 404）、`SampleAuthorizer.java`、`CompletionRecorder.java`、`messaging/ListConversationsUsecase.java`、`ListConversationsBehaviorBase.java`、`ListConversationsBehavior.java`、`Main.java`）。

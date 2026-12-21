@@ -7,8 +7,8 @@ import io.github.robustive.RawValues;
 import java.util.List;
 
 /**
- * 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受ける。アクターは、シーンごとに受ける。権限が無いときは、エラー画面の
- * ゴールで終える（{@link #unauthorized}）
+ * 利用側の見本（手書きの所）: 会話の一覧を見る。口の束を、コンストラクタで受けて、コースごとの中身に渡す。アクターは、シーンごとに受ける。
+ * 権限が無いときは、エラー画面のゴールで終える（入れ子の {@code Basics} の {@code 権限なし_システムは参加している会話の一覧を取得する}）
  */
 public final class ListConversationsBehavior extends ListConversationsBehaviorBase {
 
@@ -20,38 +20,45 @@ public final class ListConversationsBehavior extends ListConversationsBehaviorBa
   /** 口の束 */
   public record Deps(ConversationQuery conversationQuery) {}
 
-  private final Deps deps;
-
   public ListConversationsBehavior(Deps deps) {
-    this.deps = deps;
+    super(new Basics(deps));
   }
 
-  @Override
-  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
-      RawValues raw, Actor actor) {
-    // 名義の無い人（サインインしていない人）には、始めのシーンを作れないので、サインインを求める。名義は、アクターから足す
-    if (!(actor instanceof SampleActor.AccountHolder holder)) {
-      return withStatus(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(), 401);
+  /** basics のシーン */
+  static final class Basics implements ListConversationsBehaviorBase.Basics {
+
+    private final Deps deps;
+
+    Basics(Deps deps) {
+      this.deps = deps;
     }
-    return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(holder.accountId()));
-  }
 
-  /** 権限が無いときの行き先（始めのシーンは作れたが、表が許していない）: エラー画面のゴールに、403 を添える */
-  @Override
-  public Context<ListConversations, ResponseDirective> unauthorized(
-      Actor actor, String course, String sceneName) {
-    return withStatus(new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する(), 403);
-  }
-
-  @Override
-  protected Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-      ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) throws Exception {
-    if (!(actor instanceof SampleActor.SignedIn user)
-        || !user.accountId().equals(scene.accountId())) {
-      throw new IllegalStateException("会話の一覧は、アクター本人の名義でしか引かない");
+    @Override
+    public Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
+        Actor actor, RawValues raw) {
+      // 名義の無い人（サインインしていない人）には、始めのシーンを作れないので、サインインを求める。名義は、アクターから足す
+      if (!(actor instanceof SampleActor.AccountHolder holder)) {
+        return withStatus(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(), 401);
+      }
+      return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(holder.accountId()));
     }
-    return just(
-        new ListConversations.Goals.システムは会話の一覧を表示する(
-            deps.conversationQuery().listParticipating(scene.accountId())));
+
+    /** 権限が無いときの行き先（始めのシーンは作れたが、表が許していない）: エラー画面のゴールに、403 を添える */
+    @Override
+    public Context<ListConversations, ResponseDirective> 権限なし_システムは参加している会話の一覧を取得する(Actor actor) {
+      return withStatus(new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する(), 403);
+    }
+
+    @Override
+    public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
+        ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) throws Exception {
+      if (!(actor instanceof SampleActor.SignedIn user)
+          || !user.accountId().equals(scene.accountId())) {
+        throw new IllegalStateException("会話の一覧は、アクター本人の名義でしか引かない");
+      }
+      return just(
+          new ListConversations.Goals.システムは会話の一覧を表示する(
+              deps.conversationQuery().listParticipating(scene.accountId())));
+    }
   }
 }

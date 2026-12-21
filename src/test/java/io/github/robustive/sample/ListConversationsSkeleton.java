@@ -9,16 +9,24 @@ import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 /** 試験の見本: ジェネレータが作る骨組みのまま（まだ書いていない） */
 public final class ListConversationsSkeleton extends ListConversationsBehaviorBase {
 
-  @Override
-  protected Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
-      RawValues raw, Actor actor) {
-    throw new NotImplementedYet(
-        "messaging.listConversations.endpoints.basics.システムは参加している会話の一覧を取得する");
+  public ListConversationsSkeleton() {
+    super(new Basics());
   }
 
-  @Override
-  protected Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-      ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) {
-    throw new NotImplementedYet("messaging.listConversations.basics.システムは参加している会話の一覧を取得する");
+  /** basics のシーン */
+  static final class Basics implements ListConversationsBehaviorBase.Basics {
+
+    @Override
+    public Context<ListConversations, ResponseDirective> 入口_システムは参加している会話の一覧を取得する(
+        Actor actor, RawValues raw) {
+      throw new NotImplementedYet(
+          "messaging.listConversations.endpoints.basics.システムは参加している会話の一覧を取得する");
+    }
+
+    @Override
+    public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
+        ListConversations.Basics.システムは参加している会話の一覧を取得する scene, Actor actor) {
+      throw new NotImplementedYet("messaging.listConversations.basics.システムは参加している会話の一覧を取得する");
+    }
   }
 }

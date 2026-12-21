@@ -3,41 +3,49 @@ package io.github.robustive.sample;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.RawValues;
-import io.github.robustive.ScenarioDelegate;
-import io.github.robustive.SceneNotFound;
-import io.github.robustive.Usecase;
 import io.github.robustive.sample.RelayUsecase.Relay;
 
 /**
- * 試験の見本: 値を確かめて返す。シーンは、コースと名前の組で振り分ける（同じ名前のシーンが、basics と alternatives にある）。入口も、
- * コースと名前の組で振り分ける。枠と手書きを分けずに、1 つで書いた（仕組みの試験のためだけ）
+ * 試験の見本（手書きの所）: 値を確かめて返す。basics と alternatives に、同じ名前のシーン「システムは値を確かめる」があり、コースごとの
+ * 入れ子のクラスに、同じ名前のメソッドを書く（ぶつからない）。権限が無いときの行き先は、書かない（既定の {@code null}）
  */
-public final class RelayBehavior implements ScenarioDelegate<Relay, ResponseDirective> {
+public final class RelayBehavior extends RelayBehaviorBase {
 
-  @Override
-  public Context<Relay, ResponseDirective> next(Context<Relay, ResponseDirective> to, Actor actor) {
-    return switch (to.scene()) {
-      case Relay.Basics.システムは値を確かめる(long value) when value < 0 ->
-          Context.just(new Relay.Alternatives.システムは値を確かめる(-value));
-      case Relay.Basics.システムは値を確かめる(long value) -> Context.just(new Relay.Goals.システムは値を返す(value));
-      case Relay.Alternatives.システムは値を確かめる(long value) ->
-          Context.just(new Relay.Goals.システムは直した値を返す(value));
-      case Relay.Goals g -> throw new IllegalStateException("goals は流さない");
-    };
+  public RelayBehavior() {
+    super(new Basics(), new Alternatives());
   }
 
-  @Override
-  public Context<Relay, ResponseDirective> validateEntry(
-      Actor actor, String course, String sceneName, RawValues raw) {
-    return switch (course + "/" + sceneName) {
-      case "basics/システムは値を確かめる" -> Context.just(new Relay.Basics.システムは値を確かめる(valueOf(raw)));
-      case "alternatives/システムは値を確かめる" ->
-          Context.just(new Relay.Alternatives.システムは値を確かめる(valueOf(raw)));
-      default ->
-          throw new SceneNotFound(
-              Usecase.entryPathOf(
-                  Relay.FACTORY.domain(), Relay.FACTORY.usecase(), course, sceneName));
-    };
+  /** basics のシーン: 負の数を受けると、符号を変えて、alternatives の同じ名前のシーンへ進む */
+  static final class Basics implements RelayBehaviorBase.Basics {
+
+    @Override
+    public Context<Relay, ResponseDirective> システムは値を確かめる(
+        Relay.Basics.システムは値を確かめる scene, Actor actor) {
+      if (scene.value() < 0) {
+        return just(new Relay.Alternatives.システムは値を確かめる(-scene.value()));
+      }
+      return just(new Relay.Goals.システムは値を返す(scene.value()));
+    }
+
+    @Override
+    public Context<Relay, ResponseDirective> 入口_システムは値を確かめる(Actor actor, RawValues raw) {
+      return just(new Relay.Basics.システムは値を確かめる(valueOf(raw)));
+    }
+  }
+
+  /** alternatives のシーン: 直した値を返す */
+  static final class Alternatives implements RelayBehaviorBase.Alternatives {
+
+    @Override
+    public Context<Relay, ResponseDirective> システムは値を確かめる(
+        Relay.Alternatives.システムは値を確かめる scene, Actor actor) {
+      return just(new Relay.Goals.システムは直した値を返す(scene.value()));
+    }
+
+    @Override
+    public Context<Relay, ResponseDirective> 入口_システムは値を確かめる(Actor actor, RawValues raw) {
+      return just(new Relay.Alternatives.システムは値を確かめる(valueOf(raw)));
+    }
   }
 
   private static long valueOf(RawValues raw) {
