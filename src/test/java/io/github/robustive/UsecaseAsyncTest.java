@@ -46,7 +46,7 @@ class UsecaseAsyncTest {
 
   private static Usecase<ListConversations, ResponseDirective> listing(
       ScenarioDelegate<ListConversations, ResponseDirective> delegate) {
-    return ListConversations.Basics.システムは参加している会話の一覧を取得する(ME).set(delegate);
+    return ListConversations.Basics.システムは参加している会話の一覧を取得する().set(delegate);
   }
 
   @Test

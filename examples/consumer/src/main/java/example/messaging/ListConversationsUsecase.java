@@ -21,16 +21,14 @@ public interface ListConversationsUsecase {
     sealed interface Basics extends ListConversations, Scenes.Basic {
       record ユーザは会話の一覧を開く() implements Basics {}
 
-      /** 名義（会員の id）は、入口が、アクターから足す（本文からは取らない） */
-      record システムは参加している会話の一覧を取得する(AccountId accountId) implements Basics {}
+      record システムは参加している会話の一覧を取得する() implements Basics {}
 
       static Usecase<ListConversations, ResponseDirective> ユーザは会話の一覧を開く() {
         return FACTORY.create(new ユーザは会話の一覧を開く());
       }
 
-      static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-          AccountId accountId) {
-        return FACTORY.create(new システムは参加している会話の一覧を取得する(accountId));
+      static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
+        return FACTORY.create(new システムは参加している会話の一覧を取得する());
       }
     }
 

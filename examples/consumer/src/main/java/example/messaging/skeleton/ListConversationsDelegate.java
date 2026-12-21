@@ -2,7 +2,6 @@
 // （パッケージだけが違う）。骨組みのままの手書きのクラスを、書いてあるものと並べるために、別のパッケージに置く（手本の都合）
 package example.messaging.skeleton;
 
-import example.messaging.AccountId;
 import example.messaging.ListConversationsUsecase.ListConversations;
 import example.messaging.ResponseDirective;
 import io.github.robustive.Actor;
@@ -29,11 +28,13 @@ public final class ListConversationsDelegate
   /** basics の、バックエンドのシーン（引数は、シーンの項目） */
   public interface Basics {
     /** basics: システムは参加している会話の一覧を取得する */
-    Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(AccountId accountId)
-        throws Exception;
+    Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() throws Exception;
   }
 
-  /** 入口（外から来た、まだ確かめていない値から、始めのシーンを作る）。コースごと */
+  /**
+   * 入口（外から来た、まだ確かめていない値から、始めのシーンを作る）。コースごと。
+   * 入口は、来た値の形のチェックだけ（アクターも口の束も使わない。規約の決まり 9）。
+   */
   public static final class Endpoints {
 
     /** basics の入口 */
@@ -116,7 +117,7 @@ public final class ListConversationsDelegate
       case ListConversations.Basics.ユーザは会話の一覧を開く s ->
           throw new ShouldNotRunHere(Usecase.pathOf(DOMAIN, USECASE, s));
       case ListConversations.Basics.システムは参加している会話の一覧を取得する s ->
-          of(actor).basics.システムは参加している会話の一覧を取得する(s.accountId());
+          of(actor).basics.システムは参加している会話の一覧を取得する();
       case ListConversations.Goals g ->
           throw new IllegalStateException("goals は流さない: " + Usecase.pathOf(DOMAIN, USECASE, g));
     };

@@ -197,7 +197,7 @@ class ScenarioDelegateWrapperTest {
     spy.nextReturns = Context.just(new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     var to =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する());
 
     var returned = new Plain<>(spy).next(to, actor);
 
@@ -210,7 +210,7 @@ class ScenarioDelegateWrapperTest {
   @Test
   void validateEntryは_引数をそのまま中へ渡し_中の返り値をそのまま返す() throws Exception {
     var spy = new Spy();
-    spy.entryReturns = Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+    spy.entryReturns = Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
     var course = new String("basics");
     var sceneName = new String(ENTRY);
     var raw = RawValues.of(Map.of("k", "v"));
@@ -283,7 +283,7 @@ class ScenarioDelegateWrapperTest {
     spy.throwsFromNext = new Exception("next で失敗");
     var to =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する());
 
     assertThatThrownBy(() -> new Plain<>(spy).next(to, actor)).isSameAs(spy.throwsFromNext);
   }
@@ -351,7 +351,7 @@ class ScenarioDelegateWrapperTest {
   @Test
   void 中のvalidateEntryが成功するなら_包んだものも成功し_既定のSceneNotFoundにならない() {
     var spy = new Spy();
-    spy.entryReturns = Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+    spy.entryReturns = Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
 
     assertThatCode(() ->
             assertThat(new Plain<>(spy).validateEntry(actor, "basics", ENTRY, RawValues.empty()))
@@ -374,13 +374,13 @@ class ScenarioDelegateWrapperTest {
   void completeだけ上書きして流すと_成功のとき_もとと同じ結果で_中のcompleteと足した処理が1回ずつこの順で呼ばれる() {
     List<String> plainLog = new ArrayList<>();
     var plain =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する()
             .set(new ListingWithCompletion(plainLog))
             .interactedBy(actor);
 
     List<String> log = new ArrayList<>();
     var wrapped =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する()
             .set(new RecordingCompletion<>(new ListingWithCompletion(log), log))
             .interactedBy(actor);
 
@@ -390,7 +390,7 @@ class ScenarioDelegateWrapperTest {
     assertThat(wrapped.performedScenario())
         .extracting(context -> (Object) context.scene())
         .containsExactly(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(),
             new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(plainLog).containsExactly("中の complete");
     assertThat(log).containsExactly("中の complete", "足した処理");
@@ -400,13 +400,13 @@ class ScenarioDelegateWrapperTest {
   void completeだけ上書きして流すと_権限が無いとき_もとと同じNotAuthorizedで_中のcompleteと足した処理が1回ずつこの順で呼ばれる() {
     var nobody = new SampleActor.Nobody();
     var plain =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する()
             .set(new ListingWithCompletion(new ArrayList<>()))
             .interactedBy(nobody);
 
     List<String> log = new ArrayList<>();
     var wrapped =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する()
             .set(new RecordingCompletion<>(new ListingWithCompletion(log), log))
             .interactedBy(nobody);
 
@@ -417,7 +417,7 @@ class ScenarioDelegateWrapperTest {
     assertThat(wrapped.performedScenario())
         .isEqualTo(plain.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
     assertThat(log).containsExactly("中の complete", "足した処理");
   }
 

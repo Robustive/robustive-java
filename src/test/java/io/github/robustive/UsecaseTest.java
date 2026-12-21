@@ -12,6 +12,9 @@ import io.github.robustive.sample.ListConversationsBehavior;
 import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
+import io.github.robustive.sample.RelayBehavior;
+import io.github.robustive.sample.RelayDelegate;
+import io.github.robustive.sample.RelayUsecase.Relay;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
 import java.io.IOException;
@@ -62,6 +65,18 @@ class UsecaseTest {
     return ListConversations.FACTORY.usecaseFrom(course, scene, RawValues.empty());
   }
 
+  /** 値を確かめて返す（入口は、値の形が悪ければ、ゴールを返す）。確かめたシーンを audited に記録する */
+  private static RelayDelegate relay(List<Relay> audited) {
+    return new RelayDelegate(who ->
+        new RelayBehavior(new RelayBehavior.Deps((actor, scene) -> audited.add(scene)), who));
+  }
+
+  /** 値を確かめて返すの入口に、整数でない値を送る */
+  private static Usecase<Relay, ResponseDirective> relayEntryWithBadValue() {
+    return Relay.FACTORY.usecaseFrom(
+        "basics", "システムは値を確かめる", RawValues.of(Map.of("value", "整数でない")));
+  }
+
   private static Usecase<Countdown, ResponseDirective> countdownEntry(long count) {
     return Countdown.FACTORY.usecaseFrom(
         "basics", "システムは数を減らす", RawValues.of(Map.of("count", count)));
@@ -95,7 +110,7 @@ class UsecaseTest {
   void Rの形_シーンから_ゴールまで流れる() {
     var actor = new SampleActor.SignedIn(ME);
     Usecase<ListConversations, ResponseDirective> usecase =
-        R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
+        R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する();
 
     InteractResult<ListConversations, ResponseDirective> result =
         usecase.set(listing(accountId -> MINE)).interactedBy(actor);
@@ -105,7 +120,7 @@ class UsecaseTest {
     assertThat(success.performedScenario())
         .extracting(Context::scene)
         .containsExactly(
-            new R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(ME),
+            new R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(),
             new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(success.lastSceneContext())
         .isEqualTo(Context.just(new ListConversations.Goals.システムは会話の一覧を表示する(MINE)));
@@ -146,7 +161,7 @@ class UsecaseTest {
     assertThat(success.performedScenario())
         .extracting(Context::scene)
         .containsExactly(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME),
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(),
             new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
     assertThat(success.actor()).isSameAs(actor);
   }
@@ -260,9 +275,9 @@ class UsecaseTest {
     assertThatThrownBy(() -> refused.interactedBy(new SampleActor.Nobody()))
         .isInstanceOf(IllegalStateException.class);
 
-    var signIn = listingEntry("basics", ENTRY).set(listing(a -> MINE));
-    signIn.interactedBy(new SampleActor.Nobody());
-    assertThatThrownBy(() -> signIn.interactedBy(new SampleActor.SignedIn(ME)))
+    var badValue = relayEntryWithBadValue().set(relay(new ArrayList<>()));
+    badValue.interactedBy(new SampleActor.Nobody());
+    assertThatThrownBy(() -> badValue.interactedBy(new SampleActor.SignedIn(ME)))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -313,27 +328,20 @@ class UsecaseTest {
   // ---- 失敗
 
   @Test
-  void 入口が_サインインしていない人に_サインインを求めるゴールを返すと_権限を確かめずにそこで終える() {
-    var called = new AtomicInteger();
+  void 入口が_形の悪い値にゴールを返すと_権限を確かめずにそこで終える() {
+    List<Relay> audited = new ArrayList<>();
     var result =
-        runEntry(
-            new SampleActor.Nobody(),
-            accountId -> {
-              called.incrementAndGet();
-              return MINE;
-            },
-            "basics",
-            ENTRY);
+        relayEntryWithBadValue().set(rec(relay(audited))).interactedBy(new SampleActor.Nobody());
 
-    var success = (InteractResult.Success<ListConversations, ResponseDirective>) result;
+    var success = (InteractResult.Success<Relay, ResponseDirective>) result;
     // 表はだれでもない人を断るが、入口が終わりのシーンを返したので、表を通らずに終える。権限で断った印は付かない
     assertThat(success.unauthorized()).isFalse();
     assertThat(success.performedScenario())
         .containsExactly(
             Context.withDirective(
-                new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(),
-                new ResponseDirective.responseWith(401)));
-    assertThat(called).hasValue(0);
+                new Relay.Goals.値が整数でない場合_システムは値の誤りを伝える(),
+                new ResponseDirective.responseWith(400)));
+    assertThat(audited).isEmpty();
   }
 
   @Test
@@ -350,10 +358,10 @@ class UsecaseTest {
             ENTRY);
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
-    // 入口は、権限の確かめより先に呼ばれ、アクターから名義を足して、始めのシーンを作る。並びは、その 1 つ
+    // 入口は、権限の確かめより先に呼ばれ、来た値の形だけを見て、始めのシーンを作る。並びは、その 1 つ
     var started =
         Context.<ListConversations, ResponseDirective>just(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する());
     assertThat(result.performedScenario()).containsExactly(started);
     assertThat(
             ((InteractResult.Failure<ListConversations, ResponseDirective>) result)
@@ -366,7 +374,7 @@ class UsecaseTest {
   void 権限が無いと_シーンから始めても_振る舞いを呼ばない() {
     var called = new AtomicInteger();
     var result =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する()
             .set(
                 listing(accountId -> {
                   called.incrementAndGet();
@@ -377,7 +385,7 @@ class UsecaseTest {
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
     assertThat(result.performedScenario())
         .extracting(Context::scene)
-        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
     assertThat(called).hasValue(0);
   }
 
@@ -517,7 +525,7 @@ class UsecaseTest {
   @Test
   void 骨組みのままシーンから_まだ書いていない() {
     var result =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
+        ListConversations.Basics.システムは参加している会話の一覧を取得する()
             .set(skeleton())
             .interactedBy(new SampleActor.SignedIn(ME));
 
@@ -527,7 +535,7 @@ class UsecaseTest {
         .isEqualTo("messaging.listConversations.basics." + ENTRY);
     assertThat(result.performedScenario())
         .extracting(Context::scene)
-        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME));
+        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
   }
 
   @Test
@@ -547,7 +555,7 @@ class UsecaseTest {
     assertThat(((FailureReason.BehaviorThrew) reason).error()).isSameAs(thrown);
     var failure = (InteractResult.Failure<ListConversations, ResponseDirective>) result;
     assertThat(failure.failedSceneContext())
-        .contains(Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)));
+        .contains(Context.just(new ListConversations.Basics.システムは参加している会話の一覧を取得する()));
   }
 
   @Test
@@ -1138,8 +1146,7 @@ class UsecaseTest {
   @Test
   void 委譲が無いと_次へ進むと_IllegalStateExceptionで失敗する() {
     var result =
-        ListConversations.Basics.システムは参加している会話の一覧を取得する(ME)
-            .interactedBy(new SampleActor.SignedIn(ME));
+        ListConversations.Basics.システムは参加している会話の一覧を取得する().interactedBy(new SampleActor.SignedIn(ME));
 
     var reason = reasonOf(result);
     assertThat(reason).isInstanceOf(FailureReason.BehaviorThrew.class);
@@ -1451,7 +1458,7 @@ class UsecaseTest {
   void 権限で断ったときも_completeはちょうど1回呼ばれる() {
     var result =
         runOnce(
-            ListConversations.Basics.システムは参加している会話の一覧を取得する(ME).set(rec(listing(a -> MINE))),
+            ListConversations.Basics.システムは参加している会話の一覧を取得する().set(rec(listing(a -> MINE))),
             new SampleActor.Nobody());
 
     assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());

@@ -1,6 +1,7 @@
 package io.github.robustive.sample;
 
 import static io.github.robustive.sample.RelayDelegate.just;
+import static io.github.robustive.sample.RelayDelegate.withStatus;
 
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
@@ -26,6 +27,9 @@ import java.util.Optional;
  * Endpoints.Alternatives.入口の値_システムは値を確かめる}）。読み込めるのは 1 つだけなので、2 つめは、パッケージつきの名前で書く。
  * どちらのコースも、確かめた値を、助け（{@link #audited}）から、アクターと一緒に口へ知らせる。権限で断られたときの行き先は、basics
  * だけ書き（0 を返すゴール）、alternatives は書かない（既定の {@code null}）。
+ *
+ * <p>入口は、来た値の形のチェックだけ（アクターも {@code deps} も使わない）。{@code value} が整数でなければ、値の誤りのゴール（400）を
+ * 返す（形が悪いとき。権限を確かめずに、そこで終わる）。
  */
 public final class RelayBehavior {
 
@@ -54,7 +58,11 @@ public final class RelayBehavior {
           new Endpoints.Basics() {
             @Override
             public Context<Relay, ResponseDirective> システムは値を確かめる(入口の値_システムは値を確かめる raw) {
-              return just(new Relay.Basics.システムは値を確かめる(valueOf(raw.value())));
+              Optional<Long> value = raw.value();
+              if (value.isEmpty()) {
+                return withStatus(new Relay.Goals.値が整数でない場合_システムは値の誤りを伝える(), 400);
+              }
+              return just(new Relay.Basics.システムは値を確かめる(value.get()));
             }
           },
           new Endpoints.Alternatives() {
@@ -62,7 +70,11 @@ public final class RelayBehavior {
             public Context<Relay, ResponseDirective> システムは値を確かめる(
                 io.github.robustive.sample.RelayDelegate.Endpoints.Alternatives.入口の値_システムは値を確かめる
                     raw) {
-              return just(new Relay.Alternatives.システムは値を確かめる(valueOf(raw.value())));
+              Optional<Long> value = raw.value();
+              if (value.isEmpty()) {
+                return withStatus(new Relay.Goals.値が整数でない場合_システムは値の誤りを伝える(), 400);
+              }
+              return just(new Relay.Alternatives.システムは値を確かめる(value.get()));
             }
           });
 
@@ -102,10 +114,5 @@ public final class RelayBehavior {
   /** 助け: 確かめたシーンを、流しているアクターと一緒に知らせる */
   private void audited(Relay scene) {
     deps.audit().checked(actor, scene);
-  }
-
-  /** 読み手の値を、整数として確かめる */
-  private static long valueOf(Optional<Long> value) {
-    return value.orElseThrow(() -> new IllegalArgumentException("value は整数"));
   }
 }

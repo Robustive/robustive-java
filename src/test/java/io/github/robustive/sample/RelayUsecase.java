@@ -43,12 +43,19 @@ public interface RelayUsecase {
 
       record システムは直した値を返す(long value) implements Goals {}
 
+      /** 来た値が整数でない（入口が返す、形の悪いときのゴール） */
+      record 値が整数でない場合_システムは値の誤りを伝える() implements Goals {}
+
       static Usecase<Relay, ResponseDirective> システムは値を返す(long value) {
         return FACTORY.create(new システムは値を返す(value));
       }
 
       static Usecase<Relay, ResponseDirective> システムは直した値を返す(long value) {
         return FACTORY.create(new システムは直した値を返す(value));
+      }
+
+      static Usecase<Relay, ResponseDirective> 値が整数でない場合_システムは値の誤りを伝える() {
+        return FACTORY.create(new 値が整数でない場合_システムは値の誤りを伝える());
       }
     }
   }

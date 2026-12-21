@@ -1,7 +1,6 @@
 package io.github.robustive.sample;
 
 import static io.github.robustive.sample.ListConversationsDelegate.just;
-import static io.github.robustive.sample.ListConversationsDelegate.withStatus;
 
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
@@ -21,8 +20,8 @@ import java.util.Objects;
  * <p>注意: 欄の初期化は、コンストラクタの本体より先に走る。{@code deps} と {@code actor} は、メソッドの中で使う
  * （欄の初期化の式の中で、じかに読むと null）。
  *
- * <p>試験の見本: 名義は、入口が、アクターから足す。名義の無い人には、サインインを求める（401）。権限で断られたときの行き先は、書かない
- * （既定の {@code null}。断られて終える）。
+ * <p>試験の見本: 入口は、来た値の形のチェックだけ（本文を読まないので、シーンを作るだけ。アクターも {@code deps} も使わない）。名義は、
+ * シーンの本体が、アクターから取る。権限で断られたときの行き先は、書かない（既定の {@code null}。断られて終える）。
  */
 public final class ListConversationsBehavior {
 
@@ -52,11 +51,8 @@ public final class ListConversationsBehavior {
             @Override
             public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
                 入口の値_システムは参加している会話の一覧を取得する raw) {
-              // 名義の無い人（サインインしていない人）には、始めのシーンを作れないので、サインインを求める。名義は、アクターから足す
-              if (!(actor instanceof SampleActor.AccountHolder holder)) {
-                return withStatus(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(), 401);
-              }
-              return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(holder.accountId()));
+              // 入口は、来た値の形のチェックだけ（アクターも deps も使わない。名義は、シーンの本体で取る）
+              return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
             }
           });
 
@@ -65,15 +61,15 @@ public final class ListConversationsBehavior {
   public final Basics basics =
       new Basics() {
         @Override
-        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-            AccountId accountId) throws Exception {
-          if (!(actor instanceof SampleActor.SignedIn user)
-              || !user.accountId().equals(accountId)) {
-            throw new IllegalStateException("会話の一覧は、アクター本人の名義でしか引かない");
+        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する()
+            throws Exception {
+          // 名義は、アクターから取る（表が許した人だけが、ここに来る）
+          if (!(actor instanceof SampleActor.AccountHolder holder)) {
+            throw new IllegalStateException("名義の無いアクターでは、会話の一覧を引かない");
           }
           return just(
               new ListConversations.Goals.システムは会話の一覧を表示する(
-                  deps.conversationQuery().listParticipating(accountId)));
+                  deps.conversationQuery().listParticipating(holder.accountId())));
         }
       };
 }

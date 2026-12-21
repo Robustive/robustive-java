@@ -186,7 +186,7 @@ class DelegateMapTest {
     assertThat(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)))
         .isNotSameAs(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)));
     // 依存は、振る舞いに渡る（流すと、偽物の口の答えが、ゴールに入る）
-    var usecase = ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
+    var usecase = ListConversations.Basics.システムは参加している会話の一覧を取得する();
     var result = usecase.set(delegateMap.get(usecase)).interactedBy(new SampleActor.SignedIn(ME));
     assertThat(((InteractResult.Success<?, ?>) result).lastSceneContext().scene())
         .isEqualTo(new ListConversations.Goals.システムは会話の一覧を表示する(MINE));

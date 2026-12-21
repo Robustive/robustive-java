@@ -3,7 +3,6 @@ package io.github.robustive.sample.skeleton;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.NotImplementedYet;
-import io.github.robustive.sample.AccountId;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.skeleton.ListConversationsDelegate.Basics;
@@ -38,6 +37,7 @@ public final class ListConversationsBehavior {
             @Override
             public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
                 入口の値_システムは参加している会話の一覧を取得する raw) {
+              // 入口は、来た値の形のチェックだけ（アクターも deps も使わない。規約の決まり 9）
               // 次のシーン:
               //   return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(…));
               throw new NotImplementedYet(
@@ -57,8 +57,7 @@ public final class ListConversationsBehavior {
   public final Basics basics =
       new Basics() {
         @Override
-        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-            AccountId accountId) {
+        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
           // 次のシーン（条件を書いて、どれかへ進む）:
           //   return just(new ListConversations.Goals.システムは会話の一覧を表示する(…));
           //   return just(new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する());

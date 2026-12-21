@@ -21,8 +21,10 @@ import java.util.Objects;
  * <p>注意: 欄の初期化は、コンストラクタの本体より先に走る。{@code deps} と {@code actor} は、メソッドの中で使う
  * （欄の初期化の式の中で、じかに読むと null）。
  *
- * <p>利用側の見本: 名義は、入口が、アクターから足す。名義の無い人には、サインインを求める（401）。始めのシーンは作れたが、表が許して
- * いない人は、エラー画面のゴールで終える（403。{@code unauthorized.basics} の {@code システムは参加している会話の一覧を取得する}）。
+ * <p>利用側の見本: 入口は、来た値の形のチェックだけ（本文を読まないので、シーンを作るだけ。アクターも {@code deps} も使わない）。名義は、
+ * シーンの本体が、アクターから取る。表が断った人は、権限で断られたときの行き先（{@code unauthorized.basics} の {@code
+ * システムは参加している会話の一覧を取得する}）が、アクターを見て、サインインしていなければサインインを求めるゴール（401）、ほか（ゲスト）は
+ * エラー画面のゴール（403）で終える。
  */
 public final class ListConversationsBehavior {
 
@@ -52,20 +54,23 @@ public final class ListConversationsBehavior {
             @Override
             public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
                 入口の値_システムは参加している会話の一覧を取得する raw) {
-              // 名義の無い人（サインインしていない人）には、始めのシーンを作れないので、サインインを求める。名義は、アクターから足す
-              if (!(actor instanceof SampleActor.AccountHolder holder)) {
-                return withStatus(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(), 401);
-              }
-              return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(holder.accountId()));
+              // 入口は、来た値の形のチェックだけ（アクターも deps も使わない。名義は、シーンの本体で取る）
+              return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
             }
           });
 
   public final Unauthorized unauthorized =
       new Unauthorized(
           new Unauthorized.Basics() {
-            /** 権限で断られたときの行き先（始めのシーンは作れたが、表が許していない）: エラー画面のゴールに、403 を添える */
+            /**
+             * 権限で断られたときの行き先（表が許していない）: サインインしていない人には、サインインを求めるゴールに 401 を、ほか（ゲスト）には、
+             * エラー画面のゴールに 403 を添える
+             */
             @Override
             public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
+              if (actor instanceof SampleActor.Nobody) {
+                return withStatus(new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(), 401);
+              }
               return withStatus(new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する(), 403);
             }
           });
@@ -73,15 +78,15 @@ public final class ListConversationsBehavior {
   public final Basics basics =
       new Basics() {
         @Override
-        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
-            AccountId accountId) throws Exception {
-          if (!(actor instanceof SampleActor.SignedIn user)
-              || !user.accountId().equals(accountId)) {
-            throw new IllegalStateException("会話の一覧は、アクター本人の名義でしか引かない");
+        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する()
+            throws Exception {
+          // 名義は、アクターから取る（表が許した人だけが、ここに来る）
+          if (!(actor instanceof SampleActor.AccountHolder holder)) {
+            throw new IllegalStateException("名義の無いアクターでは、会話の一覧を引かない");
           }
           return just(
               new ListConversations.Goals.システムは会話の一覧を表示する(
-                  deps.conversationQuery().listParticipating(accountId)));
+                  deps.conversationQuery().listParticipating(holder.accountId())));
         }
       };
 }

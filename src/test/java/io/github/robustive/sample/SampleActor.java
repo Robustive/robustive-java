@@ -11,12 +11,12 @@ public sealed interface SampleActor extends Actor {
   @Override
   ActorKind kind();
 
-  /** 名義（会員の id）を持つアクター。入口が、これから名義を足して、始めのシーンを作る */
+  /** 名義（会員の id）を持つアクター。シーンの本体が、これから名義を取る */
   sealed interface AccountHolder extends SampleActor {
     AccountId accountId();
   }
 
-  /** サインインしていない人。名義が無いので、入口が、サインインを求める */
+  /** サインインしていない人。名義が無い。表が、会話の一覧を許していない */
   record Nobody() implements SampleActor {
     @Override
     public ActorKind kind() {
@@ -32,7 +32,7 @@ public sealed interface SampleActor extends Actor {
     }
   }
 
-  /** 名義は持つ（入口は、始めのシーンを作れる）が、表が、会話の一覧を許していない人 */
+  /** 名義は持つが、表が、会話の一覧を許していない人 */
   record Guest(AccountId accountId) implements AccountHolder {
     @Override
     public ActorKind kind() {

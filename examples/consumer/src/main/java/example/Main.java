@@ -17,8 +17,9 @@ import java.util.function.Consumer;
 
 /**
  * 利用側の見本の入口。振る舞いの置き場（{@link DelegateMap}）を組み、要求ごとのサービス（{@link Service}）の {@code trigger} で流す。書いてある
- * 振る舞いで流し、続けて、骨組みのままで流し、権限の無いアクターで流し（サインインしていない人は、入口のゴールで終える。表が許していない種別の
- * 人は、権限が無いときの行き先（{@code unauthorized}）で終える）、最後に、外から来た名前で引いて見つからないとき（404）を出す。出すのは、
+ * 振る舞いで流し、続けて、骨組みのままで流し、権限の無いアクターで流し（表が断り、権限が無いときの行き先（{@code unauthorized}）が、
+ * サインインしていない人にはサインインを求めるゴール、ほかの人にはエラー画面のゴールを返して終える）、最後に、外から来た名前で引いて見つからない
+ * とき（404）を出す。出すのは、
  * 返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
@@ -81,7 +82,7 @@ public final class Main {
     System.out.println("[書いてある振る舞い] messaging.listConversations");
     System.out.println(
         "(1) シーン " + COURSE + "." + ENTRY + " から流す（R.Messaging.ListConversations.Basics…）");
-    print(fromScene(new Service(written(), me), me));
+    print(fromScene(new Service(written(), me)));
     System.out.println("(2) (1) と同じシーンから、仮想スレッドで流す（interactedByAsync）。結果を待つ");
     print(fromSceneAsync(written(), me));
     System.out.println(
@@ -92,7 +93,7 @@ public final class Main {
 
     System.out.println("[骨組みのまま] messaging.listConversations");
     System.out.println("(1) 同じシーンから流す");
-    print(fromScene(new Service(skeleton(), me), me));
+    print(fromScene(new Service(skeleton(), me)));
     System.out.println("(2) 同じ入口から流す");
     print(fromEntry(new Service(skeleton(), me)));
 
@@ -102,10 +103,10 @@ public final class Main {
             + COURSE
             + "/"
             + ENTRY
-            + " から流す。名義が無いので、入口がサインインを求めるゴールを返し、表を通らずに終える（権限で断った印は付かない）");
+            + " から流す。入口は来た値の形だけを見て、始めのシーンを作る。表が断り、振る舞いの unauthorized が、アクターを見て返したサインインを求めるゴール（401）で終える");
     print(fromEntry(new Service(written(), new SampleActor.Nobody())));
     System.out.println(
-        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。入口は始めのシーンを作るが、表が断り、振る舞いの unauthorized が返したエラー画面のゴール（403）で終える");
+        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。表が断り、振る舞いの unauthorized が返したエラー画面のゴール（403）で終える");
     print(fromEntry(new Service(written(), new SampleActor.Guest(new AccountId("account-2")))));
 
     System.out.println("[見つからない] 外から来た名前が、一覧に無い");
@@ -114,16 +115,14 @@ public final class Main {
   }
 
   /** シーンから流す（{@code new} の無い形が、流す {@code Usecase} を返す） */
-  static InteractResult<ListConversations, ResponseDirective> fromScene(
-      Service service, SampleActor.SignedIn actor) {
-    return service.trigger(
-        R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(actor.accountId()));
+  static InteractResult<ListConversations, ResponseDirective> fromScene(Service service) {
+    return service.trigger(R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する());
   }
 
   /** シーンから、仮想スレッドで流し、結果を待つ */
   static InteractResult<ListConversations, ResponseDirective> fromSceneAsync(
       DelegateMap delegateMap, SampleActor.SignedIn actor) {
-    var usecase = R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(actor.accountId());
+    var usecase = R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する();
     return usecase.set(delegateMap.get(usecase)).interactedByAsync(actor).join();
   }
 
