@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（9 節: そのあとに決まった、流すときの動き。D-46〜D-49）
+最終更新: 2026-12-21（12 節: 11 節の形に、こちらの手本を合わせた結果）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -228,3 +228,67 @@ actor.canAccessPage(pageId);      // 任意（既定の実装つき）
 
 - D-46、D-47 と同じ確かめは、robustive-ts の未公開の 1.5.0 にも入った（先方の D-26、D-27。コミット `ebc0afc`。手元のブランチのみ）。
 - TS 版と違いが残る所: ゴールで `progress` を呼んだとき（TS は、振る舞いの `next` を呼ぶ。Java は、投げる）。
+
+## 10. D-46〜D-49 への、先方の返事（2026-12-21、セッションの間の知らせ。見立て。決定ではない）
+
+- **当たる所は、道具の側に無い。** 先方が確かめたのは、コードを読むことまで（JDK が無く、Java のコンパイルと実行はしていない）。
+  - 道具が作る Java（道具の持つ層、骨組み）と、規約の文（`rules/java.md`）に、`interactedBy`／`progress` を呼ぶ所、包む口を書く所は無い。
+  - 見本（`examples/app-java`）の試験で流しているのは 3 か所。どれも、その場で `Usecase` を作って、1 回だけ `interactedBy` を呼ぶ。
+  - TypeScript の側（robustive-ts の D-26、D-27）も、当たらない、と先方が robustive-ts に返した。
+- **組み直しの版（`2c04a87`）を読んだ感想**: `R`、`Delegates`、`<Usecase>Usecase`、`<Usecase>BehaviorBase`、`RelayUsecase`／`RelayBehavior`（同じ名前のシーン）を読んで、雛形の側で作れない形、読み手（コードから線を読む所）が読めない形は、見当たらない。9 節は、まだ読んでいない。
+- **まだ決まっていないもの（先方のユーザーの返事待ち）**: D-37 の、定義の `@next` にコースを書く書き方（`@next alternatives.<名前>`）と、手で書くメソッドの名前（重なるシーンだけ `basics_<シーン>` など）。権限の行き先を、生成の抽象クラスがどう振り分けるか。決まったら、決定として知らせる、とのこと。
+- 雛形の実装は、ユーザーの指示を待つ、とのこと。
+
+## 11. 先方の決定: 手で書くメソッドは、コースごとの入れ子（2026-12-21、セッションの間の知らせ。先方のユーザーの決定）
+
+8 節にあった案（重なるシーンだけ、メソッドの名前に `basics_` などの頭を付ける）は、取り下げ。
+
+1. 手で書くメソッドは、生成の抽象クラス（`<Usecase>BehaviorBase`）の中の、入れ子の interface（`Basics`、`Alternatives`）に入れる。メソッドの名前は、シーンの名前そのまま（入口は `入口_<シーン>`）。同じ名前のシーンが 2 つのコースにあっても（D-37）、ぶつからない。
+2. 抽象クラスは、コースごとの中身をコンストラクタで受け取り、`public final` のフィールド（`basics`、`alternatives`）に持つ。`next` の `switch` は `case X.Basics.<シーン> s -> basics.<シーン>(s, actor);`。
+3. 権限で断られたときの行き先は、同じ入れ子の `default` メソッド（`権限なし_<シーン>(Actor actor)`。既定は `null`）。抽象クラスの `unauthorized(actor, course, sceneName)` が、そこへ振り分ける。
+
+```java
+public abstract class BorrowBookBehaviorBase implements ScenarioDelegate<BorrowBook, ResponseDirective> {
+  public interface Basics {
+    Context<…> <シーン>(BorrowBook.Basics.<シーン> scene, Actor actor);
+    BorrowBook 入口_<シーン>(Actor actor, RawValues raw);
+    default Context<…> 権限なし_<シーン>(Actor actor) { return null; }
+  }
+  public interface Alternatives { … }
+  public final Basics basics;
+  public final Alternatives alternatives;
+  protected BorrowBookBehaviorBase(Basics basics, Alternatives alternatives) { … }
+}
+// 手書き
+public class BorrowBookBehavior extends BorrowBookBehaviorBase {
+  public BorrowBookBehavior(Deps deps) { super(new Basics(deps), new Alternatives(deps)); }
+  static final class Basics implements BorrowBookBehaviorBase.Basics { … }
+  static final class Alternatives implements BorrowBookBehaviorBase.Alternatives { … }
+}
+```
+
+- 先方が案として決めた所（先方のユーザーの個別の確認は無い）: シーンの無いコースの interface と引数は、作らない。goals の入れ子は、作らない。`権限なし_<シーン>` を作るのは、入口のあるシーンだけ。
+- 先方が確かめたこと: ライブラリを使わない小さな写し（型は仮のもの）を、JDK 25 でコンパイルして流した。本物の型と合わせたコンパイルは、まだ。
+- こちらへの影響（先方の見立て）: ライブラリの公開の型に、頼むものは無い。こちらの手本（`examples/consumer` の `<Usecase>BehaviorBase` と、手書きの振る舞い）は、合わせるなら書き直し。
+- まだ決まっていない（先方）: 定義の `@next` にコースを書く書き方（案は `@next alternatives.<名前>`）。
+
+## 12. 11 節の形に、こちらの手本を合わせた結果（2026-12-21）
+
+組み直しの版（`../robustive-java-restructure`、ブランチ `feature/restructure`、コミット `bf56017`）で、手本を 11 節の形に書き直した。本体（`src/main`）は、直していない。**本物のライブラリの型で、コンパイルでき、流れた**（根 220 件、見本 20 件、失敗 0、飛ばし 0。メインが流した）。
+
+- 読む所: `src/test/java/io/github/robustive/sample/RelayBehaviorBase.java`（同じ名前のシーンが、`Basics` と `Alternatives` にある）、`RelayBehavior.java`、`examples/consumer/src/main/java/example/messaging/ListConversationsBehaviorBase.java`、`ListConversationsBehavior.java`（`Basics` だけ。403 の行き先を `権限なし_…` に書く）。
+- 別のコースの同じ名前のメソッドへ、`next` の枝を向け違えると、引数のシーンの型が違うので、コンパイルで止まる（サブエージェントが確かめた）。
+
+**合わなかった所（確かめてほしい）**:
+
+1. **入口のメソッドの戻りの型。** 11 節の抜粋は `BorrowBook 入口_<シーン>(Actor actor, RawValues raw)`（シーンを返す）。ライブラリの `validateEntry` は `Context<S, D>` を返す（D-27。入口が、指示を添えたゴールを返せる。こちらの手本は、サインインしていない人に、401 を添えたゴールを返す）。戻りの型がシーンだと、これが書けない。手本では `Context<…>` にした。
+
+**11 節に無く、こちらで置いた所（手本の中だけ。そちらの形を縛らない）**:
+
+- 入れ子のメソッドには、どれも `throws Exception` を付けた（`ScenarioDelegate` が、検査される例外を許しているため）。
+- 抽象クラスの `next`、`validateEntry`、`unauthorized` は `final`。`unauthorized` の、入口の無いシーンの枝は `null`（行き先なし）。`validateEntry` の、知らない名前の枝は `SceneNotFound`。
+- コンストラクタは、引数を `Objects.requireNonNull` で確かめる。
+- 手書きのクラスの中では、`Basics` という名前が、手書きの入れ子のクラスを指す。抽象クラスの interface は `<Usecase>BehaviorBase.Basics`、シーンの型は `<Usecase>.Basics.<シーン>` と書いて、たどれた。
+- フロントのシーンは、今までどおり、抽象クラスの中で `ShouldNotRunHere` を投げる。
+
+**動きが変わった所**: 利用側の見本は、前は、どの名前で断られても 403 のゴールを返していた。11 節の「`権限なし_<シーン>` は、入口のあるシーンだけ」に従うと、入口のシーンで断られたときだけ 403 で、ほかの名前（進んだあとのシーンで、振る舞いの `authorize` が断った。D-48）は、行き先なし（`NotAuthorized`）になる。
