@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import example.messaging.AccountId;
+import example.messaging.ActorKind;
 import example.messaging.ConversationSummary;
+import example.messaging.ListConversationsAuthorizer;
 import example.messaging.ListConversationsBehavior;
 import example.messaging.ListConversationsDelegate;
 import example.messaging.ListConversationsUsecase.ListConversations;
 import example.messaging.ResponseDirective;
 import example.messaging.SampleActor;
-import example.messaging.SampleActorKind;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.Course;
@@ -43,8 +44,12 @@ class ConsumerScenarioTest {
         new ListConversationsBehavior(new ListConversationsBehavior.Deps(accountId -> MINE), who));
   }
 
+  /** 生成物の形の口（{@code BehaviorDelegates.of(deps)}）で組んだ、振る舞いの表 */
   private static DelegateMap writtenMap() {
-    return Delegates.of(ConsumerScenarioTest::written);
+    return BehaviorDelegates.of(
+        new BehaviorDelegates.Deps(
+            new BehaviorDelegates.Deps.Messaging(
+                new ListConversationsBehavior.Deps(accountId -> MINE))));
   }
 
   private static void assertReachedList(InteractResult<?, ?> result) {
@@ -99,10 +104,14 @@ class ConsumerScenarioTest {
   void 外から来た名前が一覧に無ければ_404で_振る舞いは作らない() {
     var made = new ArrayList<String>();
     var delegateMap =
-        Delegates.of(() -> {
-          made.add("作った");
-          return written();
-        });
+        DelegateMap.builder()
+            .put(
+                ListConversations.FACTORY,
+                () -> {
+                  made.add("作った");
+                  return written();
+                })
+            .build();
     var service = new Service(delegateMap, actor);
 
     assertThat(handle(delegateMap, actor, "知らない")).isEqualTo(new Service.Response(404, null));
@@ -292,20 +301,24 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void 見本のSampleAuthorizerは_種別ごとに答え_知らないenumとnullは断る() {
-    var authorizer = new SampleAuthorizer();
-    assertThat(authorizer.canAuthorize(actor, "basics", ENTRY)).isTrue();
-    assertThat(authorizer.canAuthorize(new SampleActor.Nobody(), "basics", ENTRY)).isFalse();
-    assertThat(authorizer.canAuthorize(new SampleActor.Guest(ME), "basics", ENTRY)).isFalse();
+  void 生成物の形のAuthorizerは_種別とコースとシーンの組で答え_知らないenumとnullは断る() {
+    assertThat(ListConversationsAuthorizer.canAuthorize(actor, "basics", ENTRY)).isTrue();
+    assertThat(ListConversationsAuthorizer.canAuthorize(new SampleActor.Nobody(), "basics", ENTRY))
+        .isFalse();
+    assertThat(ListConversationsAuthorizer.canAuthorize(new SampleActor.Guest(ME), "basics", ENTRY))
+        .isFalse();
+    // 並びに無い組は、許している種別でも断る
+    assertThat(ListConversationsAuthorizer.canAuthorize(actor, "alternatives", ENTRY)).isFalse();
+    assertThat(ListConversationsAuthorizer.canAuthorize(actor, "basics", "知らない")).isFalse();
 
     // Actor#kind は、狭めた型で読める
-    SampleActorKind kind = actor.kind();
-    assertThat(kind).isEqualTo(SampleActorKind.MEMBER);
+    ActorKind kind = actor.kind();
+    assertThat(kind).isEqualTo(ActorKind.member);
 
     Actor other = () -> Thread.State.NEW;
     Actor unknown = () -> null;
-    assertThat(authorizer.canAuthorize(other, "basics", ENTRY)).isFalse();
-    assertThat(authorizer.canAuthorize(unknown, "basics", ENTRY)).isFalse();
+    assertThat(ListConversationsAuthorizer.canAuthorize(other, "basics", ENTRY)).isFalse();
+    assertThat(ListConversationsAuthorizer.canAuthorize(unknown, "basics", ENTRY)).isFalse();
   }
 
   @Test

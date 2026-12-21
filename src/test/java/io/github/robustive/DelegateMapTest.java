@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.robustive.sample.AccountId;
+import io.github.robustive.sample.BehaviorDelegates;
 import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
-import io.github.robustive.sample.Delegates;
 import io.github.robustive.sample.ListConversationsBehavior;
 import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
@@ -136,10 +136,31 @@ class DelegateMapTest {
         .hasMessageContaining("sample.countdown");
   }
 
+  /** 生成物の形の、振る舞いの表の依存（口は、試験の偽物） */
+  private static BehaviorDelegates.Deps deps() {
+    return new BehaviorDelegates.Deps(
+        new BehaviorDelegates.Deps.Messaging(new ListConversationsBehavior.Deps(a -> MINE)),
+        new BehaviorDelegates.Deps.Sample(new RelayBehavior.Deps((actor, scene) -> {})));
+  }
+
   @Test
   void requireAllは_全部入っていれば投げない() {
-    Delegates.of(DelegateMapTest::listing, CountdownBehavior::new, DelegateMapTest::relay)
+    DelegateMap.builder()
+        .put(ListConversations.FACTORY, DelegateMapTest::listing)
+        .put(Countdown.FACTORY, CountdownBehavior::new)
+        .put(R.Sample.Relay.FACTORY, DelegateMapTest::relay)
+        .build()
         .requireAll(R.FACTORIES);
+  }
+
+  @Test
+  void 生成物の形の表は_試験の計器のcountdownだけが足りない() {
+    // 見本の BehaviorDelegates は、雛形の形の Delegate と Behavior を持つユースケースだけを載せる（計器の countdown は載らない）
+    assertThatThrownBy(() -> BehaviorDelegates.of(deps()).requireAll(R.FACTORIES))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("sample.countdown")
+        .hasMessageNotContaining("messaging.listConversations")
+        .hasMessageNotContaining("sample.relay");
   }
 
   @Test
@@ -154,15 +175,20 @@ class DelegateMapTest {
   }
 
   @Test
-  void 生成物の形の_全部の作り方を受ける口で作ると_どのユースケースも引ける() {
-    var delegateMap =
-        Delegates.of(DelegateMapTest::listing, CountdownBehavior::new, DelegateMapTest::relay);
+  void 生成物の形の_依存を受ける口で作ると_載せたユースケースを引ける() {
+    var delegateMap = BehaviorDelegates.of(deps());
 
     assertThat(delegateMap.get(ListConversations.Basics.ユーザは会話の一覧を開く()))
         .isInstanceOf(ListConversationsDelegate.class);
-    assertThat(delegateMap.get(Countdown.Basics.システムは数を減らす(1)))
-        .isInstanceOf(CountdownBehavior.class);
     assertThat(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)))
         .isInstanceOf(RelayDelegate.class);
+    // 呼ぶたびに、新しい振る舞いをつなぐクラス
+    assertThat(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)))
+        .isNotSameAs(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)));
+    // 依存は、振る舞いに渡る（流すと、偽物の口の答えが、ゴールに入る）
+    var usecase = ListConversations.Basics.システムは参加している会話の一覧を取得する(ME);
+    var result = usecase.set(delegateMap.get(usecase)).interactedBy(new SampleActor.SignedIn(ME));
+    assertThat(((InteractResult.Success<?, ?>) result).lastSceneContext().scene())
+        .isEqualTo(new ListConversations.Goals.システムは会話の一覧を表示する(MINE));
   }
 }

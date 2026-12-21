@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.robustive.sample.AccountId;
+import io.github.robustive.sample.ActorKind;
 import io.github.robustive.sample.ConversationSummary;
 import io.github.robustive.sample.CountdownBehavior;
 import io.github.robustive.sample.CountdownUsecase.Countdown;
@@ -13,7 +14,6 @@ import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
-import io.github.robustive.sample.SampleActorKind;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -192,8 +192,10 @@ class UsecaseTest {
   @Test
   void ゴールのシーンから始めると_振る舞いを呼ばずに成功する() {
     var behavior = new CountdownBehavior();
+    // 雛形の表は、goals から始めることを許せない（並びは basics と alternatives だけ）ので、だれでも通す表で作る
     var result =
-        Countdown.Goals.システムは数え終わったことを伝える()
+        countdownWith(ANYONE)
+            .create(new Countdown.Goals.システムは数え終わったことを伝える())
             .set(behavior)
             .interactedBy(new SampleActor.SignedIn(ME));
 
@@ -266,7 +268,11 @@ class UsecaseTest {
 
   @Test
   void 作ったばかりの_終わりのシーンから始めるUsecaseは_まだ流していないので流せる() {
-    var usecase = Countdown.Goals.システムは数え終わったことを伝える().set(rec(new CountdownBehavior()));
+    // 雛形の表は、goals から始めることを許せないので、だれでも通す表で作る
+    var usecase =
+        countdownWith(ANYONE)
+            .create(new Countdown.Goals.システムは数え終わったことを伝える())
+            .set(rec(new CountdownBehavior()));
 
     assertThat(usecase.interactedBy(new SampleActor.SignedIn(ME)))
         .isInstanceOf(InteractResult.Success.class);
@@ -699,6 +705,9 @@ class UsecaseTest {
   private static final Context<Countdown, ResponseDirective> COUNTED =
       Context.just(new Countdown.Goals.システムは数え終わったことを伝える());
 
+  /** だれでも、どのシーンからでも通す表 */
+  private static final Authorizer ANYONE = (actor, course, sceneName) -> true;
+
   /** 表を変えた、数を数えるユースケース */
   private static UsecaseFactory<Countdown, ResponseDirective> countdownWith(Authorizer table) {
     return UsecaseFactory.of("sample", "countdown", table);
@@ -853,8 +862,8 @@ class UsecaseTest {
     assertThat(probe.entryActors.get(0)).isSameAs(guest);
     assertThat(probe.entryActors.get(1)).isInstanceOf(SampleActor.Nobody.class);
     // Actor#kind は、狭めた型で読める
-    SampleActorKind kind = guest.kind();
-    assertThat(kind).isEqualTo(SampleActorKind.GUEST);
+    ActorKind kind = guest.kind();
+    assertThat(kind).isEqualTo(ActorKind.guest);
   }
 
   @Test
@@ -1527,8 +1536,8 @@ class UsecaseTest {
     return switch (result) {
       case InteractResult.Success<ListConversations, ResponseDirective> success ->
           success.lastSceneContext().directive()
-                  instanceof ResponseDirective.responseWith(int statusCode)
-              ? statusCode
+                  instanceof ResponseDirective.responseWith(long statusCode)
+              ? (int) statusCode
               : 200;
       case InteractResult.Failure<ListConversations, ResponseDirective> failure ->
           switch (failure.reason()) {

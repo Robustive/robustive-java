@@ -150,8 +150,13 @@ class RecursiveWrapperTest {
 
   @Test
   void シーンから始め_始めのシーンが終わりのシーンでも_通れば包む口を呼ぶ() {
+    // 雛形の表は、goals から始めることを許せないので、だれでも通す表で作る（表は、書き留めない）
     var result =
-        Countdown.Goals.システムは数え終わったことを伝える().set(new Probe()).interactedBy(ME, transaction("tx"));
+        UsecaseFactory.<Countdown, ResponseDirective>of(
+                "sample", "countdown", (actor, course, sceneName) -> true)
+            .create(new Countdown.Goals.システムは数え終わったことを伝える())
+            .set(new Probe())
+            .interactedBy(ME, transaction("tx"));
 
     assertThat(result).isInstanceOf(InteractResult.Success.class);
     assertThat(calls).containsExactly("authorize", "包む口の頭", "complete tx", "包む口の終わり");

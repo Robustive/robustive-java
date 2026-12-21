@@ -26,7 +26,7 @@ class SameSceneNameTest {
   /** 知らせを捨てる口 */
   private static final RelayBehavior.Deps QUIET = new RelayBehavior.Deps((actor, scene) -> {});
 
-  /** 道具が作る委譲に、手で書くクラスの作り方を渡す（{@code Delegates} に渡す形） */
+  /** 道具が作る委譲に、手で書くクラスの作り方を渡す（{@code BehaviorDelegates} が作る形） */
   private static RelayDelegate relay() {
     return new RelayDelegate(actor -> new RelayBehavior(QUIET, actor));
   }

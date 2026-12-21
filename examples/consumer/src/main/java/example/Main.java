@@ -35,25 +35,34 @@ public final class Main {
   static final ListConversationsBehavior.ConversationQuery QUERY =
       accountId -> List.of(new ConversationSummary("conversation-1", "はじめての会話"));
 
-  /** 本番の組み立て: 生成物の形の口で、全部の作り方を渡す。起動のときに、入れ忘れを確かめる */
+  /** 振る舞いに渡す依存（生成物の形の {@code BehaviorDelegates.Deps}。ドメインごとに入れ子） */
+  static final BehaviorDelegates.Deps DEPS =
+      new BehaviorDelegates.Deps(
+          new BehaviorDelegates.Deps.Messaging(new ListConversationsBehavior.Deps(QUERY)));
+
+  /** 本番の組み立て: 生成物の形の口に、依存を渡す。起動のときに、入れ忘れを確かめる */
   static DelegateMap written() {
-    var delegateMap =
-        Delegates.of(() ->
-            new ListConversationsDelegate(actor ->
-                new ListConversationsBehavior(new ListConversationsBehavior.Deps(QUERY), actor)));
+    var delegateMap = BehaviorDelegates.of(DEPS);
     delegateMap.requireAll(R.FACTORIES);
     return delegateMap;
   }
 
-  /** 骨組みのまま（道具が作った形の、まだ書いていない振る舞い。書いてあるものと並べるため、別のパッケージに置く） */
+  /**
+   * 骨組みのまま（道具が作った形の、まだ書いていない振る舞い）。書いてあるものと並べるため、別のパッケージに置く（手本の都合）。生成物の
+   * {@code BehaviorDelegates} は、書いてあるほうの名前でじかに作るので、ここでは、表を直に組む
+   */
   static DelegateMap skeleton() {
-    return Delegates.of(() ->
-        new example.messaging.skeleton.ListConversationsDelegate(actor ->
-            new example.messaging.skeleton.ListConversationsBehavior(
-                new example.messaging.skeleton.ListConversationsBehavior.Deps(), actor)));
+    return DelegateMap.builder()
+        .put(
+            R.Messaging.ListConversations.FACTORY,
+            () ->
+                new example.messaging.skeleton.ListConversationsDelegate(actor ->
+                    new example.messaging.skeleton.ListConversationsBehavior(
+                        new example.messaging.skeleton.ListConversationsBehavior.Deps(), actor)))
+        .build();
   }
 
-  /** 作り方を、後始末の包み（{@link CompletionRecorder}）で包んで入れる */
+  /** 作り方を、後始末の包み（{@link CompletionRecorder}）で包んで入れる（生成物の表の 1 行を、包んで書き直したもの） */
   static DelegateMap writtenWithCompletion(Consumer<? super InteractResult<?, ?>> onComplete) {
     return DelegateMap.builder()
         .put(
@@ -61,8 +70,7 @@ public final class Main {
             () ->
                 CompletionRecorder.wrap(
                     new ListConversationsDelegate(actor ->
-                        new ListConversationsBehavior(
-                            new ListConversationsBehavior.Deps(QUERY), actor)),
+                        new ListConversationsBehavior(DEPS.messaging().listConversations(), actor)),
                     onComplete))
         .build();
   }

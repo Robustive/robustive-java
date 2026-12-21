@@ -35,8 +35,8 @@ public final class Service {
           switch (result) {
             case InteractResult.Success<?, ResponseDirective> success ->
                 success.lastSceneContext().directive()
-                        instanceof ResponseDirective.responseWith(int statusCode)
-                    ? statusCode
+                        instanceof ResponseDirective.responseWith(long statusCode)
+                    ? Math.toIntExact(statusCode)
                     : 200;
             case InteractResult.Failure<?, ResponseDirective> failure ->
                 switch (failure.reason()) {

@@ -457,9 +457,9 @@ class ProgressTest {
     assertThat(calls)
         .containsExactly(
             "canAuthorize basics/" + COUNT,
-            "authorize MEMBER",
+            "authorize member",
             "next",
-            "authorize GUEST",
+            "authorize guest",
             "unauthorized",
             "complete");
     // 表は、別のアクターでも、もう引かない

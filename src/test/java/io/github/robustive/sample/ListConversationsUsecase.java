@@ -1,4 +1,4 @@
-// 試験の見本（生成物の形に揃えて、手で書いたもの）。ユースケースごとの 1 ファイル。外側は、名前を運ぶだけの入れ物
+// 生成物の形に揃えて、手で書いたもの（本物の生成物ではない。雛形の頭は「生成物。手で直さない（robustive scaffold で作り直す）」）
 package io.github.robustive.sample;
 
 import io.github.robustive.Scenes;
@@ -6,15 +6,16 @@ import io.github.robustive.Usecase;
 import io.github.robustive.UsecaseFactory;
 import java.util.List;
 
-/** messaging.listConversations の入れ物。{@code R.Messaging} が継ぐ */
+/** messaging.listConversations の入れ物（シーンの型と {@code FACTORY}）。{@code R} のドメインの interface が継ぐ */
 public interface ListConversationsUsecase {
 
-  /** usecase: 会話の一覧を見る（messaging.listConversations） */
+  /** usecase: 会話の一覧を見る */
   sealed interface ListConversations extends Scenes {
 
-    /** 名前と、権限の関数を束ねた定数 */
+    /** 名前と、始めてよいかを確かめる関数（定義の static authorizations） */
     UsecaseFactory<ListConversations, ResponseDirective> FACTORY =
-        UsecaseFactory.of("messaging", "listConversations", new SampleAuthorizer());
+        UsecaseFactory.of(
+            "messaging", "listConversations", ListConversationsAuthorizer::canAuthorize);
 
     /** basics のシーン */
     sealed interface Basics extends ListConversations, Scenes.Basic {
