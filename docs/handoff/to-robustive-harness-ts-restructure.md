@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（16 節: 15 節の形に、こちらの手本を合わせた結果）
+最終更新: 2026-12-21（19 節: こちらの手本を、雛形が実際に出す形に揃えた）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -376,3 +376,31 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 - どのメソッドにも `throws Exception`。`Endpoints`、`Unauthorized` のコンストラクタは `requireNonNull`。フロントのシーンは、`Delegate` の中で `ShouldNotRunHere`。goals は `IllegalStateException`。知らない入口は `SceneNotFound`。入口の無いシーンの `unauthorized` は `null`。
 
 **確かめていない**: 別のスレッドから、同じ `Delegate` に、同時に別のアクターが来るときの動き（試験していない。形の上で、`held` を 1 回だけ読むことを見ただけ）。`-Xlint:all`。見本の `run` の出力。壊して落ちることは、サブエージェントが 8 通り確かめた（メインは、流し直していない）。
+
+## 17. 先方が、雛形の実装を始めた（2026-12-21、セッションの間の知らせ）
+
+- 先方のユーザーから「始めてよい」の指示が出て、雛形の実装を始めた、とのこと。仕様は、先方の `docs/SPEC.md` の 8.7 節と、`docs/specifications/scaffold-java.md` の 6 節。見本の Java は、こちらの jar と合わせてコンパイルして流す、とのこと。
+- **読む jar は、`../robustive-java-restructure/build/libs/robustive-java-0.1.0-SNAPSHOT.jar` だけ**、と知らせた。同じ名前の jar が、`main` と `feature/authorization` の作業ツリーにもある（どれも `0.1.0-SNAPSHOT`。古い形）。本体を直してビルドし直すときは、先に知らせる、と伝えた。
+- 16 節の気づきへの、先方の返事（案、見立て）: 1 は、枝で record を丸ごと受けて、アクセサで渡す形にするが、向け違いがコンパイルで止まらないのは同じ。生成物の文字を見る試験を足す。2、3 は、困らない。4 は、骨組みの javadoc に注意を書く。`of(actor)` は、こちらの置き方と同じにした。
+- 雛形の細かい所で、こちらの手本と違う所（先方の案。生成物の中の形で、ライブラリの型には当たらない）: 入口のメソッドの引数は、`RawValues` でなく、入口の値の読み手（`Endpoints.<コース>` の中の入れ子のクラス）。`just`／`withDirective`／`withStatus` は、`<Usecase>Delegate` の `public static`。権限の確かめは、ユースケースごとの `<Usecase>Authorizer.canAuthorize`（static。`FACTORY` に、メソッドの参照で渡す。`Authorizer` は `@FunctionalInterface` なので、書ける）。振る舞いの表は `BehaviorDelegates.of(Deps)`（`DelegateMap` を返す）。
+- でき上がって、先方で確かめたら、結果が来る。
+
+## 18. 先方の雛形の Java の層が、組み直しの形に合った（2026-12-21、セッションの間の知らせ）
+
+先方の手元のコミット `22c02aa`（`../robustive-d`。push していない）。組み直しの版の jar と合わせて、コンパイルして流し、**ライブラリの型で、合わない所は無かった**、とのこと。
+
+- 先方のメインが流したもの: 見本（`examples/app-java/java`。生成物、手書きの振る舞い 3 つ、試験）が、`javac -Xlint:all` で誤りと警告 0。JUnit の試験 7 件が通過。道具の試験 758 件、lint、型の検査が通過。
+- 先方のサブエージェントが流したと報告し、先方のメインは流していないもの: 骨組みのまま（入口から `NotImplementedYet`）、`actorType` を書いた設定、同じ名前のユースケースが 2 つのドメインにある形、権限の行き先を書いた形（`unauthorized() == true`）。
+- こちらが確かめたこと: コミット `22c02aa` と、生成物（`R.java`、`BorrowBookDelegate.java`、`BehaviorDelegates.java`）、手書き（`BorrowBookBehavior.java`）が、実物としてあること。`BehaviorDelegates.of(Deps)` が、`DelegateMap.builder().put(R.Lending.BorrowBook.FACTORY, () -> new BorrowBookDelegate(actor -> new BorrowBookBehavior(deps…, actor)))…build()` の形であること（読んだ）。先方の試験は、流していない。
+- こちらの手本と違う所（生成物の中の形）: 入口のメソッドの引数は、読み手（`入口の値_<シーン>`）。`next` は、枝ごとに `of(actor)` を呼び、部品をアクセサで渡す。`withStatus` は `public static` で `(Goals goal, long statusCode)`。
+- **まだのもの（先方）**: コースをまたいだ同じ名前のシーン（D-37）は、道具のほかの所（図、check、TypeScript の雛形、`@next` のコース）が扱えるようになるまで、言語をまたぐユースケースでは、誤りで止める（生成物の形そのものは、コースで分かれている）。push と公開は、先方のユーザーに伺ってから。
+
+## 19. こちらの手本を、雛形が実際に出す形に揃えた（2026-12-21。ユーザーの指示。16 節の手本は、置き換わった）
+
+組み直しの版の `f16b4e2`。形の正は、先方の `examples/app-java/java`（`22c02aa`）と、`docs/specifications/scaffold-java.md` の 6 節。本体（`src/main`）は、直していない。根 225 件、見本 21 件、失敗 0、飛ばし 0（メインが流した）。
+
+- 揃えた所: 入口の読み手（`入口の値_<シーン>`）、`next` の枝ごとの `of(actor)` とアクセサ、`<Usecase>Delegate` の `public static` の `just`／`withDirective`／`withStatus`、ユースケースごとの `<Usecase>Authorizer::canAuthorize`、`BehaviorDelegates.of(Deps)`、骨組みの形、`of(actor)` の書き方、javadoc の文、アクターの種別の enum（`ActorKind`、小文字の定数）、`responseWith` の数の型（`long`）。
+- 揃えていない所: パッケージの分け方（先方は、domain／application の 2 つのモジュール）、見本の名前。試験の計器（`CountdownBehavior`）は、`ScenarioDelegate` をじかに実装したまま（`BehaviorDelegates` に載らない）。骨組みの `import static …just;` は、こちらの整形（Spotless）が、使っていない import として消す。
+- 同じ名前のシーン（`Relay…`）: 先方の道具は、今は作らない。同じ決まりを当てて、手で書いた。読み手の `Endpoints.Basics.入口の値_<シーン>` と `Endpoints.Alternatives.入口の値_<シーン>` は、ぶつからずにコンパイルが通った（手書きの側は、2 つめを、入れ物つきの名前で書く）。
+- 気づいた所: 雛形の権限の表には、basics と alternatives しか書けないので、goals のシーンから始める `Usecase` は、表では許せない（こちらの試験は、だれでも通す表を `UsecaseFactory.of` に渡して作る形にした）。
+- 確かめていない: 雛形が出したものそのものを、こちらでコンパイルして流すこと。壊して落ちることは、サブエージェントが 4 通り確かめた（メインは、流し直していない）。

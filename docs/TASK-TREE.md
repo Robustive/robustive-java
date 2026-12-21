@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-21（雛形の手で書く形が改まり、手本を合わせ直した）
+最終更新: 2026-12-21（手本を、雛形が実際に出す形に揃えた。次は、試作）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -56,6 +56,9 @@
   - 2026-12-21: robustive-harness-ts に D-46〜D-49 を知らせた（当たる所は無い、との返事）。先方の決定（手で書くメソッドは、コースごとの入れ子。`to-robustive-harness-ts-restructure.md` の 11 節）に、`[~]` こちらの手本を合わせた（`feature/restructure`。本体は直していない）。メインが流し直して、根 220 件、見本 20 件、失敗 0、飛ばし 0。合わなかった所は 1 つ（入口のメソッドの戻りの型。12 節）。待ち: 先方の `@next` の書き方の決定、入口の戻りの型の返事。
   - 2026-12-21: 先方の決定がそろった（入口の戻りは `Context`、`権限なし_<シーン>` は入口のあるシーンだけ、`@next` にコースを書ける。文書の 13、14 節）。こちらの手本は、そのままで合っている。残り: 試作への知らせ（ユーザーの指示を待つ）→ 雛形の実装（先方が、ユーザーの指示を待っている）→ 試作で組み立てる → `main` に入れる（入れる前に、ユーザーに確かめる）。
   - 2026-12-21: 先方が、手で書く形を改めた（手書きは何も継がない。道具が `<Usecase>Delegate` を作る。文書の 15 節）。`[~]` 手本を合わせ直した（`feature/restructure` の `5e462a7`。本体は直していない）。メインが流し直して、根 223 件、見本 20 件、失敗 0、飛ばし 0。気づいた所は、文書の 16 節。残り: 本体の javadoc の例（`ScenarioDelegate`、`ScenarioDelegateWrapper`、`DelegateMap`、`Usecase` に、前の形（`<Usecase>BehaviorBase`）の言い方が残る。形が落ち着いたら直す）。試作向けのまとめ（`to-robustive-java-poc-restructure.md`）の、振る舞いの形の所も、送る前に合わせる。
+  - 2026-12-21: robustive-harness-ts が、ユーザーの指示で、雛形の実装を始めた（文書の 17 節）。読む jar は、`../robustive-java-restructure/build/libs/` のもの、と知らせた。**この間、組み直しの版の本体を直してビルドし直すときは、先に先方に知らせる。** 待ち: 先方の結果。
+  - 2026-12-21: 先方の雛形の Java の層が、組み直しの形に合った（先方の手元の `22c02aa`。組み直しの jar と合わせてコンパイルして流し、型の合わない所は無い、との知らせ。文書の 18 節。こちらは、実物があることを読んだだけ）。残り: 試作向けのまとめを、今の形（`<Usecase>Delegate`、`BehaviorDelegates.of(Deps)`）に合わせる → 試作への知らせ（ユーザーの指示を待つ）→ 試作で組み立てる → `main` に入れる（入れる前に、ユーザーに確かめる）。本体の javadoc の、前の形の言い方を直す。
+  - 2026-12-21: `[~]` ユーザーの指示で、手本（`examples/consumer` と、試験の見本）を、雛形が実際に出す形に揃えた（`feature/restructure` の `f16b4e2`。本体は直していない。文書の 19 節）。メインが流し直して、根 225 件、見本 21 件、失敗 0、飛ばし 0。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 

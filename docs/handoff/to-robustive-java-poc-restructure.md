@@ -1,12 +1,13 @@
 # 知らせ: 公開の型を組み直した版（robustive-java-poc 向け）
 
-最終更新: 2026-12-21（`progress` の行に D-49 を足した）
+最終更新: 2026-12-21（手本が、雛形の実際に出す形に揃ったことを反映した）
 
 - 宛先: robustive-java-poc（試作。このライブラリを、composite build で読んでいる側）
 - 出どころ: robustive-java。SPEC の D-27〜D-49（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
-- 版の場所: ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`216cfdc`。**push も公開もしていない**）。`main`（今、試作が読んでいる形）は、変えていない
+- 版の場所: ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`f16b4e2`。**push も公開もしていない**）。`main`（今、試作が読んでいる形）は、変えていない
 - 正: `docs/SPEC.md`。型と流れは、そのブランチの `docs/specifications/robustive-flow.md`。形の手本は、そのブランチの `examples/consumer/src/main/java/example/`
-- **今、直す必要は無い。** 雛形（robustive-harness-ts）が、この形に合わせて直ってから、雛形を作り直して、組み立てて確かめてほしい（3 節）。先に読んで、困る所があれば、教えてほしい（4 節）
+- 雛形（robustive-harness-ts）の Java の層は、この形に合った（先方の手元のコミット `22c02aa`。手元では `../robustive-d`。**push も公開も、まだ**）。試作で、雛形を作り直して、組み立てて確かめてほしい（3 節）。始める時期は、ユーザーの指示で。先に読んで、困る所があれば、教えてほしい（4 節）
+- 雛形の作るものの手本は、先方の `examples/app-java/java`、説明は、先方の `docs/specifications/scaffold-java.md` の 6 節
 - 前のまとめ（[to-robustive-harness-ts-and-java-poc-changes.md](./to-robustive-harness-ts-and-java-poc-changes.md)。権限まわりだけ）は、この文書で置き換わる
 
 ## 1. 何が変わるか（手短に）
@@ -54,19 +55,28 @@ public interface ListConversationsUsecase {            // 入れ物（名前は�
   }
 }
 
-public final class Delegates {                         // 雛形が生成する。入れ忘れが、コンパイルで止まる
-  public static DelegateMap of(Supplier<ScenarioDelegate<ListConversations, ResponseDirective>> listConversations) {
-    return DelegateMap.builder().put(ListConversations.FACTORY, listConversations).build();
+public final class BehaviorDelegates {                 // 雛形が生成する。入れ忘れが、コンパイルで止まる
+  public record Deps(Messaging messaging) {            // ドメインごとに入れ子。中は、ユースケースごとの <Usecase>Behavior.Deps
+    public record Messaging(ListConversationsBehavior.Deps listConversations) {}
+  }
+  public static DelegateMap of(Deps deps) {
+    return DelegateMap.builder()
+        .put(R.Messaging.ListConversations.FACTORY,
+            () -> new ListConversationsDelegate(
+                actor -> new ListConversationsBehavior(deps.messaging().listConversations(), actor)))
+        .build();
   }
 }
 ```
+
+- 上の `BehaviorDelegates` は、先方の見本（`examples/app-java`）の形を、この文書の名前に写したもの。権限の表は、ユースケースごとの `<Usecase>Authorizer.canAuthorize`（static）を、`FACTORY` に渡す形（先方の生成物）。
 
 - `new` なしは、流せる `Usecase`。`new` ありは、シーンの値（振る舞いが返すのは、こちら）。
 
 ### 2.2 使う側（入口）
 
 ```java
-DelegateMap delegateMap = Delegates.of(() -> new ListConversationsBehavior(deps));   // 起動のとき、1 か所
+DelegateMap delegateMap = BehaviorDelegates.of(deps);                                 // 起動のとき、1 か所
 delegateMap.requireAll(R.FACTORIES);                                                  // 手で builder を使うときの、入れ忘れの確かめ
 
 public <S extends Scenes, D> InteractResult<S, D> trigger(Usecase<S, D> usecase) {
@@ -100,7 +110,23 @@ void complete(InteractResult<S, D> result);
 
 - 入口は、アクターを受ける。名義（`accountId`）は、入口が、アクターから足して、始めのシーンを作る。入口が、終わりのシーン（401 のゴールなど）を返したら、権限を確かめずに、そこで終わる。
 - 実行の id は、振る舞いの中で `Usecase.currentId()`（流れの外で呼ぶと、例外。D-44）。
-- 手で書くメソッドの形（`入口_<シーン>(RawValues raw, Actor actor)`、`<シーン>(シーンの型 scene, Actor actor)`）は、雛形の抽象クラスが決める。今も `scenario` を受けていないので、変わらない見込み（robustive-harness-ts の見立て）。
+- **手で書く振る舞いの形が、変わる**（robustive-harness-ts のユーザーの決定。Inspector の behavior の書き方に寄せた）。上の 5 つのメソッドは、雛形の作る `<Usecase>Delegate` が実装し、手で書くクラスへ振り分ける。手で書くクラスは、何も継がない。
+
+  ```java
+  public final class ListConversationsBehavior {
+    public ListConversationsBehavior(Deps deps, Actor actor) { … }   // アクターは、作るときに受ける。メソッドの引数に、actor は無い
+    public final Endpoints endpoints = new Endpoints(new Endpoints.Basics() { … });         // 入口。endpoints.basics.<シーン>(入口の値)
+    public final Unauthorized unauthorized = new Unauthorized(new Unauthorized.Basics() { … }); // 権限が無いときの行き先。書かなければ null
+    public final Basics basics = new Basics() {
+      @Override public Context<…> <シーン>(AccountId accountId) { … }   // シーンの項目を、ばらして受ける
+    };
+  }
+  ```
+
+  - メソッドの名前は、どこでも、シーンの名前そのまま。シーンの無いまとまり（`alternatives` など）は、作られない。
+  - 権限が無いときの行き先を書けるのは、入口のあるシーンだけ。
+  - `deps`、`actor` は、メソッドの中で使う（フィールドの初期化子の中でじかに読むと、`null`）。
+  - 今の手書き（`<Usecase>BehaviorBase` を継ぐクラス）は、書き直しになる。
 
 ### 2.4 動きが変わる所
 
@@ -111,7 +137,7 @@ void complete(InteractResult<S, D> result);
 | 振る舞いの `authorize` | `interactedBy`／`progress` を呼ぶたびに 1 回。表（`Authorizer`）は、まだ進んでいないときだけ（D-48） |
 | 足した口 | `usecase.currentContext()`、`usecase.progress(actor)`（1 歩だけ。D-42）。ゴールで呼んだら `IllegalStateException`。指示つきで止まった所からは、`progress` で 1 歩進めて、`interactedBy` で続けられる（D-49） |
 
-## 3. 試作に、頼みたいこと（雛形が直ってから）
+## 3. 試作に、頼みたいこと
 
 1. 雛形を作り直し、組み直しの版（`../robustive-java-restructure`）を composite build で読んで、コンパイルと試験を通す。
 2. 入口（`UsecaseApiEndpoint`）を、2.2 節の形に直す。見つからないときは、**404**（今は、500 になる書き方）。
@@ -128,5 +154,5 @@ void complete(InteractResult<S, D> result);
 
 ## 5. 確かめていること、いないこと
 
-- 確かめた: 組み直しの版の、根 213 件、見本 20 件の試験（失敗 0、飛ばし 0）。
-- 確かめていない: 本物の雛形と、試作で、組み立てること。エディタの補完が、`R.Messaging.…` で効くか。Robustive-ts 1.5.0 の公開後の形（D-46、D-47 と同じ確かめは、robustive-ts の手元のブランチに入った。先方の D-26、D-27。push は、まだ）。
+- 確かめた: 組み直しの版の、根 225 件、見本 21 件の試験（失敗 0、飛ばし 0）。雛形の見本（先方の `examples/app-java`）が、組み直しの版の jar と合わせて、コンパイルでき、試験 7 件が通ったこと（先方が流した。こちらは、流していない）。
+- 確かめていない: 試作で、組み立てること。エディタの補完が、`R.Messaging.…` で効くか。Robustive-ts 1.5.0 の公開後の形（D-46、D-47 と同じ確かめは、robustive-ts の手元のブランチに入った。先方の D-26、D-27。push は、まだ）。
