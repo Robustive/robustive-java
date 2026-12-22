@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-22（D-52: コースの引数は残す。`<Usecase>Delegate` が振る舞いを探すのは、シーンの名前だけ）
+最終更新: 2026-12-22（D-52 を改めた: switch は、`course + "." + sceneName`。`<Usecase>Delegate` と権限の表の両方）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -777,18 +777,19 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - **測っていないもの**: 雛形が出したものそのものを、こちらでコンパイルして流すこと（先方の実物を、読んだだけ）。
 - 覆す条件: ライブラリから、コースで引き分ける動きを外すと決めたとき（シグネチャが変わるので、ユーザーに確かめる）。
 
-### D-52: コースの引数は、残す。`<Usecase>Delegate` が振る舞いを探すときは、シーンの名前だけで引く
+### D-52: コースの引数は、残す。`<Usecase>Delegate` と権限の表の switch は、`course + "." + sceneName` で引く
 
-- 日付: 2026-12-22
+- 日付: 2026-12-22（同じ日に、ユーザーが改めた。前の形は「`<Usecase>Delegate` は、シーンの名前だけで引く」）
 - 決定:
-  - ライブラリの公開のシグネチャは、変えない。`ScenarioDelegate#validateEntry(actor, course, sceneName, raw)`、`authorize(actor, domain, usecase, course, sceneName)`、`unauthorized(actor, course, sceneName)`、`Authorizer#canAuthorize(actor, course, sceneName)`、`UsecaseFactoryMap#usecaseFrom(domain, usecase, course, sceneName, raw)` は、コースを受けたまま（シーンを選ぶときは、コースがあるほうがよい）。
-  - 雛形の作る `<Usecase>Delegate` が、手書きの振る舞い（`endpoints.<シーン>`、`unauthorized.<シーン>`）を探す switch は、**シーンの名前だけ**で引く（`switch (sceneName) { case "<シーン>" -> … }`。前は `switch (course + "/" + sceneName)`）。D-51 で、名前がシナリオの全体で 1 つになったので、名前だけで決まる。
-  - こちらの手本（利用側の見本と、試験の見本の `ListConversations…Delegate`、骨組み）を、この形に揃える。権限の表（`<Usecase>Authorizer`）の switch は、今のまま（コースと名前の組）。ユーザーの決定（2026-12-22。名前だけにすると、コースの違いを、どこも見なくなる）。
-- 理由: ユーザーの決定。
-- 却下した案: コースの引数を、ライブラリから外す（雛形、権限の表、試作、先方の道具を、全部直すことになる。Robustive-ts の `usecaseFrom` は、コースを含む 4 つの名前で引く）。
-- 代償: `<Usecase>Delegate` の `validateEntry`／`unauthorized` は、受けたコースを見ない。コースが違っていても、名前が合えば、そのシーンの振る舞いが呼ばれる（名前は 1 つなので、取り違えにはならない）。外から来たコースが違うときの結果が、変わった（試験で確かめた）: 前は、`<Usecase>Delegate` が無いシーンとして、`NoSuchScene`（見本では 404）。今は、入口が呼ばれて始めのシーンができ、そのあと、権限の表（コースと名前の組で引く）が断る。会員は `NotAuthorized`（見本では 403。一覧は引かない）、だれでもない人は、サインインを求めるゴール（401）。ライブラリの `usecaseFrom` は、コースを確かめない（前から）。雛形の実物は、今、コースと名前の組で引いている（頼みは `docs/handoff/to-robustive-harness-ts-restructure.md` の 25 節）。
+  - ライブラリの公開のシグネチャは、変えない。`ScenarioDelegate#validateEntry(actor, course, sceneName, raw)`、`authorize(actor, domain, usecase, course, sceneName)`、`unauthorized(actor, course, sceneName)`、`Authorizer#canAuthorize(actor, course, sceneName)`、`UsecaseFactoryMap#usecaseFrom(domain, usecase, course, sceneName, raw)` は、コースを受けたまま。
+  - 雛形の作るコードの switch は、**コースと名前を、点でつないだ文字**で引く: `switch (course + "." + sceneName) { case "basics.<シーン>" -> … }`。前は、斜線（`course + "/" + sceneName`、`"basics/<シーン>"`）。当たるのは 2 か所: `<Usecase>Delegate` が振る舞いを探す switch（`validateEntry`、`unauthorized`）と、権限の表（`<Usecase>Authorizer#canAuthorize`）の switch。
+  - こちらの手本（利用側の見本と、試験の見本の `ListConversations…Delegate`、骨組み、`…Authorizer`）を、この形に揃える。
+- 理由: ユーザーの決定。シーンの名前は、シナリオの全体で 1 つ（D-51）なので、名前だけでも決まるが、読みやすさのために、コースを残す。つなぐ字は、点（シーンの場所の名前 `ドメイン.ユースケース.コース.シーン` と同じ）。
+- 却下した案: シーンの名前だけで引く（同じ日に、いちど決めて、手本に入れた。コースが読み取れない。コースだけ違う入口が、無いシーンではなく、権限の表で断られる形になった）。斜線のまま。コースの引数を、ライブラリから外す。
+- 代償: 雛形の実物は、今、斜線で引いている（頼みは `docs/handoff/to-robustive-harness-ts-restructure.md` の 26 節）。変わるまで、つなぐ字だけ、手本と実物が違う。
+- 外から来たコースだけが違う入口（名前は合っている）は、`<Usecase>Delegate` が、無いシーンとする（`NoSuchScene`。見本では 404）。名前だけで引いていた間の動き（権限の表が断る）から、元に戻る。
 - **測っていないもの**: 雛形が、この形で出したものを、こちらでコンパイルすること。
-- 覆す条件: 外から来たコースの取り違えを、`<Usecase>Delegate` で断りたくなったとき。
+- 覆す条件: なし。
 
 ## 5. 未決事項
 

@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-22（25 節: `<Usecase>Delegate` の switch を、シーンの名前だけに、という頼み）
+最終更新: 2026-12-22（26 節: 25 節の頼みを改める。switch は `course + "." + sceneName`）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -470,3 +470,13 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 - こちらの手本（`examples/consumer` と、試験の見本）は、先に、この形に組み替える（`main`）。そちらが変えるまで、switch の形だけ、手本と実物が違う。
 - 合わせて知らせ: 権限なしの失敗 `FailureReason.NotAuthorized` の HTTP の番号を、こちらの見本の `Service` と、本体の javadoc の表で、401 から 403 に直した（そちらの規約の決まり 11 と同じ）。本体の javadoc の古い例も直した（注釈だけ。型とシグネチャは同じ）。**組み直しの版は、`main` に入った。新しい jar は `main` の作業ツリー（`robustive-java/build/libs/`）の側**（`../robustive-java-restructure/build/libs/` のものは、置き換えていない。本体のコードは同じで、javadoc だけが古い）。
 - 2026-12-22: この節を、ユーザーの承認を得て、セッションの間の知らせで先方に送った（先方の受け箱に届いた、まで。読まれたかは、確かめていない）。
+
+## 26. 25 節の頼みを、改める: switch は、`course + "." + sceneName`（2026-12-22。こちらのユーザーの決定。SPEC D-52 を改めた）
+
+**25 節の「シーンの名前だけに」は、取り下げる。** ユーザーが、読みやすさのために、コースを残す、と改めた。
+
+- **頼み**: 雛形の作るコードの switch を、`switch (course + "/" + sceneName) { case "basics/<シーン>" -> … }` から、**`switch (course + "." + sceneName) { case "basics.<シーン>" -> … }`** に変えてほしい（つなぐ字を、斜線から、点に）。
+- 当たるのは 2 か所: `<Usecase>Delegate` の `validateEntry` と `unauthorized` の中の switch、権限の表（`<Usecase>Authorizer#canAuthorize`）の switch。
+- ライブラリのシグネチャは、変えない（25 節と同じ）。動きも、今の実物（斜線）と同じ（コースだけ違う入口は、無いシーン）。
+- こちらの手本は、先に、この形に組み替える（`main`）。
+
