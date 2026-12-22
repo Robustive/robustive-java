@@ -67,13 +67,13 @@ public final class RelayBehavior implements ScenarioDelegate<Relay, ResponseDire
   @Override
   public Context<Relay, ResponseDirective> validateEntry(
       Actor actor, String course, String sceneName, RawValues raw) throws Exception {
-    return switch (course + "/" + sceneName) {
-      case "basics/システムは値を確かめる" ->
+    return switch (course + "." + sceneName) {
+      case "basics.システムは値を確かめる" ->
           valueOf(raw)
               .<Context<Relay, ResponseDirective>>map(
                   value -> Context.just(new Relay.Basics.システムは値を確かめる(value)))
               .orElseGet(RelayBehavior::badValue);
-      case "alternatives/システムは値を確かめる" ->
+      case "alternatives.システムは値を確かめる" ->
           valueOf(raw)
               .<Context<Relay, ResponseDirective>>map(
                   value -> Context.just(new Relay.Alternatives.システムは値を確かめる(value)))
@@ -86,8 +86,8 @@ public final class RelayBehavior implements ScenarioDelegate<Relay, ResponseDire
   @Override
   public Context<Relay, ResponseDirective> unauthorized(
       Actor actor, String course, String sceneName) {
-    return switch (course + "/" + sceneName) {
-      case "basics/システムは値を確かめる" -> Context.just(new Relay.Goals.システムは値を返す(0));
+    return switch (course + "." + sceneName) {
+      case "basics.システムは値を確かめる" -> Context.just(new Relay.Goals.システムは値を返す(0));
       default -> null;
     };
   }

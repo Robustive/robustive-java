@@ -194,28 +194,19 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void 委譲は_入口と断られたときの行き先を_シーンの名前だけで引き_コースは見ない() {
-    var service = new Service(writtenMap(), new SampleActor.Nobody());
+  void 委譲は_入口をコースと名前の組で引き_コースだけ違う入口は_無いシーンで404() {
+    // 委譲は、コースとシーンの名前を点でつないだ文字で引く（D-52）。名前が合っても、コースが違えば、無いシーン。
+    // 入口は、権限の確かめより先に呼ばれるので、表が許している種別でも、サインインしていない人でも、同じ
+    for (Actor who : List.<Actor>of(actor, new SampleActor.Nobody())) {
+      var response =
+          new Service(writtenMap(), who)
+              .handle("messaging", "listConversations", "alternatives", ENTRY, RawValues.empty());
 
-    // 来たコースが違っても、名前が合えば、そのシーンの入口と行き先が呼ばれる（D-52）
-    var response =
-        service.handle("messaging", "listConversations", "alternatives", ENTRY, RawValues.empty());
-
-    assertThat(response.status()).isEqualTo(401);
-    var success = (InteractResult.Success<?, ResponseDirective>) response.result();
-    assertThat(success.unauthorized()).isTrue();
-    assertThat(success.performedScenario())
-        .extracting(context -> (Object) context.scene())
-        .containsExactly(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(),
-            new ListConversations.Goals.サインインしていない場合_システムはサインインを求める());
-
-    // 権限の表は、コースと名前の組で引く。表が許している種別でも、コースが違えば断る
-    var member =
-        new Service(writtenMap(), actor)
-            .handle("messaging", "listConversations", "alternatives", ENTRY, RawValues.empty());
-    assertThat(((InteractResult.Failure<?, ?>) member.result()).reason())
-        .isInstanceOf(FailureReason.NotAuthorized.class);
+      assertThat(response.status()).isEqualTo(404);
+      assertThat(((InteractResult.Failure<?, ?>) response.result()).reason())
+          .isInstanceOf(FailureReason.NoSuchScene.class);
+      assertThat(response.result().performedScenario()).isEmpty();
+    }
   }
 
   @Test

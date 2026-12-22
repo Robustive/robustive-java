@@ -110,7 +110,7 @@ class UsecaseFactoryMapTest {
   }
 
   @Test
-  void コースかシーンの名前が無くても_作るときは投げず_流すと_名前が無ければNoSuchScene_コースだけ違えば表が断る() {
+  void コースかシーンの名前が無くても_作るときは投げず_流すと_コースだけ違ってもNoSuchSceneの失敗() {
     var unknownScene =
         R.FACTORIES
             .usecaseFrom("messaging", "listConversations", "basics", "知らない", RawValues.empty())
@@ -126,19 +126,13 @@ class UsecaseFactoryMapTest {
             .build();
     assertThat(unknownScene.scene()).isEqualTo("知らない");
     assertThat(unknownCourse.course()).isEqualTo("知らない");
-
-    InteractResult<?, ResponseDirective> noScene = trigger(unknownScene, delegateMap, actor);
-    assertThat(((InteractResult.Failure<?, ?>) noScene).reason())
-        .isInstanceOf(FailureReason.NoSuchScene.class);
-    assertThat(noScene.performedScenario()).isEmpty();
-
-    // 委譲は、シーンの名前だけで入口を引く（D-52）。権限の表が、コースと名前の組で断る
-    InteractResult<?, ResponseDirective> otherCourse = trigger(unknownCourse, delegateMap, actor);
-    assertThat(((InteractResult.Failure<?, ?>) otherCourse).reason())
-        .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(otherCourse.performedScenario())
-        .extracting(context -> (Object) context.scene())
-        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
+    // 委譲は、コースとシーンの名前を点でつないだ文字で入口を引く（D-52）。コースだけ違っても、無いシーン
+    for (var usecase : List.of(unknownScene, unknownCourse)) {
+      InteractResult<?, ResponseDirective> result = trigger(usecase, delegateMap, actor);
+      assertThat(((InteractResult.Failure<?, ?>) result).reason())
+          .isInstanceOf(FailureReason.NoSuchScene.class);
+      assertThat(result.performedScenario()).isEmpty();
+    }
   }
 
   @Test

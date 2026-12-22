@@ -102,23 +102,23 @@ public final class ListConversationsDelegate
     };
   }
 
-  /** 入口: シーンの名前だけで引く（名前は、シナリオの全体で 1 つ。コースは見ない）。入口の無い名前（goals、フロントのシーン、知らない名前）は、無いシーン */
+  /** 入口: コースとシーンの名前を、点でつないだ文字で引く。無い組（goals、知らないコース、入口の無い名前）は、無いシーン */
   @Override
   public Context<ListConversations, ResponseDirective> validateEntry(
       Actor actor, String course, String sceneName, RawValues raw) throws Exception {
-    return switch (sceneName) {
-      case "システムは参加している会話の一覧を取得する" ->
+    return switch (course + "." + sceneName) {
+      case "basics.システムは参加している会話の一覧を取得する" ->
           of(actor).endpoints.システムは参加している会話の一覧を取得する(new Endpoints.入口の値_システムは参加している会話の一覧を取得する(raw));
       default -> throw new SceneNotFound(Usecase.entryPathOf(DOMAIN, USECASE, course, sceneName));
     };
   }
 
-  /** 権限で断られたとき: シーンの名前だけで引く（コースは見ない）。入口のあるシーンは、{@code unauthorized} のフィールドへ。ほかは、行き先なし（{@code null}） */
+  /** 権限で断られたとき: コースとシーンの名前を、点でつないだ文字で引く。入口のあるシーンは、{@code unauthorized} のフィールドへ。ほかは、行き先なし（{@code null}） */
   @Override
   public Context<ListConversations, ResponseDirective> unauthorized(
       Actor actor, String course, String sceneName) throws Exception {
-    return switch (sceneName) {
-      case "システムは参加している会話の一覧を取得する" -> of(actor).unauthorized.システムは参加している会話の一覧を取得する();
+    return switch (course + "." + sceneName) {
+      case "basics.システムは参加している会話の一覧を取得する" -> of(actor).unauthorized.システムは参加している会話の一覧を取得する();
       default -> null;
     };
   }

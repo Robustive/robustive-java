@@ -20,8 +20,8 @@ public final class RelayAuthorizer {
     }
     return switch (kind) {
       case member ->
-          switch (course + "/" + sceneName) {
-            case "basics/システムは値を確かめる", "alternatives/システムは値を確かめる" -> true;
+          switch (course + "." + sceneName) {
+            case "basics.システムは値を確かめる", "alternatives.システムは値を確かめる" -> true;
             default -> false;
           };
       case nobody, guest -> false;

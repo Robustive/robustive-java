@@ -45,8 +45,8 @@ public final class CountdownBehavior implements ScenarioDelegate<Countdown, Resp
   public Context<Countdown, ResponseDirective> validateEntry(
       Actor actor, String course, String sceneName, RawValues raw) {
     calls.incrementAndGet();
-    return switch (course + "/" + sceneName) {
-      case "basics/システムは数を減らす" ->
+    return switch (course + "." + sceneName) {
+      case "basics.システムは数を減らす" ->
           raw.integer("count")
               .map(count ->
                   Context.<Countdown, ResponseDirective>just(

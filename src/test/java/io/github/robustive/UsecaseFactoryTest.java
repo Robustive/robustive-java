@@ -111,7 +111,7 @@ class UsecaseFactoryTest {
   }
 
   @Test
-  void コースかシーンの名前が無くても_作るときは投げず_流すと_名前が無ければNoSuchScene_コースだけ違えば表が断る() {
+  void コースかシーンの名前が無くても_作るときは投げず_流すと_コースだけ違ってもNoSuchScene() {
     var unknownScene =
         ListConversations.FACTORY.usecaseFrom("basics", "知らない", RawValues.empty()).set(listing());
     var unknownCourse =
@@ -119,21 +119,14 @@ class UsecaseFactoryTest {
 
     assertThat(unknownScene.scene()).isEqualTo("知らない");
     assertThat(unknownCourse.course()).isEqualTo("知らない");
-
-    InteractResult<ListConversations, ResponseDirective> noScene = unknownScene.interactedBy(actor);
-    assertThat(((InteractResult.Failure<ListConversations, ResponseDirective>) noScene).reason())
-        .isInstanceOf(FailureReason.NoSuchScene.class);
-    assertThat(noScene.performedScenario()).isEmpty();
-
-    // 委譲は、シーンの名前だけで入口を引く（D-52）。権限の表が、コースと名前の組で断る
-    InteractResult<ListConversations, ResponseDirective> otherCourse =
-        unknownCourse.interactedBy(actor);
-    assertThat(
-            ((InteractResult.Failure<ListConversations, ResponseDirective>) otherCourse).reason())
-        .isInstanceOf(FailureReason.NotAuthorized.class);
-    assertThat(otherCourse.performedScenario())
-        .extracting(context -> context.scene())
-        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
+    // 委譲は、コースとシーンの名前を点でつないだ文字で入口を引く（D-52）。コースだけ違っても、無いシーン
+    for (var usecase : List.of(unknownScene, unknownCourse)) {
+      InteractResult<ListConversations, ResponseDirective> result = usecase.interactedBy(actor);
+      assertThat(result).isInstanceOf(InteractResult.Failure.class);
+      assertThat(((InteractResult.Failure<ListConversations, ResponseDirective>) result).reason())
+          .isInstanceOf(FailureReason.NoSuchScene.class);
+      assertThat(result.performedScenario()).isEmpty();
+    }
   }
 
   @Test

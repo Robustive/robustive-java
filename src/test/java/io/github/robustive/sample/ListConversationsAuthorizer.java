@@ -20,8 +20,8 @@ public final class ListConversationsAuthorizer {
     }
     return switch (kind) {
       case member ->
-          switch (course + "/" + sceneName) {
-            case "basics/ユーザは会話の一覧を開く", "basics/システムは参加している会話の一覧を取得する" -> true;
+          switch (course + "." + sceneName) {
+            case "basics.ユーザは会話の一覧を開く", "basics.システムは参加している会話の一覧を取得する" -> true;
             default -> false;
           };
       case nobody, guest -> false;

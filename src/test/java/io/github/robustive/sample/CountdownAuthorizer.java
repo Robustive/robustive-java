@@ -20,8 +20,8 @@ public final class CountdownAuthorizer {
     }
     return switch (kind) {
       case member ->
-          switch (course + "/" + sceneName) {
-            case "basics/システムは数を減らす" -> true;
+          switch (course + "." + sceneName) {
+            case "basics.システムは数を減らす" -> true;
             default -> false;
           };
       case nobody, guest -> false;

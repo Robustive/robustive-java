@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-22（試作の返事: 組み直しの版で、試作の検査が通っている）
+最終更新: 2026-12-22（手本の switch を、`course + "." + sceneName` にした。D-52 の改めた版）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -67,6 +67,7 @@
   - 2026-12-22: ユーザーの決定（SPEC D-52: コースの引数は残す。`<Usecase>Delegate` が振る舞いを探すのは、シーンの名前だけ）。`[~]` 手本の `ListConversationsDelegate` 4 つの switch を直した（本体と、権限の表の switch は、そのまま）。メインが流し直して、根 226 件、見本 26 件、失敗 0、飛ばし 0。コースだけ違う入口は、`NoSuchScene` から、`NotAuthorized`（権限の表が断る）に変わった（根の試験 3 件の期待を直した）。壊して確かめたのは、サブエージェント（骨組みの `Delegate` と、根の見本の `unauthorized` の case の名前は、どの試験でも守られていない、との報告）。権限の表の switch は、今のまま、とユーザーが決めた。先方への頼み（文書の 25 節）は、ユーザーの承認を得て、送った。
   - 2026-12-22: ユーザーの指示で、試作（robustive-java-poc）に知らせた（まとめ `docs/handoff/to-robustive-java-poc-restructure.md` を今の形に直してから。受け箱に届いた、まで）。試作は `../../robustive-java`（`main`）を composite build で読んでいるので、次のビルドでコンパイルできなくなる。前の形（`5e19108`）の作業ツリーを `../robustive-java-before-restructure` に置き、読む先の変え方を伝えた（試していない）。待ち: 試作の返事（先に訊いた 5 点）と、組み立ての確かめ。
   - 2026-12-22: 試作の返事（まとめの 6 節）。試作は、組み直しの版にもう合わせてあり、`main` の `4e0302a` を読んで、Java の検査が通った（試作が流した。こちらは流していない）。先に訊いた 5 点は、どれも当たらない、との見立て。前の形の作業ツリーは使われなかったので、片づけた。残り: 手で触る確かめ（試作の側も、まだ）、雛形の switch（D-52）の返事。
+  - 2026-12-22: ユーザーが D-52 を改めた（コースは残す。switch は `course + "." + sceneName`。`<Usecase>Delegate` と権限の表の両方）。`[~]` 手本を合わせた（`…Delegate` 4 つ、`…Authorizer` 4 つ、計器 2 つ。本体は直していない）。コースだけ違う入口は、`NoSuchScene`（見本では 404）に戻った（試験 3 件の期待を戻し、見本の試験 1 件を書き換えた）。メインが流し直して、根 226 件、見本 26 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（`unauthorized` のフィールドが空の 3 か所は、case の文字を壊しても落ちない、との報告）。先方（robustive-harness-ts）にも、同じ形が入った（先方の手元の `2c93e45`。文書の 26 節）。残り: 見本の `Main` の表示の文に、斜線の表記（`入口 basics/…`）が 2 行残る（動きには関わらない）。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 

@@ -463,24 +463,11 @@ class UsecaseTest {
   }
 
   @Test
-  void 入口のコースが違っても_名前が合えば入口は呼ばれ_表がコースと名前の組で断る() {
-    var called = new AtomicInteger();
-    var result =
-        runEntry(
-            new SampleActor.SignedIn(ME),
-            accountId -> {
-              called.incrementAndGet();
-              return MINE;
-            },
-            "alternatives",
-            ENTRY);
+  void 入口のコースだけが違うと_コースと名前の組が無く_シーンが無い() {
+    var result = runEntry(new SampleActor.SignedIn(ME), accountId -> MINE, "alternatives", ENTRY);
 
-    // 委譲は、シーンの名前だけで入口を引く（D-52。コースは見ない）。権限の表は、コースと名前の組で引くので、断る
-    assertThat(reasonOf(result)).isEqualTo(new FailureReason.NotAuthorized());
-    assertThat(result.performedScenario())
-        .extracting(Context::scene)
-        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
-    assertThat(called).hasValue(0);
+    // 委譲は、コースとシーンの名前を点でつないだ文字で入口を引く（D-52）。名前が合っても、コースが違えば、無いシーン
+    assertThat(reasonOf(result)).isInstanceOf(FailureReason.NoSuchScene.class);
   }
 
   @Test
