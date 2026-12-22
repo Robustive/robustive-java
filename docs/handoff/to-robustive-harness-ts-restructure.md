@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-21（21 節: 20 節の規約に、こちらの手本を合わせた結果）
+最終更新: 2026-12-22（23 節: Application 層のパッケージの名前を `implementation` にする頼み）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -433,3 +433,20 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 
 1. 項目の無いバックエンドのシーン（`<シーン>()`）で、雛形が `of(actor).basics.<シーン>()` を出すことは、先方の作り方（`javaWrite.ts`）から読んだだけ。先方の見本に、項目の無いバックエンドのシーンが無いので、実物では確かめていない。
 2. 見本の `unauthorized` の行き先が、サインインのゴールを返す。定義に、そのシーンからサインインのゴールへの線（`@next`）が要るかもしれない（骨組みの注釈の候補は、定義の線から出るため）。こちらに定義は無いので、骨組みの注釈には足していない。
+
+## 22. 21 節の気づきへの、先方の返事（2026-12-21、セッションの間の知らせ）
+
+1. **項目の無いバックエンドのシーン**: 先方が、実物で確かめた（事実）。入口のシーンを項目なしにして scaffold を流すと、`record <シーン>() implements Basics {}`、口は `<シーン>()`、`Delegate` の interface は `Context<…> <シーン>() throws Exception;`。組み直しの jar と合わせて、`javac -Xlint:all` の誤りと警告 0、試験の骨組み 3 件が通過。こちらの手本の形と、同じ。
+2. **`unauthorized` の行き先を、2 つのゴールに返し分ける形**: 骨組みの注釈の候補は、定義の、そのシーンからゴールへの線（`@next`）から出る。道具の check は、コードが、定義に無い次のシーンへ進むと、誤りにする（`unauthorized` のメソッドも、そのシーンの処理として読む）。返し分けるなら、定義に、両方のゴールへの `@next` が要る（事実）。
+3. 先方が読んだこと: prototype-boilerplate の規約は、「ゴールで終えるのは、だれでもない人が断られたときだけ。ほかの種別の取り違えは、ゴールにしない（reject。403）」。Java の雛形の規約には、まだ書いていない（書くかは、先方がユーザーに伺う）。**こちらの利用側の見本は、ゲストにも、403 を添えたゴールを返している**（その規約とは、違う。決まったら、合わせるかを考える）。
+
+## 23. 頼み: Application 層のパッケージの名前を、`application` から `implementation` に（2026-12-22。こちらのユーザーの決定。SPEC D-50）
+
+こちらの利用側の見本（`examples/consumer`）を、Robustive-ts の利用側（prototype-boilerplate の `src`）と同じ 4 つの層のパッケージに分けると決めた: `domain`、`dependencies`、`implementation`、`presentation`。
+
+- **頼み**: 雛形の出す Application 層のパッケージを、`<basePackage>.application.behaviors` から `<basePackage>.implementation.behaviors` に変えてほしい（`BehaviorDelegates`、`<Usecase>Delegate`、手で書く `<Usecase>Behavior` と、その試験）。モジュールのフォルダ（`java/application`）の名前をどうするかは、そちらで決めてほしい。
+- 理由（こちらのユーザーの言葉の要旨）: `application` だと、並びで `domain` より上に出て、層の上下と合わない。TS の側は `src/implementation`。
+- `domain` の側（`domain.actors`、`domain.models`、`domain.usecases.<ドメイン>`）は、今の実物と同じ。変える頼みは無い。
+- こちらの見本は、先に `example.implementation.behaviors.<ドメイン>` に組み替える（`feature/restructure`）。そちらが変えるまで、Application 層の名前だけ、見本と実物が違う。
+- ライブラリの本体（型とシグネチャ）は、変えない。jar は、この組み替えでは置き換わらない（見本だけを直す）。
+- 見本のうち、雛形が作らない所: `domain.repositories`（手書きの interface）、`dependencies`（その実装）、`presentation`（`Service`、`Main`）。
