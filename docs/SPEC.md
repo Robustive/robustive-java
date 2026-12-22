@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-21（D-27 に追記: 雛形の規約で、入口はアクターを見なくなった。シグネチャは変えない）
+最終更新: 2026-12-22（D-50: 利用側の見本を、層のパッケージに分ける。Application 層の名前は `implementation`）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -744,6 +744,22 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: 「終わりのシーン」の扱いが、ゴールと指示つきで分かれる。ゴールで `progress` を呼んだときの動きは、Robustive-ts と違う。
 - **測っていないもの**: 使う側が、まだ無い（inspector、prototype-boilerplate、試作のどれも、この使い方をしていない）。入口（`validateEntry`）が、指示つきで、ゴールでないシーンを返したあとの `progress` は、試験を置いていない（今の実装は、まだ進んでいない扱いなので、D-48 のとおり、表を入口の名前で引いてから進む）。
 - 覆す条件: 使う側が出て、形が合わないとき。
+
+### D-50: 利用側の見本を、層のパッケージに分ける。Application 層の名前は `implementation`
+
+- 日付: 2026-12-22
+- 決定: 利用側の見本（`examples/consumer`）のパッケージを、Robustive-ts の利用側（prototype-boilerplate の `src`）と同じ 4 つの層に分ける。
+  - Domain 層 `example.domain`: `actors`（`ActorKind`、`SampleActor`）、`models`（`AccountId`、`ConversationSummary`）、`repositories`（`ConversationQuery`）、`usecases`（`R`、`ResponseDirective`）と `usecases.<ドメイン>`（`<Usecase>Usecase`、`<Usecase>Authorizer`）。
+  - Infrastructure 層 `example.dependencies`: `domain.repositories` の実装。
+  - Application 層 `example.implementation`: `behaviors`（`BehaviorDelegates`、`CompletionRecorder`）と `behaviors.<ドメイン>`（`<Usecase>Delegate`、`<Usecase>Behavior`、骨組みは `skeleton`）。
+  - Presentation 層 `example.presentation`: `Service`、`Main`。
+  - 層の向き: `domain` は、ほかの層を読まない。`implementation` と `dependencies` は、`domain` だけを読む。`presentation` は、どれも読める。見本の試験（ArchUnit）で守る。
+  - 見本は、1 つの Gradle のモジュールのまま、パッケージで分ける。試験の中の見本（`src/test` の `sample/`）は、平らなまま。ライブラリの本体は、変えない。
+- 理由: ユーザーの決定。Robustive-ts の利用側と、同じ層の形で読めるようにする。Application 層を `application` と名づけると、並びで `domain` より上に出て、層の上下と合わない（ユーザー）。
+- 却下した案: `application`（雛形が、今 `<basePackage>.application.behaviors` と出している名前。先方の直しは要らないが、並びが層の上下と合わない）。平らなまま（層が読み取れない）。
+- 代償: 雛形の実物は、今 `<basePackage>.application.behaviors`。先方が名前を変えるまで、見本と実物で、Application 層のパッケージの名前が違う（頼みは `docs/handoff/to-robustive-harness-ts-restructure.md` の 23 節）。
+- **測っていないもの**: 雛形が、`implementation` の名前で出したものを、こちらでコンパイルすること（先方は、まだ変えていない）。
+- 覆す条件: 先方（robustive-harness-ts）で、パッケージの名前が別に決まったとき。
 
 ## 5. 未決事項
 
