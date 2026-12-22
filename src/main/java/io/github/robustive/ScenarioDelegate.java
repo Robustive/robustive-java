@@ -4,9 +4,11 @@ package io.github.robustive;
  * シナリオの振る舞い（Robustive-ts の {@code IScenarioDelegate}）。{@link Usecase#set} で渡す。{@link #next} が要る。{@link
  * #validateEntry}、{@link #authorize}、{@link #unauthorized}、{@link #complete} は、任意（既定がある）。
  *
- * <p>ふつうは、雛形の振る舞いの枠（{@code <Usecase>BehaviorBase}）が実装し、{@link #next} と {@link #validateEntry} を、シーンの型への
- * {@code switch}（{@code default} を書かない）と、入口のコースとシーンの名前の組への {@code switch} の振り分けにする。手書きのクラスが、
- * それを継いで、シーンごとのメソッドを書く（定義にシーンを足すと、手書きのクラスが、コンパイルで落ちる）。
+ * <p>ふつうは、道具が作る {@code <Usecase>Delegate} が実装し、{@link #next} を、シーンの型への {@code switch}（{@code default} を
+ * 書かない）に、{@link #validateEntry} と {@link #unauthorized} を、コースとシーンの名前の組への {@code switch} にして、手書きのクラス
+ * {@code <Usecase>Behavior} のフィールド（{@code scenes}、{@code endpoints}、{@code unauthorized}）のメソッドへ振り分ける。手書きのクラスは、
+ * 何も継がない {@code final} クラスで、口の束とアクターを受けて作る（{@code new <Usecase>Delegate(actor -> new <Usecase>Behavior(deps,
+ * actor))}）。定義にシーンを足すと、手書きのクラスが、コンパイルで落ちる。
  *
  * <p>次のシーンは、{@code Context.just(new ユースケース.コース.シーン(値))} で作る。ドメインとユースケースの名前は、生成物の定数（{@code
  * FACTORY.domain()}、{@code FACTORY.usecase()}）から、実行の id は {@link Usecase#currentId()} で読む。
@@ -48,9 +50,9 @@ public interface ScenarioDelegate<S extends Scenes, D> {
   Context<S, D> next(Context<S, D> to, Actor actor) throws Exception;
 
   /**
-   * 入口（最初の 1 歩。Robustive-ts には無い）。役目は、アクターと、外から来た、まだ確かめていない生の値を確かめて、始めのシーンを作ること
-   * （たとえば、アクターから名義を足して、始めのシーンの record を作る）。始めのシーンを作れないとき（サインインしていない、値が正しくない）は、
-   * そのことを表すゴール（または指示つきのシーン）を返す。入口の無い名前は、{@link SceneNotFound} を投げる。既定は、どの名前も {@link
+   * 入口（最初の 1 歩。Robustive-ts には無い）。役目は、外から来た、まだ確かめていない生の値の形を確かめて、始めのシーンを作ること
+   * （雛形の規約では、来た値の形のチェックだけ。アクターを見ない。名義をシーンに足さない。名義は、同じ名前のシーンの本体が、アクターから取る）。
+   * 始めのシーンを作れないとき（値の形が正しくない）は、そのことを表すゴール（または指示つきのシーン）を返す。入口の無い名前は、{@link SceneNotFound} を投げる。既定は、どの名前も {@link
    * SceneNotFound}（場所は、流れている {@link Usecase} の {@link Usecase#entryPathOf}。流れの外で呼ぶと {@link IllegalStateException}）。
    *
    * <p>振り分けは、コースとシーンの名前の組で行う（コースが違えば、同じ名前のシーンを置ける）。
@@ -59,13 +61,14 @@ public interface ScenarioDelegate<S extends Scenes, D> {
    * （返したシーンが、始めのシーンになる）。ここが失敗する（投げる、{@code null} を返す）と、権限を確かめずに、その失敗で終える。
    * 終わりのシーン（{@link Context#isTerminal()}: ゴールか、指示つき）を返すと、権限を確かめずに（{@link Authorizer}、{@link #authorize}、
    * {@link #unauthorized} を呼ばずに）、そのシーンで終える（ふつうの成功。{@link InteractResult.Success#unauthorized()} は {@code
-   * false}）。表を通らないので、ここで返すゴールは、アクターと値の理由のものだけにする（データを引いて返さない）。権限の無い相手にも走るので、
+   * false}）。表を通らないので、ここで返すゴールは、値の理由のものだけにする（アクターを見て返さない。データを引いて返さない）。権限の無い相手にも走るので、
    * 副作用を書かない。
    *
    * <p>行き先を書く所は 2 つ: ここ（始めのシーンを作れないとき）と、{@link #unauthorized}（作れたが、表か {@link #authorize} が許して
    * いないとき）。
    *
-   * @param actor 流しているアクター（権限は、まだ確かめていない）
+   * @param actor 流しているアクター（権限は、まだ確かめていない）。道具が作る {@code <Usecase>Delegate} は、手書きのクラスを、このアクター
+   *     から作る（{@code of(actor)}）ために使う
    * @param course コースの名前（外から来たまま。確かめていない）
    * @param sceneName シーンの名前（外から来たまま。確かめていない）
    * @param raw 本文の生の値

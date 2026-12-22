@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * （{@code R.ドメイン.ユースケース.コース.シーン(値)}）が返す。振る舞いを {@link #set} で渡し、{@link #interactedBy} で流す。
  *
  * <pre>{@code
- * R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(accountId)
+ * R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する()
  *     .set(delegateMap.get(usecase))
  *     .interactedBy(actor);
  * }</pre>
@@ -600,7 +600,7 @@ public final class Usecase<S extends Scenes, D> {
   }
 
   /**
-   * シーンの場所の名前（{@code ドメイン.ユースケース.コース.シーン}）。{@code Usecase} を持たない所（振る舞いの枠）から使う。
+   * シーンの場所の名前（{@code ドメイン.ユースケース.コース.シーン}）。{@code Usecase} を持たない所（道具が作る {@code <Usecase>Delegate}）から使う。
    *
    * @param domain ドメインの名前
    * @param usecase ユースケースの名前
@@ -617,7 +617,7 @@ public final class Usecase<S extends Scenes, D> {
   }
 
   /**
-   * 入口の場所の名前（{@code ドメイン.ユースケース.endpoints.コース.シーン}）。{@code Usecase} を持たない所（振る舞いの枠）から使う。
+   * 入口の場所の名前（{@code ドメイン.ユースケース.endpoints.コース.シーン}）。{@code Usecase} を持たない所（道具が作る {@code <Usecase>Delegate}）から使う。
    * コースとシーンの名前は、外から来たまま（確かめていない）。
    */
   public static String entryPathOf(String domain, String usecase, String course, String sceneName) {

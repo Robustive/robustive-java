@@ -13,7 +13,7 @@ import java.util.function.Supplier;
  *
  * <pre>{@code
  * DelegateMap delegateMap = DelegateMap.builder()
- *     .put(R.Messaging.ListConversations.FACTORY, () -> new ListConversationsBehavior(repository))   // S、D が合わないと、コンパイルが止まる
+ *     .put(R.Messaging.ListConversations.FACTORY, () -> new ListConversationsDelegate(actor -> new ListConversationsBehavior(deps, actor)))   // S、D が合わないと、コンパイルが止まる
  *     .build();
  * delegateMap.requireAll(R.FACTORIES);           // 起動のとき: 入れ忘れの確かめ
  *

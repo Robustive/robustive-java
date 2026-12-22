@@ -1,6 +1,6 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-22（手本の手書きをフィールド 3 つに、権限の行き先を nobody だけに揃え、Relay を試験の計器にした（D-51））
+最終更新: 2026-12-22（見本のサービスが、権限なしの失敗（NotAuthorized）を 403 で返すようにした）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）、D-49（指示つきのシーンからの `progress`）、D-51（手本の手書きは、フィールド 3 つ）
@@ -44,7 +44,7 @@ InteractResult<?, ResponseDirective> result = trigger(usecase.get());   // Useca
 // Success。unauthorized() == true。performedScenario は [システムは参加している会話の一覧を取得する, サインインしていない場合_システムはサインインを求める（401）]
 
 // 名義は持つが、表が許していない種別の人（ゲスト）が、同じ入口から流す。表が断り、振る舞いの unauthorized は null（行き先なし。ゴールを返すのは、だれでもない人だけ。雛形の規約の決まり 11）
-// Failure（NotAuthorized）。performedScenario は [システムは参加している会話の一覧を取得する]
+// Failure（NotAuthorized。見本のサービスは 403）。performedScenario は [システムは参加している会話の一覧を取得する]
 
 // 入口が、値の形が悪いときに返すゴールは、表を通らない（試験の見本 RelayBehavior: value が整数でなければ、値の誤りのゴールに 400）
 // Success。unauthorized() == false。performedScenario は [値が整数でない場合_システムは値の誤りを伝える（400）]
@@ -445,7 +445,7 @@ public final class ListConversationsBehavior {
 - 手で書くクラスは、ユースケースごとに 1 つ（委譲が、その名前でじかに読む）。手本では、骨組みのままのもの（各メソッドが印 `NotImplementedYet` を投げ、その前に、進む先を注釈で並べる）を、書いてあるものと並べるために、別のパッケージ（`skeleton`）に置き、そこに委譲の写し（パッケージだけが違う）も置く。生成物の `BehaviorDelegates` は、書いてあるほうの名前でじかに作るので、骨組みの表は、`DelegateMap.builder()` で直に組む。利用側の見本には、雛形の試験の骨組み（`ListConversationsBehaviorTest`。読み手を `RawValues.empty()` で作り、入口を直に呼ぶと `NotImplementedYet`）も置いた。
 - 手で書く入口（`endpoints.<シーン>(入口の値_<シーン> raw)`）は、来た値の形を確かめて、通れば、同じ名前のシーンを作って進む（雛形の規約の決まり 9）。アクターを見ない。`deps` を使わない。名義をシーンに足さない。データを引かない。副作用を書かない。骨組みの入口のメソッドには、雛形が、そのことを注釈で 1 行書く。値の形が悪いときは、そのことを表すゴール（試験の見本 `RelayBehavior` では、`value` が整数でなければ、値の誤りのゴールに 400）を返してよい。そのため、戻りの型は、シーンでなく `Context`（指示を添えられる）。
 - 名義と権限は、同じ名前のシーンの本体（`scenes.<シーン>()`）が、アクターから取り、データを引いて確かめる。見本では、本体が、アクターの名義（会員の id）で一覧を引く。
-- 行き先を書く所は 2 つ。値の形が悪いときは、入口。表が許していないときは、`unauthorized.<シーン>()`（`default` で、既定は `null`）。ゴールを返すのは、だれでもない人（サインインしていない人）が断られたときだけ。ほかの種別は `null` を返し、権限なしの失敗（`NotAuthorized`）で終える（雛形の規約の決まり 11。そのためのエラー画面のゴールを、定義に置かない）。見本は、アクターの種別が `nobody` のときだけ、サインインを求めるゴールに 401 を添えて返す（`unauthorized() == true`）。ゲストは `null`。委譲の `unauthorized(actor, course, sceneName)` が、コースと名前の組で振り分ける。行き先があるのは、入口のあるシーンだけで、ほかの名前は `null`（行き先なし）。
+- 行き先を書く所は 2 つ。値の形が悪いときは、入口。表が許していないときは、`unauthorized.<シーン>()`（`default` で、既定は `null`）。ゴールを返すのは、だれでもない人（サインインしていない人）が断られたときだけ。ほかの種別は `null` を返し、権限なしの失敗（`NotAuthorized`）で終える（雛形の規約の決まり 11。そのためのエラー画面のゴールを、定義に置かない）。見本は、アクターの種別が `nobody` のときだけ、サインインを求めるゴールに 401 を添えて返す（`unauthorized() == true`）。ゲストは `null`（見本のサービスは、権限なしの失敗を 403 で返す）。委譲の `unauthorized(actor, course, sceneName)` が、コースと名前の組で振り分ける。行き先があるのは、入口のあるシーンだけで、ほかの名前は `null`（行き先なし）。
 - 全部のユースケースに同じ処理を付けたいとき（ログなど）: 置き場に入れる作り方を、1 つずつ `ScenarioDelegateWrapper` で包む（`() -> wrap(new <Usecase>Delegate(actor -> new <Usecase>Behavior(deps, actor)))`）。生成物の `BehaviorDelegates` は包まないので、包むときは、表を `DelegateMap.builder()` で組む。
 - 試験の見本の `BehaviorDelegates` には、sample.countdown と sample.relay が載らない（試験の計器 `CountdownBehavior`、`RelayBehavior` は、振る舞いを委譲そのものとして 1 つで書いたので、雛形の形の Delegate を持たない）。そのため、それで作った表は、`requireAll(R.FACTORIES)` で、sample.countdown と sample.relay だけが足りない（試験で確かめた）。生成物の形の委譲が、手で書くクラスを、アクターごとに作り直すことは、messaging.listConversations で確かめる（`GeneratedDelegateTest`）。
 - フロントの中だけのユースケースは、`FACTORY` を作らず、一覧にも載せない（D-38）。名前で叩かれたら、空（404）。

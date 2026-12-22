@@ -12,10 +12,10 @@ import java.util.Objects;
  *       UsecaseFactory.of("messaging", "listConversations", ListConversationsAuthorizer::canAuthorize);
  *
  *   sealed interface Basics extends ListConversations, Scenes.Basic {
- *     record システムは参加している会話の一覧を取得する(AccountId accountId) implements Basics {}
+ *     record システムは参加している会話の一覧を取得する() implements Basics {}
  *
- *     static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(AccountId accountId) {
- *       return FACTORY.create(new システムは参加している会話の一覧を取得する(accountId));
+ *     static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
+ *       return FACTORY.create(new システムは参加している会話の一覧を取得する());
  *     }
  *   }
  * }

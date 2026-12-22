@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-22（手本を、フィールド 3 つの形に揃えた。D-51）
+最終更新: 2026-12-22（権限なしの失敗を 403 に、本体の javadoc の古い例を直した、見本の README を書いた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -62,7 +62,8 @@
   - 2026-12-21: 先方の決定（入口の責務は、来た値の形のチェックだけ。文書の 20 節）に、`[~]` 手本を合わせた（`49af740`。本体は直していない。文書の 21 節）。メインが流し直して、根 225 件、見本 22 件、失敗 0、飛ばし 0。SPEC の D-27 に追記した（シグネチャは変えない）。残り: 本体の javadoc の古い例（`ScenarioDelegate`、`ScenarioDelegateWrapper`、`DelegateMap`、`Usecase`、`UsecaseFactory`、`package-info`。前の形の振る舞いと、名義つきのシーン）を直す。
   - 2026-12-22: ユーザーの決定で、利用側の見本を、層のパッケージに分ける（`domain`、`dependencies`、`implementation`、`presentation`。SPEC D-50）。先方への頼み（Application 層の名前を `implementation` に）は、文書の 23 節。`[~]` 実装した（`feature/restructure` の `6dca261`。本体は直していない。`ConversationQuery` を `domain.repositories` に出し、実装 `InMemoryConversationQuery` を `dependencies` に置いた。層の向きの試験 `LayerRulesTest` を足した）。メインが流し直して、根 225 件、見本 25 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（層の規則 3 つ。メインは、流し直していない）。先方へは、ユーザーが知らせた（2026-12-22）。残り: 先方が名前を変えたら、実物と見比べる。
   - 2026-12-22: **ユーザーの指示で、組み直しの版（`feature/restructure`。`feature/authorization` を含む）を、手元の `main` に入れた**（merge `ab3871a`）。上の「`main` には、まだ入れていない」「試作が確かめてから」は、ここで置き換わった。メインが `main` で流して、根 225 件、見本 25 件、失敗 0、飛ばし 0。試作での組み立ての確かめは、まだ。リモート（公開、空）には、push していない。robustive-harness-ts が読んでいる jar（`../robustive-java-restructure/build/libs/`）は、触っていない。
-  - 2026-12-22: ユーザーの前提（シーンの名前は、シナリオの全体で 1 つ。SPEC D-51）と、先方の今の形（文書の 24 節）に、`[~]` 手本 2 つを合わせた（`main`。本体は直していない）。手書きのフィールドは `endpoints`、`unauthorized`、`scenes`。ゴール（401）を返すのは nobody だけ、ゲストは `NotAuthorized` の失敗。`Relay` は、`ScenarioDelegate` を直に実装する計器にした（D-37 の試験は残した）。メインが流し直して、根 226 件、見本 25 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（見本の側で 3 通り。根の見本の側では、していない）。**残り（ユーザーに確かめる）: `NotAuthorized` の HTTP の番号（見本と javadoc は 401、先方の規約は 403）。**
+  - 2026-12-22: ユーザーの前提（シーンの名前は、シナリオの全体で 1 つ。SPEC D-51）と、先方の今の形（文書の 24 節）に、`[~]` 手本 2 つを合わせた（`main`。本体は直していない）。手書きのフィールドは `endpoints`、`unauthorized`、`scenes`。ゴール（401）を返すのは nobody だけ、ゲストは `NotAuthorized` の失敗。`Relay` は、`ScenarioDelegate` を直に実装する計器にした（D-37 の試験は残した）。メインが流し直して、根 226 件、見本 25 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（見本の側で 3 通り。根の見本の側では、していない）。残っていた問い（`NotAuthorized` の HTTP の番号（見本と javadoc は 401、先方の規約は 403））は、ユーザーが 403 と決めた。
+  - 2026-12-22: `[~]` `NotAuthorized` の番号を 403 に直した（見本の `Service` と、本体の `FailureReason` の javadoc の表。SPEC D-51 の追記）。`[~]` 本体の javadoc の古い例を、今の形に直した（注釈の行だけ。コードの行の差分は 0 と、メインが確かめた）。`[~]` 見本の README（`examples/consumer/README.md`。層、アクター 3 種類（`Guest` の意味）、権限の行き先、`run` の番号）を書いた。メインが流し直して、根 226 件、見本 25 件、失敗 0、飛ばし 0。`run` の番号は 200、500、401、403、404（メインが流した）。壊して確かめたのは、サブエージェント（`Service` を 401 に戻すと 1 件落ちる）。先方の読む jar（`../robustive-java-restructure/build/libs/`）は、置き換えていない。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 

@@ -27,7 +27,7 @@
  *   return usecase.set(delegateMap.get(usecase)).interactedBy(actor);
  * }
  *
- * trigger(R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する(accountId));
+ * trigger(R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する());
  * }</pre>
  *
  * <p>流す設定（振る舞いを呼ぶ回数の上限）は、{@link io.github.robustive.Robustive}（static）。実行の id は、振る舞いの中で {@link

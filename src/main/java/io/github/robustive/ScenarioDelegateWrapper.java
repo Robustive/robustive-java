@@ -33,7 +33,7 @@ import java.util.Objects;
  *
  * // 振る舞いの置き場に入れるときに、ユースケースごとに包む
  * DelegateMap delegateMap = DelegateMap.builder()
- *     .put(R.Messaging.ListConversations.FACTORY, () -> wrap(new ListConversationsBehavior(deps)))
+ *     .put(R.Messaging.ListConversations.FACTORY, () -> wrap(new ListConversationsDelegate(actor -> new ListConversationsBehavior(deps, actor))))
  *     .build();
  * }</pre>
  *

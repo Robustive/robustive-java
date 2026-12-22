@@ -199,6 +199,8 @@ class ConsumerScenarioTest {
     var response = handle(writtenMap(), new SampleActor.Guest(guest), "listConversations");
 
     // 権限の行き先がゴールを返すのは、だれでもない人だけ（規約の決まり 11）。ゲストには、行き先が無い
+    // 名義は持つが、表が許していない。サインインを求める 401 ではなく、権限なしの 403
+    assertThat(response.status()).isEqualTo(403);
     var failure = (InteractResult.Failure<?, ResponseDirective>) response.result();
     assertThat(failure.reason()).isInstanceOf(FailureReason.NotAuthorized.class);
     // 入口は、権限の確かめより先に呼ばれ、来た値の形だけを見て、始めようとしたシーンを作る。並びは、そのシーンだけ

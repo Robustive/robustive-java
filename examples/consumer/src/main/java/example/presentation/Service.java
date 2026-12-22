@@ -41,7 +41,7 @@ public final class Service {
                     : 200;
             case InteractResult.Failure<?, ResponseDirective> failure ->
                 switch (failure.reason()) {
-                  case FailureReason.NotAuthorized r -> 401;
+                  case FailureReason.NotAuthorized r -> 403;
                   case FailureReason.NoSuchScene r -> 404;
                   case FailureReason.NotRunHere r -> 500;
                   case FailureReason.NotImplementedYet r -> 500;

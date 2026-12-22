@@ -10,7 +10,7 @@ import java.util.Objects;
  * <table>
  *   <caption>失敗の種類</caption>
  *   <tr><th>種類</th><th>Robustive-ts と、利用側の TypeScript の側</th><th>Usecase API</th></tr>
- *   <tr><td>{@link NotAuthorized}</td><td>Robustive-ts の {@code ActorNotAuthorizedToInteractIn}（reject）</td><td>401</td></tr>
+ *   <tr><td>{@link NotAuthorized}</td><td>Robustive-ts の {@code ActorNotAuthorizedToInteractIn}（reject）</td><td>403</td></tr>
  *   <tr><td>{@link NoSuchScene}</td><td>利用側の、シーンが見つからない、という系の誤り</td><td>404</td></tr>
  *   <tr><td>{@link NotRunHere}</td><td>利用側の、この実行環境で動かしてはいけないシーン、という系の誤り</td><td>500</td></tr>
  *   <tr><td>{@link NotImplementedYet}</td><td>雛形の印（{@code NotImplementedYet: <場所>}。robustive-harness-ts の {@code scaffold} が、骨組みに書く）</td><td>500</td></tr>

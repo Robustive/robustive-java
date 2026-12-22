@@ -112,7 +112,7 @@ public final class Main {
             + " から流す。入口は来た値の形だけを見て、始めのシーンを作る。表が断り、振る舞いの unauthorized が、アクター（だれでもない人）を見て返したサインインを求めるゴール（401）で終える");
     print(fromEntry(new Service(written(), new SampleActor.Nobody())));
     System.out.println(
-        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。表が断り、振る舞いの unauthorized は null（行き先なし）を返し、権限なしの失敗（NotAuthorized）で終える");
+        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。表が断り、振る舞いの unauthorized は null（行き先なし）を返し、権限なしの失敗（NotAuthorized。403）で終える");
     print(fromEntry(new Service(written(), new SampleActor.Guest(new AccountId("account-2")))));
 
     System.out.println("[見つからない] 外から来た名前が、一覧に無い");
