@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-22（D-51: シーンの名前は、シナリオの全体で 1 つ。手本の手書きは、フィールド 3 つ）
+最終更新: 2026-12-22（D-51 に追記: 権限なしの失敗 `NotAuthorized` の HTTP の番号は、403）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -769,7 +769,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   - ロバストネス図の上で、同じ名前のシーンは、basics／alternatives を問わず、同じ処理を行う。シナリオの全体で、1 つしか置けない（alternatives のシーンが、basics のシーンへつながることもある）。
   - 処理が違うなら、名前を書き分ける（「バックエンドはデータを保存する」を、売上と仕入れで共通にはできない。「バックエンドは売上データを保存する」「バックエンドは仕入れデータを保存する」と書く）。
   - そのため、手書きの `<Usecase>Behavior` は、コースごとのフィールド（`basics`、`alternatives`）を持たない。フィールドは `endpoints`（`new Endpoints() {…}`）、`unauthorized`（`new Unauthorized() {…}`）、`scenes`（`new Scenes() {…}`）の 3 つ。シーンを作る式は、コースつきのまま（`new <Usecase>.Basics.<シーン>(…)`）。
-- こちらで合わせること: 利用側の見本と、試験の見本の、手書きと `<Usecase>Delegate` に当たる所を、この形に揃える。権限の行き先は、先方の規約の決まり 11 に合わせる（ゴール（401）を返すのは nobody だけ。ほかのアクターは、`unauthorized` が null を返し、権限なしの失敗 `FailureReason.NotAuthorized` で終わる。先方の規約は、HTTP なら 403。**見本の `Service` と、本体の `FailureReason` の javadoc の表は、今 `NotAuthorized` を 401 としている。403 に直すかは、未決**）。
+- こちらで合わせること: 利用側の見本と、試験の見本の、手書きと `<Usecase>Delegate` に当たる所を、この形に揃える。権限の行き先は、先方の規約の決まり 11 に合わせる（ゴール（401）を返すのは nobody だけ。ほかのアクターは、`unauthorized` が null を返し、権限なしの失敗 `FailureReason.NotAuthorized` で終わる。先方の規約は、HTTP なら 403。**ユーザーの決定（2026-12-22）: `NotAuthorized` の HTTP の番号は、403。** 見本の `Service` と、本体の `FailureReason` の javadoc の表を、401 から 403 に直す（試作から受け継いだ対応を、変える。番号を決めるのは利用側で、ライブラリの動きは変わらない）。見本の種別 `guest` は、「名義は持つが、表が許していない種別」の例。名前は、そのまま（説明を、見本の README に書く））。
 - ライブラリの本体は、変えない。`validateEntry`、`authorize`、`Authorizer#canAuthorize` の、コースの引数も、そのまま（雛形との約束）。同じ名前のシーンを、コースで引き分ける動き（D-37）と、その試験は、残す。試験の見本 `Relay` は、雛形の形では書けなくなるので、`ScenarioDelegate` を直に実装する手書き（試験の計器）にする。
 - 理由: ユーザーの決定（前提の共有）。
 - 却下した案: なし（前提）。
