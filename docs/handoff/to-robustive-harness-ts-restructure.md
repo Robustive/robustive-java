@@ -466,7 +466,7 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 
 - **ライブラリのシグネチャは、変えない。** `validateEntry(actor, course, sceneName, raw)`、`authorize(actor, domain, usecase, course, sceneName)`、`unauthorized(actor, course, sceneName)`、`Authorizer#canAuthorize(actor, course, sceneName)`、`usecaseFrom(domain, usecase, course, sceneName, raw)` は、コースを受けたまま。
 - **頼み**: 雛形の作る `<Usecase>Delegate` の、`validateEntry` と `unauthorized` の中の switch を、`switch (course + "/" + sceneName) { case "basics/<シーン>" -> … }` から、`switch (sceneName) { case "<シーン>" -> … }` に変えてほしい。理由: シーンの名前は、シナリオの全体で 1 つ（そちらの決定 042）なので、振る舞いを探すのは、名前だけで足りる。
-- 権限の表（`<Usecase>Authorizer`）の switch は、こちらの手本では、今のまま（コースと名前の組）にしている。そちらで、どうするかを決めたら、知らせてほしい。
+- 権限の表（`<Usecase>Authorizer`）の switch は、今のまま（コースと名前の組）。ユーザーの決定（2026-12-22）。変える頼みは、無い。
 - こちらの手本（`examples/consumer` と、試験の見本）は、先に、この形に組み替える（`main`）。そちらが変えるまで、switch の形だけ、手本と実物が違う。
 - 合わせて知らせ: 権限なしの失敗 `FailureReason.NotAuthorized` の HTTP の番号を、こちらの見本の `Service` と、本体の javadoc の表で、401 から 403 に直した（そちらの規約の決まり 11 と同じ）。本体の javadoc の古い例も直した（注釈だけ。型とシグネチャは同じ）。**組み直しの版は、`main` に入った。新しい jar は `main` の作業ツリー（`robustive-java/build/libs/`）の側**（`../robustive-java-restructure/build/libs/` のものは、置き換えていない。本体のコードは同じで、javadoc だけが古い）。
-
+- 2026-12-22: この節を、ユーザーの承認を得て、セッションの間の知らせで先方に送った（先方の受け箱に届いた、まで。読まれたかは、確かめていない）。
