@@ -479,4 +479,4 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 - 当たるのは 2 か所: `<Usecase>Delegate` の `validateEntry` と `unauthorized` の中の switch、権限の表（`<Usecase>Authorizer#canAuthorize`）の switch。
 - ライブラリのシグネチャは、変えない（25 節と同じ）。動きも、今の実物（斜線）と同じ（コースだけ違う入口は、無いシーン）。
 - こちらの手本は、先に、この形に組み替える（`main`）。
-
+- 2026-12-22: 先方の返事（セッションの間の知らせ）。この頼みは、先方のユーザーの同じ決定で、もう入った（先方の手元の `main` の `2c93e45`。push は、まだ）。変えたのは、`<Usecase>Delegate` の `validateEntry` と `unauthorized`、権限の表の、3 つの switch。動きは前と同じ。25 節の「名前だけに」は、直し始めていなかった。先方の見本の Java は、`../robustive-java-restructure` の jar でコンパイルし、試験 11 件が通った、とのこと（先方が流した）。jar の切り替えは、先方がユーザーに伺ってから。こちらは、実物に点の形の switch があることを、読んで確かめた。
