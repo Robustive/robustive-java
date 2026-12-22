@@ -4,7 +4,7 @@
 
 - 宛先: robustive-java-poc（試作。このライブラリを、composite build で読んでいる側）
 - 出どころ: robustive-java。SPEC の D-27〜D-52（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
-- **版の場所: `main` に入った**（2026-12-22。ユーザーの指示。手元では `../robustive-java`。**push も公開もしていない**）。**試作が composite build で `main` の作業ツリーを読んでいるなら、次にビルドしたとき、今の試作のコードは、コンパイルできなくなる。** 前の形（組み直しの前）は、コミット `5e19108`
+- **版の場所: `main` に入った**（2026-12-22。ユーザーの指示。手元では `../robustive-java`。**push も公開もしていない**）。**試作が composite build で `main` の作業ツリーを読んでいるなら、次にビルドしたとき、今の試作のコードは、コンパイルできなくなる。** 前の形（組み直しの前）は、コミット `5e19108`。その形の作業ツリーを、`../robustive-java-before-restructure` に置いた（試作の `java/settings.gradle.kts` は、性質 `robustiveJavaDir` で、読む先を変えられる。こちらは、設定を読んだだけで、試していない）。**2026-12-22: この文書の要点を、ユーザーの指示で、セッションの間の知らせで試作に送った**（受け箱に届いた、まで）
 - 正: `docs/SPEC.md`。型と流れは、`docs/specifications/robustive-flow.md`。形の手本は、`examples/consumer/`（説明は、その `README.md`。層のパッケージ `domain`／`dependencies`／`implementation`／`presentation` に分けてある。D-50）
 - 雛形（robustive-harness-ts）の Java の層は、この形に合っている（先方の `main` の `096b2a9`。手元では `../robustive-d`。先方は push 済み、と聞いた）。試作で、雛形を作り直して、組み立てて確かめてほしい（3 節）。始める時期は、ユーザーの指示で。先に読んで、困る所があれば、教えてほしい（4 節）
 - 雛形の作るものの手本は、先方の `examples/app-java/java`、説明は、先方の `docs/specifications/scaffold-java.md` の 6 節

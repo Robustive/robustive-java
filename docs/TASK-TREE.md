@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-22（手本の `Delegate` の switch を、シーンの名前だけにした。D-52）
+最終更新: 2026-12-22（試作に、組み直しの版を知らせた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -65,6 +65,7 @@
   - 2026-12-22: ユーザーの前提（シーンの名前は、シナリオの全体で 1 つ。SPEC D-51）と、先方の今の形（文書の 24 節）に、`[~]` 手本 2 つを合わせた（`main`。本体は直していない）。手書きのフィールドは `endpoints`、`unauthorized`、`scenes`。ゴール（401）を返すのは nobody だけ、ゲストは `NotAuthorized` の失敗。`Relay` は、`ScenarioDelegate` を直に実装する計器にした（D-37 の試験は残した）。メインが流し直して、根 226 件、見本 25 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（見本の側で 3 通り。根の見本の側では、していない）。残っていた問い（`NotAuthorized` の HTTP の番号（見本と javadoc は 401、先方の規約は 403））は、ユーザーが 403 と決めた。
   - 2026-12-22: `[~]` `NotAuthorized` の番号を 403 に直した（見本の `Service` と、本体の `FailureReason` の javadoc の表。SPEC D-51 の追記）。`[~]` 本体の javadoc の古い例を、今の形に直した（注釈の行だけ。コードの行の差分は 0 と、メインが確かめた）。`[~]` 見本の README（`examples/consumer/README.md`。層、アクター 3 種類（`Guest` の意味）、権限の行き先、`run` の番号）を書いた。メインが流し直して、根 226 件、見本 25 件、失敗 0、飛ばし 0。`run` の番号は 200、500、401、403、404（メインが流した）。壊して確かめたのは、サブエージェント（`Service` を 401 に戻すと 1 件落ちる）。先方の読む jar（`../robustive-java-restructure/build/libs/`）は、置き換えていない。
   - 2026-12-22: ユーザーの決定（SPEC D-52: コースの引数は残す。`<Usecase>Delegate` が振る舞いを探すのは、シーンの名前だけ）。`[~]` 手本の `ListConversationsDelegate` 4 つの switch を直した（本体と、権限の表の switch は、そのまま）。メインが流し直して、根 226 件、見本 26 件、失敗 0、飛ばし 0。コースだけ違う入口は、`NoSuchScene` から、`NotAuthorized`（権限の表が断る）に変わった（根の試験 3 件の期待を直した）。壊して確かめたのは、サブエージェント（骨組みの `Delegate` と、根の見本の `unauthorized` の case の名前は、どの試験でも守られていない、との報告）。権限の表の switch は、今のまま、とユーザーが決めた。先方への頼み（文書の 25 節）は、ユーザーの承認を得て、送った。
+  - 2026-12-22: ユーザーの指示で、試作（robustive-java-poc）に知らせた（まとめ `docs/handoff/to-robustive-java-poc-restructure.md` を今の形に直してから。受け箱に届いた、まで）。試作は `../../robustive-java`（`main`）を composite build で読んでいるので、次のビルドでコンパイルできなくなる。前の形（`5e19108`）の作業ツリーを `../robustive-java-before-restructure` に置き、読む先の変え方を伝えた（試していない）。待ち: 試作の返事（先に訊いた 5 点）と、組み立ての確かめ。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
