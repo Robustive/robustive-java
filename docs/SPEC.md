@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-22（D-51 に追記: 権限なしの失敗 `NotAuthorized` の HTTP の番号は、403）
+最終更新: 2026-12-22（D-52: コースの引数は残す。`<Usecase>Delegate` が振る舞いを探すのは、シーンの名前だけ）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -776,6 +776,19 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: D-37 の動きは、雛形の作るコードからは、使われない。ライブラリに、使われない動きと、コースの引数が残る（外すかは、別に決める）。
 - **測っていないもの**: 雛形が出したものそのものを、こちらでコンパイルして流すこと（先方の実物を、読んだだけ）。
 - 覆す条件: ライブラリから、コースで引き分ける動きを外すと決めたとき（シグネチャが変わるので、ユーザーに確かめる）。
+
+### D-52: コースの引数は、残す。`<Usecase>Delegate` が振る舞いを探すときは、シーンの名前だけで引く
+
+- 日付: 2026-12-22
+- 決定:
+  - ライブラリの公開のシグネチャは、変えない。`ScenarioDelegate#validateEntry(actor, course, sceneName, raw)`、`authorize(actor, domain, usecase, course, sceneName)`、`unauthorized(actor, course, sceneName)`、`Authorizer#canAuthorize(actor, course, sceneName)`、`UsecaseFactoryMap#usecaseFrom(domain, usecase, course, sceneName, raw)` は、コースを受けたまま（シーンを選ぶときは、コースがあるほうがよい）。
+  - 雛形の作る `<Usecase>Delegate` が、手書きの振る舞い（`endpoints.<シーン>`、`unauthorized.<シーン>`）を探す switch は、**シーンの名前だけ**で引く（`switch (sceneName) { case "<シーン>" -> … }`。前は `switch (course + "/" + sceneName)`）。D-51 で、名前がシナリオの全体で 1 つになったので、名前だけで決まる。
+  - こちらの手本（利用側の見本と、試験の見本の `ListConversations…Delegate`、骨組み）を、この形に揃える。権限の表（`<Usecase>Authorizer`）の switch は、今のまま（コースと名前の組）。振る舞いを探す所ではないので。
+- 理由: ユーザーの決定。
+- 却下した案: コースの引数を、ライブラリから外す（雛形、権限の表、試作、先方の道具を、全部直すことになる。Robustive-ts の `usecaseFrom` は、コースを含む 4 つの名前で引く）。
+- 代償: `<Usecase>Delegate` の `validateEntry`／`unauthorized` は、受けたコースを見ない。コースが違っていても、名前が合えば、そのシーンの振る舞いが呼ばれる（名前は 1 つなので、取り違えにはならない）。雛形の実物は、今、コースと名前の組で引いている（頼みは `docs/handoff/to-robustive-harness-ts-restructure.md` の 25 節）。
+- **測っていないもの**: 雛形が、この形で出したものを、こちらでコンパイルすること。
+- 覆す条件: 外から来たコースの取り違えを、`<Usecase>Delegate` で断りたくなったとき。
 
 ## 5. 未決事項
 
