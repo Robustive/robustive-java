@@ -1,0 +1,67 @@
+package io.github.robustive.sample.skeleton;
+
+import io.github.robustive.Actor;
+import io.github.robustive.Context;
+import io.github.robustive.NotImplementedYet;
+import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
+import io.github.robustive.sample.ResponseDirective;
+import io.github.robustive.sample.skeleton.ListConversationsDelegate.Basics;
+import io.github.robustive.sample.skeleton.ListConversationsDelegate.Endpoints;
+import io.github.robustive.sample.skeleton.ListConversationsDelegate.Endpoints.Basics.入口の値_システムは参加している会話の一覧を取得する;
+import io.github.robustive.sample.skeleton.ListConversationsDelegate.Unauthorized;
+
+/**
+ * 会話の一覧を見る（messaging.listConversations）の、バックエンドの振る舞い（手で書く所。骨組みから書き始める）。
+ * 口の束とアクターを受けて作る。欄（{@code endpoints}、{@code unauthorized}、{@code basics}、{@code alternatives}）の中に、
+ * シーンの処理を書く。
+ *
+ * <p>注意: 欄の初期化は、コンストラクタの本体より先に走る。{@code deps} と {@code actor} は、メソッドの中で使う
+ * （欄の初期化の式の中で、じかに読むと null）。
+ */
+public final class ListConversationsBehavior {
+
+  /** この振る舞いが使う口 */
+  public record Deps() {}
+
+  private final Deps deps;
+  private final Actor actor;
+
+  public ListConversationsBehavior(Deps deps, Actor actor) {
+    this.deps = deps;
+    this.actor = actor;
+  }
+
+  public final Endpoints endpoints =
+      new Endpoints(
+          new Endpoints.Basics() {
+            @Override
+            public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(
+                入口の値_システムは参加している会話の一覧を取得する raw) {
+              // 入口は、来た値の形のチェックだけ（アクターも deps も使わない。規約の決まり 9）
+              // 次のシーン:
+              //   return just(new ListConversations.Basics.システムは参加している会話の一覧を取得する(…));
+              throw new NotImplementedYet(
+                  "messaging.listConversations.endpoints.basics.システムは参加している会話の一覧を取得する");
+            }
+          });
+
+  // 権限で断られたときの行き先（書くときは、メソッドを上書きして、ゴールを返す。書かなければ、行き先なし）:
+  //   @Override
+  //   public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
+  //     // 行き先のゴール（どれか）:
+  //     return just(new ListConversations.Goals.システムは会話の一覧を表示する(…));
+  //     return just(new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する());
+  //   }
+  public final Unauthorized unauthorized = new Unauthorized(new Unauthorized.Basics() {});
+
+  public final Basics basics =
+      new Basics() {
+        @Override
+        public Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
+          // 次のシーン（条件を書いて、どれかへ進む）:
+          //   return just(new ListConversations.Goals.システムは会話の一覧を表示する(…));
+          //   return just(new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する());
+          throw new NotImplementedYet("messaging.listConversations.basics.システムは参加している会話の一覧を取得する");
+        }
+      };
+}

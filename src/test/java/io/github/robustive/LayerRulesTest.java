@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 層の守り（CLAUDE.md の「本体（src/main）は、JDK だけを読む」）。実行の仕組みは、JDK だけを読む。JDK の中でも、DB と HTTP の型を読まない。
- * 非同期の型は、{@link Usecase#interactedByAsync} の返り値だけに使う（振る舞いの側、{@link Scenario} と {@link ScenarioDelegate}
- * は、止めて待つ形。非同期の型に染まらないように）。モジュールの依存（build.gradle.kts）が守る分も、ここで重ねて確かめる。
+ * 非同期の型は、{@link Usecase#interactedByAsync} の返り値だけに使う（振る舞いの側、{@link ScenarioDelegate} は、
+ * 止めて待つ形。非同期の型に染まらないように）。モジュールの依存（build.gradle.kts）が守る分も、ここで重ねて確かめる。
  */
 class LayerRulesTest {
 
@@ -89,7 +89,7 @@ class LayerRulesTest {
         .orShould()
         .dependOnClassesThat()
         .haveFullyQualifiedName("java.util.concurrent.Flow")
-        .because("振る舞いの側（Scenario、ScenarioDelegate）は、止めて待つ形で書く。非同期の型は、Usecase#interactedByAsync だけ")
+        .because("振る舞いの側（ScenarioDelegate）は、止めて待つ形で書く。非同期の型は、Usecase#interactedByAsync だけ")
         .check(MAIN);
   }
 

@@ -1,4 +1,4 @@
-// 利用側の見本。雛形の形のコード（シーンの型、振る舞いの抽象クラス、手書きの振る舞い、骨組み）を、別のパッケージ（example）で書き、
+// 利用側の見本。雛形の形のコード（シーンの型、始めてよいかを確かめる関数、振る舞いをつなぐクラス、振る舞いの表、手書きの振る舞い、骨組み）を、別のパッケージ（example）で書き、
 // シナリオを流す。`./gradlew -p examples/consumer run` で、流れを標準出力に出す。
 
 plugins {
@@ -11,7 +11,7 @@ java {
   toolchain { languageVersion = JavaLanguageVersion.of(libs.versions.java.get().toInt()) }
 }
 
-application { mainClass = "example.Main" }
+application { mainClass = "example.presentation.Main" }
 
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 
@@ -26,6 +26,7 @@ dependencies {
 
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.assertj.core)
+  testImplementation(libs.archunit)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 

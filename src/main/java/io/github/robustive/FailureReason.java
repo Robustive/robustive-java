@@ -22,7 +22,11 @@ import java.util.Objects;
  */
 public sealed interface FailureReason {
 
-  /** アクターが、このユースケースを始められない。振る舞いは、1 つも呼んでいない */
+  /**
+   * アクターが、このユースケースを、このシーンから始められない（{@link Authorizer} か、委譲の {@link ScenarioDelegate#authorize} が断り、
+   * {@link ScenarioDelegate#unauthorized} が goal を返さなかった）。{@link ScenarioDelegate#next} は、1 つも呼んでいない（入口から始めたときは、
+   * {@link ScenarioDelegate#validateEntry} は呼んだ）
+   */
   record NotAuthorized() implements FailureReason {}
 
   /**

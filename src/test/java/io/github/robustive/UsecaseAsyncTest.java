@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.robustive.sample.AccountId;
 import io.github.robustive.sample.ConversationSummary;
-import io.github.robustive.sample.Countdown;
 import io.github.robustive.sample.CountdownBehavior;
+import io.github.robustive.sample.CountdownUsecase.Countdown;
 import io.github.robustive.sample.ListConversationsBehavior;
-import io.github.robustive.sample.ListConversationsSkeleton;
-import io.github.robustive.sample.R;
+import io.github.robustive.sample.ListConversationsDelegate;
+import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
 import java.util.List;
@@ -28,14 +28,12 @@ class UsecaseAsyncTest {
       List.of(new ConversationSummary("conversation-1", "はじめての会話"));
   private static final long WAIT_SECONDS = 10;
 
-  private final R R = new R();
   private final SampleActor.SignedIn actor = new SampleActor.SignedIn(ME);
 
-  /** 時刻と、かかった時間のほかは、同じ */
+  /** 時刻と、かかった時間と、id のほかは、同じ */
   private static void assertSameOutcome(
       InteractResult<?, ?> actual, InteractResult<?, ?> expected) {
     assertThat(actual.getClass()).isEqualTo(expected.getClass());
-    assertThat(actual.id()).isEqualTo(expected.id());
     assertThat(actual.domain()).isEqualTo(expected.domain());
     assertThat(actual.usecase()).isEqualTo(expected.usecase());
     assertThat(actual.actor()).isSameAs(expected.actor());
@@ -46,34 +44,30 @@ class UsecaseAsyncTest {
     }
   }
 
+  private static Usecase<ListConversations, ResponseDirective> listing(
+      ScenarioDelegate<ListConversations, ResponseDirective> delegate) {
+    return ListConversations.Basics.システムは参加している会話の一覧を取得する().set(delegate);
+  }
+
   @Test
   void 成功の結果は_同期のときと同じ() throws Exception {
-    var usecase =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE)));
+    var behavior =
+        new ListConversationsDelegate(who ->
+            new ListConversationsBehavior(new ListConversationsBehavior.Deps(a -> MINE), who));
 
-    var expected = usecase.interactedBy(actor);
+    var expected = listing(behavior).interactedBy(actor);
+    var usecase = listing(behavior);
     var actual = usecase.interactedByAsync(actor).get(WAIT_SECONDS, TimeUnit.SECONDS);
 
     assertThat(actual).isInstanceOf(InteractResult.Success.class);
-    assertThat(actual).isNotSameAs(expected);
+    assertThat(actual.id()).isEqualTo(usecase.id());
     assertSameOutcome(actual, expected);
   }
 
   @Test
   void 失敗の結果も_投げずに_同期のときと同じ() throws Exception {
-    var usecase =
-        R.messaging
-            .listConversations
-            .basics
-            .システムは参加している会話の一覧を取得する(ME)
-            .set(new ListConversationsSkeleton());
-
-    var expected = usecase.interactedBy(actor);
-    var future = usecase.interactedByAsync(actor);
+    var expected = listing(skeleton()).interactedBy(actor);
+    var future = listing(skeleton()).interactedByAsync(actor);
     var actual = future.get(WAIT_SECONDS, TimeUnit.SECONDS);
 
     assertThat(future.isCompletedExceptionally()).isFalse();
@@ -90,14 +84,11 @@ class UsecaseAsyncTest {
     var behavior = new CountdownBehavior();
 
     var result =
-        R.sample
-            .countdown
-            .basics
-            .システムは数を減らす(1)
-            .set((to, actor, scenario) -> {
+        Countdown.Basics.システムは数を減らす(1)
+            .set((to, actor) -> {
               ran.set(Thread.currentThread());
               virtual.set(Thread.currentThread().isVirtual());
-              return behavior.next(to, actor, scenario);
+              return behavior.next(to, actor);
             })
             .interactedByAsync(actor)
             .get(WAIT_SECONDS, TimeUnit.SECONDS);
@@ -112,15 +103,12 @@ class UsecaseAsyncTest {
     var release = new CountDownLatch(1);
     var entered = new CountDownLatch(1);
     var usecase =
-        R.sample
-            .countdown
-            .basics
-            .システムは数を減らす(0)
-            .set((to, actor, scenario) -> {
+        Countdown.Basics.システムは数を減らす(0)
+            .set((to, actor) -> {
               entered.countDown();
               // その場で流れていると、ここで待ち切って（時間切れで）進む
               release.await(2, TimeUnit.SECONDS);
-              return scenario.just(new Countdown.システムは数え終わったことを伝える());
+              return Context.just(new Countdown.Goals.システムは数え終わったことを伝える());
             });
 
     var future = usecase.interactedByAsync(actor);
@@ -144,17 +132,12 @@ class UsecaseAsyncTest {
     var boom = new Boom();
     var completes = new AtomicInteger();
     var future =
-        R.sample
-            .countdown
-            .basics
-            .システムは数を減らす(1)
+        Countdown.Basics.システムは数を減らす(1)
             .set(
                 new ScenarioDelegate<Countdown, ResponseDirective>() {
                   @Override
                   public Context<Countdown, ResponseDirective> next(
-                      Context<Countdown, ResponseDirective> to,
-                      Actor actor,
-                      Scenario<Countdown, ResponseDirective> scenario) {
+                      Context<Countdown, ResponseDirective> to, Actor actor) {
                     throw boom;
                   }
 
@@ -177,18 +160,13 @@ class UsecaseAsyncTest {
   void completeが投げると_その例外で完了する() {
     var thrown = new IllegalStateException("ログに書けない");
     var future =
-        R.sample
-            .countdown
-            .basics
-            .システムは数を減らす(0)
+        Countdown.Basics.システムは数を減らす(0)
             .set(
                 new ScenarioDelegate<Countdown, ResponseDirective>() {
                   @Override
                   public Context<Countdown, ResponseDirective> next(
-                      Context<Countdown, ResponseDirective> to,
-                      Actor actor,
-                      Scenario<Countdown, ResponseDirective> scenario) {
-                    return scenario.just(new Countdown.システムは数え終わったことを伝える());
+                      Context<Countdown, ResponseDirective> to, Actor actor) {
+                    return Context.just(new Countdown.Goals.システムは数え終わったことを伝える());
                   }
 
                   @Override
@@ -202,5 +180,12 @@ class UsecaseAsyncTest {
         .isInstanceOf(ExecutionException.class)
         .cause()
         .isSameAs(thrown);
+  }
+
+  /** 骨組みのまま（道具が作った形の、まだ書いていない振る舞い） */
+  private static io.github.robustive.sample.skeleton.ListConversationsDelegate skeleton() {
+    return new io.github.robustive.sample.skeleton.ListConversationsDelegate(who ->
+        new io.github.robustive.sample.skeleton.ListConversationsBehavior(
+            new io.github.robustive.sample.skeleton.ListConversationsBehavior.Deps(), who));
   }
 }

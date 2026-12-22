@@ -3,10 +3,10 @@ package io.github.robustive.sample;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.RawValues;
-import io.github.robustive.Scenario;
 import io.github.robustive.ScenarioDelegate;
 import io.github.robustive.SceneNotFound;
 import io.github.robustive.Usecase;
+import io.github.robustive.sample.CountdownUsecase.Countdown;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -24,38 +24,38 @@ public final class CountdownBehavior implements ScenarioDelegate<Countdown, Resp
 
   @Override
   public Context<Countdown, ResponseDirective> next(
-      Context<Countdown, ResponseDirective> to,
-      Actor actor,
-      Scenario<Countdown, ResponseDirective> scenario) {
+      Context<Countdown, ResponseDirective> to, Actor actor) {
     calls.incrementAndGet();
     return switch (to.scene()) {
-      case Countdown.システムは数を減らす(long count) when count == 0 ->
-          scenario.just(new Countdown.システムは数え終わったことを伝える());
-      case Countdown.システムは数を減らす(long count) when count == 13 ->
-          scenario.withDirective(
-              new Countdown.不吉な数の場合_システムは数えるのをやめる(count), new ResponseDirective.responseWith(409));
-      case Countdown.システムは数を減らす(long count) -> scenario.just(new Countdown.システムは数を減らす(count - 1));
-      case Countdown.不吉な数の場合_システムは数えるのをやめる s -> throw new IllegalStateException("指示で止まるので、呼ばれない");
+      case Countdown.Basics.システムは数を減らす(long count) when count == 0 ->
+          Context.just(new Countdown.Goals.システムは数え終わったことを伝える());
+      case Countdown.Basics.システムは数を減らす(long count) when count == 13 ->
+          Context.withDirective(
+              new Countdown.Alternatives.不吉な数の場合_システムは数えるのをやめる(count),
+              new ResponseDirective.responseWith(409));
+      case Countdown.Basics.システムは数を減らす(long count) ->
+          Context.just(new Countdown.Basics.システムは数を減らす(count - 1));
+      case Countdown.Alternatives.不吉な数の場合_システムは数えるのをやめる s ->
+          throw new IllegalStateException("指示で止まるので、呼ばれない");
       case Countdown.Goals g -> throw new IllegalStateException("goals は流さない");
     };
   }
 
   @Override
-  public Context<Countdown, ResponseDirective> entry(
-      String course,
-      String sceneName,
-      RawValues raw,
-      Actor actor,
-      Scenario<Countdown, ResponseDirective> scenario) {
+  public Context<Countdown, ResponseDirective> validateEntry(
+      Actor actor, String course, String sceneName, RawValues raw) {
     calls.incrementAndGet();
     return switch (course + "/" + sceneName) {
       case "basics/システムは数を減らす" ->
           raw.integer("count")
-              .map(count -> scenario.just(new Countdown.システムは数を減らす(count)))
+              .map(count ->
+                  Context.<Countdown, ResponseDirective>just(
+                      new Countdown.Basics.システムは数を減らす(count)))
               .orElseThrow(() -> new IllegalArgumentException("count は整数"));
       default ->
           throw new SceneNotFound(
-              Usecase.entryPathOf(scenario.domain(), scenario.usecase(), course, sceneName));
+              Usecase.entryPathOf(
+                  Countdown.FACTORY.domain(), Countdown.FACTORY.usecase(), course, sceneName));
     };
   }
 }
