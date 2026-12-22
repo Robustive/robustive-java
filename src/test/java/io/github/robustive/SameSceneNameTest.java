@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.robustive.sample.AccountId;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.RelayBehavior;
-import io.github.robustive.sample.RelayDelegate;
 import io.github.robustive.sample.RelayUsecase.Relay;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
@@ -16,7 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * コースをまたいで、同じ名前のシーンを置ける（D-37）。シーンは、コースと名前の組で指し、入口（{@code usecaseFrom}）と流れで、取り違えない。
- * 見本は sample.relay（basics と alternatives に「システムは値を確かめる」）
+ * 見本は sample.relay（basics と alternatives に「システムは値を確かめる」）。雛形の形では書けないので（D-51）、見本は、委譲を直に実装した
+ * 試験の計器（{@link RelayBehavior}）。手で書くクラスを、アクターごとに作る、生成物の形の委譲の性質は、{@link GeneratedDelegateTest}
  */
 class SameSceneNameTest {
 
@@ -26,9 +26,9 @@ class SameSceneNameTest {
   /** 知らせを捨てる口 */
   private static final RelayBehavior.Deps QUIET = new RelayBehavior.Deps((actor, scene) -> {});
 
-  /** 道具が作る委譲に、手で書くクラスの作り方を渡す（{@code BehaviorDelegates} が作る形） */
-  private static RelayDelegate relay() {
-    return new RelayDelegate(actor -> new RelayBehavior(QUIET, actor));
+  /** 試験の計器（委譲を直に実装したもの） */
+  private static RelayBehavior relay() {
+    return new RelayBehavior(QUIET);
   }
 
   private static RawValues value(long value) {
@@ -153,38 +153,16 @@ class SameSceneNameTest {
   }
 
   @Test
-  void 手で書くクラスは_アクターが同じあいだ_1つを使い回す() throws Exception {
-    List<Actor> created = new CopyOnWriteArrayList<>();
-    var delegate =
-        new RelayDelegate(actor -> {
-          created.add(actor);
-          return new RelayBehavior(QUIET, actor);
-        });
-
-    var first = Relay.Basics.システムは値を確かめる(-3).set(delegate);
-    first.progress(ME);
-    first.interactedBy(ME);
-    Relay.FACTORY.usecaseFrom("basics", SAME, value(4)).set(delegate).interactedBy(ME);
-
-    assertThat(created).hasSize(1).first().isSameAs(ME);
-  }
-
-  @Test
-  void 続きを別のアクターで流すと_手で書くクラスを作り直し_そのアクターで動く() throws Exception {
+  void 続きを別のアクターで流すと_そのアクターで動く() throws Exception {
     var otherMe = new SampleActor.SignedIn(new AccountId("a-2"));
-    List<Actor> created = new CopyOnWriteArrayList<>();
     List<String> audited = new CopyOnWriteArrayList<>();
     var delegate =
-        new RelayDelegate(actor -> {
-          created.add(actor);
-          return new RelayBehavior(
-              new RelayBehavior.Deps((who, scene) ->
-                  audited.add(
-                      (who == ME ? "A" : who == otherMe ? "B" : "?")
-                          + ":"
-                          + Scenes.courseOf(scene))),
-              actor);
-        });
+        new RelayBehavior(
+            new RelayBehavior.Deps((who, scene) ->
+                audited.add(
+                    (who == ME ? "A" : who == otherMe ? "B" : "?")
+                        + ":"
+                        + Scenes.courseOf(scene))));
 
     var usecase = Relay.Basics.システムは値を確かめる(-3).set(delegate);
     usecase.progress(ME);
@@ -192,29 +170,7 @@ class SameSceneNameTest {
 
     assertThat(result.performedScenario().getLast().scene())
         .isEqualTo(new Relay.Goals.システムは直した値を返す(3));
-    assertThat(created).hasSize(2);
-    assertThat(created.get(0)).isSameAs(ME);
-    assertThat(created.get(1)).isSameAs(otherMe);
     assertThat(audited).containsExactly("A:basics", "B:alternatives");
-  }
-
-  @Test
-  void 等しくても別のインスタンスのアクターなら_作り直す() throws Exception {
-    var sameValue = new SampleActor.SignedIn(new AccountId("a-1"));
-    List<Actor> created = new CopyOnWriteArrayList<>();
-    var delegate =
-        new RelayDelegate(actor -> {
-          created.add(actor);
-          return new RelayBehavior(QUIET, actor);
-        });
-
-    var usecase = Relay.Basics.システムは値を確かめる(-3).set(delegate);
-    usecase.progress(ME);
-    usecase.interactedBy(sameValue);
-
-    assertThat(sameValue).isEqualTo(ME);
-    assertThat(created).hasSize(2);
-    assertThat(created.get(1)).isSameAs(sameValue);
   }
 
   private static <S extends Scenes, D> InteractResult<S, D> trigger(

@@ -13,7 +13,6 @@ import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.RelayBehavior;
-import io.github.robustive.sample.RelayDelegate;
 import io.github.robustive.sample.RelayUsecase.Relay;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
@@ -66,9 +65,8 @@ class UsecaseTest {
   }
 
   /** 値を確かめて返す（入口は、値の形が悪ければ、ゴールを返す）。確かめたシーンを audited に記録する */
-  private static RelayDelegate relay(List<Relay> audited) {
-    return new RelayDelegate(who ->
-        new RelayBehavior(new RelayBehavior.Deps((actor, scene) -> audited.add(scene)), who));
+  private static RelayBehavior relay(List<Relay> audited) {
+    return new RelayBehavior(new RelayBehavior.Deps((actor, scene) -> audited.add(scene)));
   }
 
   /** 値を確かめて返すの入口に、整数でない値を送る */

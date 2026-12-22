@@ -38,8 +38,6 @@ public interface ListConversationsUsecase {
 
       record サインインしていない場合_システムはサインインを求める() implements Goals {}
 
-      record 権限が無い場合_システムはエラー画面を表示する() implements Goals {}
-
       static Usecase<ListConversations, ResponseDirective> システムは会話の一覧を表示する(
           List<ConversationSummary> conversations) {
         return FACTORY.create(new システムは会話の一覧を表示する(conversations));
@@ -47,10 +45,6 @@ public interface ListConversationsUsecase {
 
       static Usecase<ListConversations, ResponseDirective> サインインしていない場合_システムはサインインを求める() {
         return FACTORY.create(new サインインしていない場合_システムはサインインを求める());
-      }
-
-      static Usecase<ListConversations, ResponseDirective> 権限が無い場合_システムはエラー画面を表示する() {
-        return FACTORY.create(new 権限が無い場合_システムはエラー画面を表示する());
       }
     }
   }

@@ -33,7 +33,7 @@ public sealed interface SampleActor extends Actor {
     }
   }
 
-  /** 名義は持つが、表が、会話の一覧を許していない人。権限で断られたときの行き先が、エラー画面を出す */
+  /** 名義は持つが、表が、会話の一覧を許していない人。権限で断られたときの行き先は無い（権限なしの失敗で終える） */
   record Guest(AccountId accountId) implements AccountHolder {
     @Override
     public ActorKind kind() {

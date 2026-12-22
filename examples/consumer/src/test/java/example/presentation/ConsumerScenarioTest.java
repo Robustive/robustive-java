@@ -194,19 +194,17 @@ class ConsumerScenarioTest {
   }
 
   @Test
-  void 表が許していない種別の人が入口から流すと_表が断り_振る舞いのunauthorizedが返したゴールで終える() {
+  void 表が許していない種別の人が入口から流すと_表が断り_行き先が無く_NotAuthorizedで終える() {
     var guest = new AccountId("account-2");
     var response = handle(writtenMap(), new SampleActor.Guest(guest), "listConversations");
 
-    assertThat(response.status()).isEqualTo(403);
-    var success = (InteractResult.Success<?, ResponseDirective>) response.result();
-    assertThat(success.unauthorized()).isTrue();
-    // 入口は、権限の確かめより先に呼ばれ、来た値の形だけを見て、始めようとしたシーンを作る。並びは、そのシーンと、行き先のゴール
-    assertThat(success.performedScenario())
+    // 権限の行き先がゴールを返すのは、だれでもない人だけ（規約の決まり 11）。ゲストには、行き先が無い
+    var failure = (InteractResult.Failure<?, ResponseDirective>) response.result();
+    assertThat(failure.reason()).isInstanceOf(FailureReason.NotAuthorized.class);
+    // 入口は、権限の確かめより先に呼ばれ、来た値の形だけを見て、始めようとしたシーンを作る。並びは、そのシーンだけ
+    assertThat(failure.performedScenario())
         .extracting(context -> (Object) context.scene())
-        .containsExactly(
-            new ListConversations.Basics.システムは参加している会話の一覧を取得する(),
-            new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する());
+        .containsExactly(new ListConversations.Basics.システムは参加している会話の一覧を取得する());
   }
 
   @Test
@@ -241,15 +239,15 @@ class ConsumerScenarioTest {
     var refused =
         handle(
             Main.writtenWithCompletion(completed::add),
-            new SampleActor.Guest(ME),
+            new SampleActor.Nobody(),
             "listConversations");
 
     assertThat(((InteractResult.Success<?, ?>) refused.result()).unauthorized()).isTrue();
     assertThat(refused.result().performedScenario().getLast())
         .isEqualTo(
             Context.withDirective(
-                new ListConversations.Goals.権限が無い場合_システムはエラー画面を表示する(),
-                new ResponseDirective.responseWith(403)));
+                new ListConversations.Goals.サインインしていない場合_システムはサインインを求める(),
+                new ResponseDirective.responseWith(401)));
     assertThat(completed).containsExactly(refused.result());
   }
 

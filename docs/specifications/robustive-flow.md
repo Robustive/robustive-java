@@ -1,9 +1,9 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-22（利用側の見本を、層のパッケージに分けた（D-50）のに合わせて、手本の場所を直した）
+最終更新: 2026-12-22（手本の手書きをフィールド 3 つに、権限の行き先を nobody だけに揃え、Relay を試験の計器にした（D-51））
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
-- もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）、D-49（指示つきのシーンからの `progress`）
+- もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）、D-49（指示つきのシーンからの `progress`）、D-51（手本の手書きは、フィールド 3 つ）
 - 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)、[decisions/D-30-robustive-ts-capabilities.md](../decisions/D-30-robustive-ts-capabilities.md)
 - 手本: Robustive-ts 1.5.0（未公開。先方のブランチ `feature/authorizations`）の `src/usecase.ts`、`src/actor.ts`
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -40,11 +40,11 @@ InteractResult<?, ResponseDirective> result = trigger(usecase.get());   // Useca
 入口から流すと、最初に委譲の `validateEntry` が、生の値の形を確かめて、始めのシーンを作る（雛形の規約では、入口は、来た値の形のチェックだけ。アクターを見ない。名義をシーンに足さない。データを引かない）。値の形が悪いときは、入口が、そのことを表すゴールを返し、権限を確かめずに終える。作れたら、権限（`FACTORY` が持つ `Authorizer` と、委譲の `authorize` の AND）を確かめる。権限が無ければ、委譲の `unauthorized` が返すゴールで終えるか、断る（2.4 節）。名義は、同じ名前のシーンの本体が、アクターから取る。
 
 ```java
-// サインインしていない人が、入口から流す。入口は始めのシーンを作り、表が断り、振る舞いの unauthorized が、アクターを見て、サインインを求めるゴールを返す
+// サインインしていない人（だれでもない人）が、入口から流す。入口は始めのシーンを作り、表が断り、振る舞いの unauthorized が、アクターを見て、サインインを求めるゴールを返す
 // Success。unauthorized() == true。performedScenario は [システムは参加している会話の一覧を取得する, サインインしていない場合_システムはサインインを求める（401）]
 
-// 名義は持つが、表が許していない種別の人が、同じ入口から流す。表が断り、振る舞いの unauthorized が、エラー画面のゴールを返す
-// Success。unauthorized() == true。performedScenario は [システムは参加している会話の一覧を取得する, 権限が無い場合_システムはエラー画面を表示する（403）]
+// 名義は持つが、表が許していない種別の人（ゲスト）が、同じ入口から流す。表が断り、振る舞いの unauthorized は null（行き先なし。ゴールを返すのは、だれでもない人だけ。雛形の規約の決まり 11）
+// Failure（NotAuthorized）。performedScenario は [システムは参加している会話の一覧を取得する]
 
 // 入口が、値の形が悪いときに返すゴールは、表を通らない（試験の見本 RelayBehavior: value が整数でなければ、値の誤りのゴールに 400）
 // Success。unauthorized() == false。performedScenario は [値が整数でない場合_システムは値の誤りを伝える（400）]
@@ -405,35 +405,29 @@ public final class BehaviorDelegates {
 - `R.Messaging.ListConversations` と、`ListConversationsUsecase.ListConversations` は、同じ 1 つの型（試験で確かめた）。
 - アクターの種別は、生成物の enum `ActorKind`（定数は、定義の鍵のまま。見本は `nobody`、`member`、`guest`）。プロダクトのアクター（見本の `SampleActor`）が、`kind()` で返す。
 - `<Usecase>Authorizer` は、種別ごとに、並びにあるコースとシーンの名前の組だけを許す。並びは、basics と alternatives のシーンだけ（goals から始めることは、許せない）。ライブラリの試験のうち、goals のシーンから始めて通ることを確かめるものは、だれでも通す表（`(actor, course, sceneName) -> true`）を `UsecaseFactory.of` に渡して作る。
-- コースが違えば、同じ名前のシーンを置ける（D-37。試験の見本 `RelayUsecase`: basics と alternatives に「システムは値を確かめる」）。委譲は、シーンの型への `switch` と、入口のコースとシーンの名前の組への `switch` で振り分ける（名前だけで引かない）。先方の道具は、今は、コースをまたいだ同じ名前のシーンを止める（作らない）。見本の `RelayDelegate`、`RelayBehavior` は、同じ決まりを当てて書いたもの。
-- 道具が毎回作る委譲（`<Usecase>Delegate`。`final`）が、`ScenarioDelegate` を実装し、`scenario` の引数を受けない。場所の文字は `Usecase.pathOf(DOMAIN, USECASE, scene)`（`DOMAIN`、`USECASE` は `FACTORY` から読む定数）。中に、手で書くメソッドの interface（コースごとの `Basics`、`Alternatives`）と、入口と権限の行き先のまとまり（`static final class Endpoints`、`Unauthorized`。中は、同じくコースごとの interface と、`public final` の欄）を持つ。バックエンドのシーンの無いコースの interface は、作らない。入口の無いユースケースには、`Endpoints`、`Unauthorized`、`validateEntry`、`unauthorized` が無い（実行の仕組みの既定）。
-- 入口のメソッドは、生の値（`RawValues`）でなく、入口ごとの読み手（`Endpoints.<コース>` の中の入れ子の `final class 入口の値_<シーン>`）を受ける。読み手は、入口の型の項目ごとに `<項目>()`（文字は `Optional<String>`、整数は `Optional<Long>`、真偽は `Optional<Boolean>`、ほかは `RawValue`）、`has_<項目>()`、`isNull_<項目>()` を持つ。コンストラクタは、パッケージの中に見える（委譲と、同じパッケージの試験が作る）。
+- ライブラリは、コースが違えば、同じ名前のシーンを置ける（D-37。試験の見本 `RelayUsecase`: basics と alternatives に「システムは値を確かめる」）。委譲は、シーンの型への `switch` と、入口のコースとシーンの名前の組への `switch` で振り分ける（名前だけで引かない）。ただし、定義の側では、シーンの名前は、シナリオの全体で 1 つ（D-51）なので、雛形の形（手書きのフィールドに、シーンの名前のメソッドを並べる）では、これを書けない。試験の見本 `RelayBehavior` は、`ScenarioDelegate` を直に実装した、試験の計器（`CountdownBehavior` と同じ流儀）。
+- 道具が毎回作る委譲（`<Usecase>Delegate`。`final`）が、`ScenarioDelegate` を実装し、`scenario` の引数を受けない。場所の文字は `Usecase.pathOf(DOMAIN, USECASE, scene)`（`DOMAIN`、`USECASE` は `FACTORY` から読む定数）。中に、手で書くメソッドの interface を 3 つ持つ: バックエンドのシーン（`Scenes`。basics と alternatives のシーンを、コースで分けずに並べる）、入口（`Endpoints`）、権限で断られたときの行き先（`Unauthorized`。メソッドは `default` で `null`）。バックエンドのシーンが無ければ、`Scenes` を作らない。入口の無いユースケースには、`Endpoints`、`Unauthorized`、`validateEntry`、`unauthorized` が無い（実行の仕組みの既定）。
+- 入口のメソッドは、生の値（`RawValues`）でなく、入口ごとの読み手（`Endpoints` の中の入れ子の `final class 入口の値_<シーン>`）を受ける。読み手は、入口の型の項目ごとに `<項目>()`（文字は `Optional<String>`、整数は `Optional<Long>`、真偽は `Optional<Boolean>`、ほかは `RawValue`）、`has_<項目>()`、`isNull_<項目>()` を持つ。コンストラクタは、パッケージの中に見える（委譲と、同じパッケージの試験が作る）。
 - `just`、`withDirective`、`withStatus`（指示に `responseWith` があるとき）は、委譲の `public static`。手書きは、static に読み込む。
-- 手で書くクラス（`<Usecase>Behavior`）は、何も継がない `final` のクラス。コンストラクタは `(Deps deps, Actor actor)`。`public final` の欄（`endpoints`、`unauthorized`、`basics`、`alternatives`。この順。無いものは書かない）に、その場で書くクラス（無名のクラス）を入れ、その中から、外の `deps`、`actor`、助けのメソッドを、じかに使う。メソッドの名前は、どこでも、シーンの名前そのまま。シーンのメソッドの引数は、シーンの record の項目をばらしたもの（項目が無ければ、引数なし）。アクターは、引数に無い。シーンの型は、いつも `<Usecase>.<コース>.<シーン>` と書く（コースの型を読み込まない。欄の型の `Basics` と名前が同じなので）。
-- 委譲のコンストラクタは `(Function<Actor, <Usecase>Behavior> create)`。`next` は、枝ごとに `of(actor).basics.<シーン>(s.<項目>()…)`（record を丸ごと受けて、アクセサで渡す）。フロントのシーンは `ShouldNotRunHere`、goals は `IllegalStateException`（この 2 つの枝は、手書きを作らない）。`validateEntry` は `of(actor).endpoints.<コース>.<シーン>(new Endpoints.<コース>.入口の値_<シーン>(raw))`、`unauthorized` は `of(actor).unauthorized.<コース>.<シーン>()`。`of(actor)` は、アクターが同じ（同じインスタンス。`==`）あいだ、1 つを使い回し、違えば作り直す。作ったものとアクターの組を 1 つの欄（`volatile Held held`）に持ち、欄は 1 回だけ読んで、取り出したものを使う（同じ委譲に、別のスレッドから別のアクターが来ても、取り違えない）。
+- 手で書くクラス（`<Usecase>Behavior`）は、何も継がない `final` のクラス。コンストラクタは `(Deps deps, Actor actor)`。`public final` のフィールド 3 つ（`endpoints = new Endpoints() {…}`、`unauthorized = new Unauthorized() {…}`、`scenes = new Scenes() {…}`。この順。コースで分けない。無いものは書かない）に、その場で書くクラス（無名のクラス）を入れ、その中から、外の `deps`、`actor`、助けのメソッドを、じかに使う。メソッドの名前は、どこでも、シーンの名前そのまま。シーンのメソッドの引数は、シーンの record の項目をばらしたもの（項目が無ければ、引数なし）。アクターは、引数に無い。シーンの型は、いつも `<Usecase>.<コース>.<シーン>` と書く（コースの型を読み込まない。シーンを作る式は、コースつきのまま。雛形の規約の決まり 3）。
+- 委譲のコンストラクタは `(Function<Actor, <Usecase>Behavior> create)`。`next` は、枝ごとに `of(actor).scenes.<シーン>(s.<項目>()…)`（record を丸ごと受けて、アクセサで渡す）。フロントのシーンは `ShouldNotRunHere`、goals は `IllegalStateException`（この 2 つの枝は、手書きを作らない）。`validateEntry` は `of(actor).endpoints.<シーン>(new Endpoints.入口の値_<シーン>(raw))`、`unauthorized` は `of(actor).unauthorized.<シーン>()`（どちらも、`switch` の鍵は、コースとシーンの名前の組のまま）。`of(actor)` は、アクターが同じ（同じインスタンス。`==`）あいだ、1 つを使い回し、違えば作り直す。作ったものとアクターの組を 1 つのフィールド（`volatile Held held`）に持ち、フィールドは 1 回だけ読んで、取り出したものを使う（同じ委譲に、別のスレッドから別のアクターが来ても、取り違えない）。
 
 ```java
 // 道具が毎回作る
 public final class ListConversationsDelegate implements ScenarioDelegate<ListConversations, ResponseDirective> {
-  public interface Basics {
+  public interface Scenes {   // basics と alternatives のシーン（コースで分けない）
     Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() throws Exception;
   }
   // 入口は、来た値の形のチェックだけ（アクターも口の束も使わない。雛形の規約の決まり 9）
-  public static final class Endpoints {
-    public interface Basics {
-      Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(入口の値_システムは参加している会話の一覧を取得する raw) throws Exception;
-      final class 入口の値_システムは参加している会話の一覧を取得する { … }   // 入口の型の項目ごとのメソッド
-    }
-    public final Basics basics;
-    public Endpoints(Basics basics) { … }
+  public interface Endpoints {
+    Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(入口の値_システムは参加している会話の一覧を取得する raw) throws Exception;
+    final class 入口の値_システムは参加している会話の一覧を取得する { … }   // 入口の型の項目ごとのメソッド
   }
-  public static final class Unauthorized {
-    public interface Basics { default Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() throws Exception { return null; } }
-    public final Basics basics;
-    public Unauthorized(Basics basics) { … }
+  public interface Unauthorized {
+    default Context<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() throws Exception { return null; }
   }
   public ListConversationsDelegate(Function<Actor, ListConversationsBehavior> create) { … }
-  // next: switch (to.scene()) { case ListConversations.Basics.システムは参加している会話の一覧を取得する s -> of(actor).basics.システムは参加している会話の一覧を取得する(); … }
+  // next: switch (to.scene()) { case ListConversations.Basics.システムは参加している会話の一覧を取得する s -> of(actor).scenes.システムは参加している会話の一覧を取得する(); … }
   public static Context<ListConversations, ResponseDirective> just(ListConversations scene) { … }
   public static Context<ListConversations, ResponseDirective> withStatus(ListConversations.Goals goal, long statusCode) { … }
 }
@@ -441,19 +435,19 @@ public final class ListConversationsDelegate implements ScenarioDelegate<ListCon
 // 手書き
 public final class ListConversationsBehavior {
   public ListConversationsBehavior(Deps deps, Actor actor) { … }
-  public final Endpoints endpoints = new Endpoints(new Endpoints.Basics() { … });
-  public final Unauthorized unauthorized = new Unauthorized(new Unauthorized.Basics() { … });
-  public final Basics basics = new Basics() { … };
+  public final Endpoints endpoints = new Endpoints() { … };
+  public final Unauthorized unauthorized = new Unauthorized() { … };   // ゴールを返すのは、だれでもない人のときだけ。ほかは null
+  public final Scenes scenes = new Scenes() { … };
 }
 ```
 
-- 欄の初期化子は、コンストラクタの本体より先に走る。欄の中で `deps`、`actor` を使うのは、メソッドの中だけにする（初期化子の中でじかに読むと、まだ `null`）。雛形は、これを、手書きのクラスの javadoc に書く。
+- フィールドの初期化子は、コンストラクタの本体より先に走る。フィールドの中で `deps`、`actor` を使うのは、メソッドの中だけにする（初期化子の中でじかに読むと、まだ `null`）。雛形は、これを、手書きのクラスの javadoc に書く。
 - 手で書くクラスは、ユースケースごとに 1 つ（委譲が、その名前でじかに読む）。手本では、骨組みのままのもの（各メソッドが印 `NotImplementedYet` を投げ、その前に、進む先を注釈で並べる）を、書いてあるものと並べるために、別のパッケージ（`skeleton`）に置き、そこに委譲の写し（パッケージだけが違う）も置く。生成物の `BehaviorDelegates` は、書いてあるほうの名前でじかに作るので、骨組みの表は、`DelegateMap.builder()` で直に組む。利用側の見本には、雛形の試験の骨組み（`ListConversationsBehaviorTest`。読み手を `RawValues.empty()` で作り、入口を直に呼ぶと `NotImplementedYet`）も置いた。
-- 手で書く入口（`endpoints.<コース>.<シーン>(入口の値_<シーン> raw)`）は、来た値の形を確かめて、通れば、同じ名前のシーンを作って進む（雛形の規約の決まり 9）。アクターを見ない。`deps` を使わない。名義をシーンに足さない。データを引かない。副作用を書かない。骨組みの入口のメソッドには、雛形が、そのことを注釈で 1 行書く。値の形が悪いときは、そのことを表すゴール（試験の見本 `RelayBehavior` では、`value` が整数でなければ、値の誤りのゴールに 400）を返してよい。そのため、戻りの型は、シーンでなく `Context`（指示を添えられる）。
-- 名義と権限は、同じ名前のシーンの本体（`basics.<シーン>()`）が、アクターから取り、データを引いて確かめる。見本では、本体が、アクターの名義（会員の id）で一覧を引く。
-- 行き先を書く所は 2 つ。値の形が悪いときは、入口。表が許していないときは、`unauthorized.<コース>.<シーン>()`（`default` で、既定は `null`）。見本は、アクターを見て、サインインしていない人にはサインインを求めるゴールに 401、ほか（ゲスト）にはエラー画面のゴールに 403 を返す（どちらも `unauthorized() == true`）。委譲の `unauthorized(actor, course, sceneName)` が、コースと名前の組で振り分ける。行き先があるのは、入口のあるシーンだけで、ほかの名前は `null`（行き先なし）。
+- 手で書く入口（`endpoints.<シーン>(入口の値_<シーン> raw)`）は、来た値の形を確かめて、通れば、同じ名前のシーンを作って進む（雛形の規約の決まり 9）。アクターを見ない。`deps` を使わない。名義をシーンに足さない。データを引かない。副作用を書かない。骨組みの入口のメソッドには、雛形が、そのことを注釈で 1 行書く。値の形が悪いときは、そのことを表すゴール（試験の見本 `RelayBehavior` では、`value` が整数でなければ、値の誤りのゴールに 400）を返してよい。そのため、戻りの型は、シーンでなく `Context`（指示を添えられる）。
+- 名義と権限は、同じ名前のシーンの本体（`scenes.<シーン>()`）が、アクターから取り、データを引いて確かめる。見本では、本体が、アクターの名義（会員の id）で一覧を引く。
+- 行き先を書く所は 2 つ。値の形が悪いときは、入口。表が許していないときは、`unauthorized.<シーン>()`（`default` で、既定は `null`）。ゴールを返すのは、だれでもない人（サインインしていない人）が断られたときだけ。ほかの種別は `null` を返し、権限なしの失敗（`NotAuthorized`）で終える（雛形の規約の決まり 11。そのためのエラー画面のゴールを、定義に置かない）。見本は、アクターの種別が `nobody` のときだけ、サインインを求めるゴールに 401 を添えて返す（`unauthorized() == true`）。ゲストは `null`。委譲の `unauthorized(actor, course, sceneName)` が、コースと名前の組で振り分ける。行き先があるのは、入口のあるシーンだけで、ほかの名前は `null`（行き先なし）。
 - 全部のユースケースに同じ処理を付けたいとき（ログなど）: 置き場に入れる作り方を、1 つずつ `ScenarioDelegateWrapper` で包む（`() -> wrap(new <Usecase>Delegate(actor -> new <Usecase>Behavior(deps, actor)))`）。生成物の `BehaviorDelegates` は包まないので、包むときは、表を `DelegateMap.builder()` で組む。
-- 試験の見本の `BehaviorDelegates` には、sample.countdown が載らない（試験の計器 `CountdownBehavior` は、振る舞いを委譲そのものとして 1 つで書いたので、雛形の形の Delegate と Behavior を持たない）。そのため、それで作った表は、`requireAll(R.FACTORIES)` で、sample.countdown だけが足りない（試験で確かめた）。
+- 試験の見本の `BehaviorDelegates` には、sample.countdown と sample.relay が載らない（試験の計器 `CountdownBehavior`、`RelayBehavior` は、振る舞いを委譲そのものとして 1 つで書いたので、雛形の形の Delegate を持たない）。そのため、それで作った表は、`requireAll(R.FACTORIES)` で、sample.countdown と sample.relay だけが足りない（試験で確かめた）。生成物の形の委譲が、手で書くクラスを、アクターごとに作り直すことは、messaging.listConversations で確かめる（`GeneratedDelegateTest`）。
 - フロントの中だけのユースケースは、`FACTORY` を作らず、一覧にも載せない（D-38）。名前で叩かれたら、空（404）。
 - 手本: `examples/consumer/src/main/java/example/`（`domain/usecases/R.java`、`domain/usecases/messaging/ListConversationsUsecase.java`、`ListConversationsAuthorizer.java`、`domain/actors/ActorKind.java`、`domain/repositories/ConversationQuery.java`、`dependencies/InMemoryConversationQuery.java`、`implementation/behaviors/BehaviorDelegates.java`、`CompletionRecorder.java`、`implementation/behaviors/messaging/ListConversationsDelegate.java`、`ListConversationsBehavior.java`、`implementation/behaviors/messaging/skeleton/`、`presentation/Service.java`（`trigger` と、名前で始める入口。見つからなければ 404）、`presentation/Main.java`）。層の向きは、見本の試験 `LayerRulesTest`（ArchUnit）が守る。
 

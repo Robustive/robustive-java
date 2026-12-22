@@ -13,7 +13,6 @@ import io.github.robustive.sample.ListConversationsDelegate;
 import io.github.robustive.sample.ListConversationsUsecase.ListConversations;
 import io.github.robustive.sample.R;
 import io.github.robustive.sample.RelayBehavior;
-import io.github.robustive.sample.RelayDelegate;
 import io.github.robustive.sample.ResponseDirective;
 import io.github.robustive.sample.SampleActor;
 import java.lang.reflect.Modifier;
@@ -32,9 +31,8 @@ class DelegateMapTest {
   private static final List<ConversationSummary> MINE =
       List.of(new ConversationSummary("conversation-1", "はじめての会話"));
 
-  private static RelayDelegate relay() {
-    return new RelayDelegate(
-        who -> new RelayBehavior(new RelayBehavior.Deps((actor, scene) -> {}), who));
+  private static RelayBehavior relay() {
+    return new RelayBehavior(new RelayBehavior.Deps((actor, scene) -> {}));
   }
 
   private static ListConversationsDelegate listing() {
@@ -139,8 +137,7 @@ class DelegateMapTest {
   /** 生成物の形の、振る舞いの表の依存（口は、試験の偽物） */
   private static BehaviorDelegates.Deps deps() {
     return new BehaviorDelegates.Deps(
-        new BehaviorDelegates.Deps.Messaging(new ListConversationsBehavior.Deps(a -> MINE)),
-        new BehaviorDelegates.Deps.Sample(new RelayBehavior.Deps((actor, scene) -> {})));
+        new BehaviorDelegates.Deps.Messaging(new ListConversationsBehavior.Deps(a -> MINE)));
   }
 
   @Test
@@ -154,13 +151,14 @@ class DelegateMapTest {
   }
 
   @Test
-  void 生成物の形の表は_試験の計器のcountdownだけが足りない() {
-    // 見本の BehaviorDelegates は、雛形の形の Delegate と Behavior を持つユースケースだけを載せる（計器の countdown は載らない）
+  void 生成物の形の表は_試験の計器のcountdownとrelayだけが足りない() {
+    // 見本の BehaviorDelegates は、雛形の形の Delegate と Behavior を持つユースケースだけを載せる（計器の countdown と relay
+    // は載らない）
     assertThatThrownBy(() -> BehaviorDelegates.of(deps()).requireAll(R.FACTORIES))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("sample.countdown")
-        .hasMessageNotContaining("messaging.listConversations")
-        .hasMessageNotContaining("sample.relay");
+        .hasMessageContaining("sample.relay")
+        .hasMessageNotContaining("messaging.listConversations");
   }
 
   @Test
@@ -180,11 +178,9 @@ class DelegateMapTest {
 
     assertThat(delegateMap.get(ListConversations.Basics.ユーザは会話の一覧を開く()))
         .isInstanceOf(ListConversationsDelegate.class);
-    assertThat(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)))
-        .isInstanceOf(RelayDelegate.class);
     // 呼ぶたびに、新しい振る舞いをつなぐクラス
-    assertThat(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)))
-        .isNotSameAs(delegateMap.get(R.Sample.Relay.Basics.システムは値を確かめる(1)));
+    assertThat(delegateMap.get(ListConversations.Basics.ユーザは会話の一覧を開く()))
+        .isNotSameAs(delegateMap.get(ListConversations.Basics.ユーザは会話の一覧を開く()));
     // 依存は、振る舞いに渡る（流すと、偽物の口の答えが、ゴールに入る）
     var usecase = ListConversations.Basics.システムは参加している会話の一覧を取得する();
     var result = usecase.set(delegateMap.get(usecase)).interactedBy(new SampleActor.SignedIn(ME));

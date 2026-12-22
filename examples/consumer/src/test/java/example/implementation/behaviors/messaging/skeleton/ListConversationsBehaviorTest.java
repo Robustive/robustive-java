@@ -22,8 +22,8 @@ class ListConversationsBehaviorTest {
   @Test
   void まだ書いていない() {
     var behavior = new ListConversationsBehavior(new ListConversationsBehavior.Deps(), null);
-    var raw = new Endpoints.Basics.入口の値_システムは参加している会話の一覧を取得する(RawValues.empty());
-    assertThatThrownBy(() -> behavior.endpoints.basics.システムは参加している会話の一覧を取得する(raw))
+    var raw = new Endpoints.入口の値_システムは参加している会話の一覧を取得する(RawValues.empty());
+    assertThatThrownBy(() -> behavior.endpoints.システムは参加している会話の一覧を取得する(raw))
         .isInstanceOf(NotImplementedYet.class);
   }
 }

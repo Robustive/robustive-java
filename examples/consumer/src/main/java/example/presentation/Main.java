@@ -20,9 +20,9 @@ import java.util.function.Consumer;
 
 /**
  * 利用側の見本の入口。振る舞いの置き場（{@link DelegateMap}）を組み、要求ごとのサービス（{@link Service}）の {@code trigger} で流す。書いてある
- * 振る舞いで流し、続けて、骨組みのままで流し、権限の無いアクターで流し（表が断り、権限が無いときの行き先（{@code unauthorized}）が、
- * サインインしていない人にはサインインを求めるゴール、ほかの人にはエラー画面のゴールを返して終える）、最後に、外から来た名前で引いて見つからない
- * とき（404）を出す。出すのは、
+ * 振る舞いで流し、続けて、骨組みのままで流し、権限の無いアクターで流し（表が断る。権限が無いときの行き先（{@code unauthorized}）は、
+ * サインインしていない人にだけ、サインインを求めるゴールを返して終える。ほかの人には行き先が無く、権限なしの失敗で終える）、最後に、外から
+ * 来た名前で引いて見つからないとき（404）を出す。出すのは、
  * 返ってきた結果から読んだものだけ（毎回変わる id と時刻は出さない）。
  */
 public final class Main {
@@ -109,10 +109,10 @@ public final class Main {
             + COURSE
             + "/"
             + ENTRY
-            + " から流す。入口は来た値の形だけを見て、始めのシーンを作る。表が断り、振る舞いの unauthorized が、アクターを見て返したサインインを求めるゴール（401）で終える");
+            + " から流す。入口は来た値の形だけを見て、始めのシーンを作る。表が断り、振る舞いの unauthorized が、アクター（だれでもない人）を見て返したサインインを求めるゴール（401）で終える");
     print(fromEntry(new Service(written(), new SampleActor.Nobody())));
     System.out.println(
-        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。表が断り、振る舞いの unauthorized が返したエラー画面のゴール（403）で終える");
+        "(2) 表が許していない種別の人（ゲスト。名義は持つ）が、同じ入口から流す。表が断り、振る舞いの unauthorized は null（行き先なし）を返し、権限なしの失敗（NotAuthorized）で終える");
     print(fromEntry(new Service(written(), new SampleActor.Guest(new AccountId("account-2")))));
 
     System.out.println("[見つからない] 外から来た名前が、一覧に無い");

@@ -8,31 +8,24 @@ import java.util.Objects;
  * ユースケースごとの依存から、振る舞いの表（実行の仕組みの {@code DelegateMap}）を組み立てる。robustive scaffold が作る
  * （手で直さない）。{@code BehaviorDelegates.of(deps).requireAll(R.FACTORIES)} で、入れ忘れを確かめられる。
  *
- * <p>試験の見本の都合: sample.countdown は、試験の計器（{@link CountdownBehavior}。振る舞いを、委譲そのものとして 1 つで書いた）で、
- * 雛形の形の {@code CountdownDelegate} と {@code CountdownBehavior.Deps} を持たないので、ここに載せない（雛形なら、載る）。
- * そのため、ここで作った表は、{@code requireAll(R.FACTORIES)} で、sample.countdown だけが足りない。
+ * <p>試験の見本の都合: sample.countdown と sample.relay は、試験の計器（{@link CountdownBehavior}、{@link RelayBehavior}。振る舞いを、
+ * 委譲そのものとして 1 つで書いた）で、雛形の形の {@code <Usecase>Delegate}（手書きを {@code (Deps deps, Actor actor)} で作る）を
+ * 持たないので、ここに載せない（雛形なら、載る）。そのため、ここで作った表は、{@code requireAll(R.FACTORIES)} で、sample.countdown と sample.relay だけが
+ * 足りない。
  */
 public final class BehaviorDelegates {
   private BehaviorDelegates() {}
 
   /** ユースケースごとの、振る舞いに渡す依存（ドメインごとに入れ子） */
-  public record Deps(Messaging messaging, Sample sample) {
+  public record Deps(Messaging messaging) {
     public Deps {
       Objects.requireNonNull(messaging, "messaging");
-      Objects.requireNonNull(sample, "sample");
     }
 
     /** ドメイン messaging の、ユースケースごとの依存 */
     public record Messaging(ListConversationsBehavior.Deps listConversations) {
       public Messaging {
         Objects.requireNonNull(listConversations, "listConversations");
-      }
-    }
-
-    /** ドメイン sample の、ユースケースごとの依存（sample.countdown は、載せない。クラスの説明） */
-    public record Sample(RelayBehavior.Deps relay) {
-      public Sample {
-        Objects.requireNonNull(relay, "relay");
       }
     }
   }
@@ -45,9 +38,6 @@ public final class BehaviorDelegates {
             () ->
                 new ListConversationsDelegate(actor ->
                     new ListConversationsBehavior(deps.messaging().listConversations(), actor)))
-        .put(
-            R.Sample.Relay.FACTORY,
-            () -> new RelayDelegate(actor -> new RelayBehavior(deps.sample().relay(), actor)))
         .build();
   }
 }
