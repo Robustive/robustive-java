@@ -450,3 +450,4 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 - こちらの見本は、先に `example.implementation.behaviors.<ドメイン>` に組み替える（`feature/restructure`）。そちらが変えるまで、Application 層の名前だけ、見本と実物が違う。
 - ライブラリの本体（型とシグネチャ）は、変えない。jar は、この組み替えでは置き換わらない（見本だけを直す）。
 - 見本のうち、雛形が作らない所: `domain.repositories`（手書きの interface）、`dependencies`（その実装）、`presentation`（`Service`、`Main`）。
+- 2026-12-22: この頼みは、ユーザーが、先方に直に知らせた（こちらのセッションからは、送っていない）。
