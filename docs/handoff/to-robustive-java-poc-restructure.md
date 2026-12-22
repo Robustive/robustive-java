@@ -1,12 +1,12 @@
 # 知らせ: 公開の型を組み直した版（robustive-java-poc 向け）
 
-最終更新: 2026-12-21（入口の責務（来た値の形のチェックだけ）を反映した）
+最終更新: 2026-12-22（組み直しの版が `main` に入った。手書きのフィールドは 3 つ、権限なしは 403、見本は層のパッケージ）
 
 - 宛先: robustive-java-poc（試作。このライブラリを、composite build で読んでいる側）
-- 出どころ: robustive-java。SPEC の D-27〜D-49（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
-- 版の場所: ブランチ `feature/restructure`（手元では `../robustive-java-restructure`。`49af740`。**push も公開もしていない**）。`main`（今、試作が読んでいる形）は、変えていない
-- 正: `docs/SPEC.md`。型と流れは、そのブランチの `docs/specifications/robustive-flow.md`。形の手本は、そのブランチの `examples/consumer/src/main/java/example/`
-- 雛形（robustive-harness-ts）の Java の層は、この形に合った（先方の手元のコミット `22c02aa`。手元では `../robustive-d`。**push も公開も、まだ**）。試作で、雛形を作り直して、組み立てて確かめてほしい（3 節）。始める時期は、ユーザーの指示で。先に読んで、困る所があれば、教えてほしい（4 節）
+- 出どころ: robustive-java。SPEC の D-27〜D-52（どれも、ユーザーの決定か、裁量で決めて SPEC に書いたもの）
+- **版の場所: `main` に入った**（2026-12-22。ユーザーの指示。手元では `../robustive-java`。**push も公開もしていない**）。**試作が composite build で `main` の作業ツリーを読んでいるなら、次にビルドしたとき、今の試作のコードは、コンパイルできなくなる。** 前の形（組み直しの前）は、コミット `5e19108`
+- 正: `docs/SPEC.md`。型と流れは、`docs/specifications/robustive-flow.md`。形の手本は、`examples/consumer/`（説明は、その `README.md`。層のパッケージ `domain`／`dependencies`／`implementation`／`presentation` に分けてある。D-50）
+- 雛形（robustive-harness-ts）の Java の層は、この形に合っている（先方の `main` の `096b2a9`。手元では `../robustive-d`。先方は push 済み、と聞いた）。試作で、雛形を作り直して、組み立てて確かめてほしい（3 節）。始める時期は、ユーザーの指示で。先に読んで、困る所があれば、教えてほしい（4 節）
 - 雛形の作るものの手本は、先方の `examples/app-java/java`、説明は、先方の `docs/specifications/scaffold-java.md` の 6 節
 - 前のまとめ（[to-robustive-harness-ts-and-java-poc-changes.md](./to-robustive-harness-ts-and-java-poc-changes.md)。権限まわりだけ）は、この文書で置き換わる
 
@@ -17,7 +17,7 @@
 | 今（`main`） | 組み直しの版 |
 | --- | --- |
 | `R r = new R(requirements, …)`、`r.messaging.listConversations.basics.シーン(値)` | **`R` のインスタンスを作らない。** `R.Messaging.ListConversations.Basics.シーン(値)`（型の入れ子を、クラスの名前でたどる） |
-| シーンの record は、ユースケースの型の直下 | **コースの interface の中**（`ListConversations.Basics.シーン`）。コースが違えば、同じ名前を置ける（D-37） |
+| シーンの record は、ユースケースの型の直下 | **コースの interface の中**（`ListConversations.Basics.シーン`）。**シーンの名前は、シナリオの全体で 1 つ**（同じ名前は、同じ処理。処理が違うなら、名前を書き分ける。D-51） |
 | 印の型 `Scene` | **`Scenes`**（`Scenes.Basic`／`Alternative`／`Goal`。D-29） |
 | `Requirements`、`ScenarioFactory`、`Scenario` を継いだクラス、`register` | **無い。** 振る舞いは、`usecase.set(delegate)` だけ（D-31） |
 | `R.Delegates`（record）に、振る舞いを並べる | **`DelegateMap`**（鍵は `FACTORY`。D-36） |
@@ -44,11 +44,11 @@ public final class R {
 public interface ListConversationsUsecase {            // 入れ物（名前は、雛形が決める）
   sealed interface ListConversations extends Scenes {
     UsecaseFactory<ListConversations, ResponseDirective> FACTORY =
-        UsecaseFactory.of("messaging", "listConversations", new SampleAuthorizer());
+        UsecaseFactory.of("messaging", "listConversations", ListConversationsAuthorizer::canAuthorize);
     sealed interface Basics extends ListConversations, Scenes.Basic {
-      record システムは参加している会話の一覧を取得する(AccountId accountId) implements Basics {}
-      static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する(AccountId accountId) {
-        return FACTORY.create(new システムは参加している会話の一覧を取得する(accountId));
+      record システムは参加している会話の一覧を取得する() implements Basics {}       // 入口のシーンは、来た値だけ（名義を持たない）
+      static Usecase<ListConversations, ResponseDirective> システムは参加している会話の一覧を取得する() {
+        return FACTORY.create(new システムは参加している会話の一覧を取得する());
       }
     }
     sealed interface Goals extends ListConversations, Scenes.Goal { … }
@@ -108,22 +108,23 @@ Context<S, D> unauthorized(Actor actor, String course, String sceneName) throws 
 void complete(InteractResult<S, D> result);
 ```
 
-- **入口の責務は、来た値の形のチェックだけ**（雛形の規約の決まり 9。robustive-harness-ts のユーザーの決定）。入口は、アクターを見ない。名義（`accountId`）を、シーンに足さない。データを引かない。名義と権限は、同じ名前のシーンの本体が、アクターから取る。外から受けるシーンは、来た値だけを持つ（**入口のシーンに名義を持たせている定義は、直しになる**）。入口がゴールを返すのは、形が悪いときだけ（そのときは、権限を確かめずに、そこで終わる）。サインインしていない人への 401 などは、権限の表が断り、`unauthorized` の行き先で返す。
+- **入口の責務は、来た値の形のチェックだけ**（雛形の規約の決まり 9。robustive-harness-ts のユーザーの決定）。入口は、アクターを見ない。名義（`accountId`）を、シーンに足さない。データを引かない。名義と権限は、同じ名前のシーンの本体が、アクターから取る。外から受けるシーンは、来た値だけを持つ（**入口のシーンに名義を持たせている定義は、直しになる**）。入口がゴールを返すのは、形が悪いときだけ（そのときは、権限を確かめずに、そこで終わる）。サインインしていない人への 401 は、権限の表が断り、`unauthorized` の行き先で返す。**行き先のゴールを返すのは、だれでもない人（nobody）だけ。ほかの種別は、`unauthorized` が null を返し、権限なしの失敗 `FailureReason.NotAuthorized` で終わる。HTTP なら 403**（先方の規約の決まり 11。D-51。見本の `Service` と、`FailureReason` の javadoc の表も、401 から 403 に直した）。
 - 実行の id は、振る舞いの中で `Usecase.currentId()`（流れの外で呼ぶと、例外。D-44）。
 - **手で書く振る舞いの形が、変わる**（robustive-harness-ts のユーザーの決定。Inspector の behavior の書き方に寄せた）。上の 5 つのメソッドは、雛形の作る `<Usecase>Delegate` が実装し、手で書くクラスへ振り分ける。手で書くクラスは、何も継がない。
 
   ```java
   public final class ListConversationsBehavior {
     public ListConversationsBehavior(Deps deps, Actor actor) { … }   // アクターは、作るときに受ける。メソッドの引数に、actor は無い
-    public final Endpoints endpoints = new Endpoints(new Endpoints.Basics() { … });         // 入口。endpoints.basics.<シーン>(入口の値)
-    public final Unauthorized unauthorized = new Unauthorized(new Unauthorized.Basics() { … }); // 権限が無いときの行き先。書かなければ null
-    public final Basics basics = new Basics() {
-      @Override public Context<…> <シーン>(AccountId accountId) { … }   // シーンの項目を、ばらして受ける
+    public final Endpoints endpoints = new Endpoints() { … };         // 入口。endpoints.<シーン>(入口の値)
+    public final Unauthorized unauthorized = new Unauthorized() { … }; // 権限が無いときの行き先。書かなければ null
+    public final Scenes scenes = new Scenes() {                        // コースを問わず、シーンの名前ごとに 1 つ
+      @Override public Context<…> <シーン>(…) { … }                    // シーンの項目を、ばらして受ける
     };
   }
   ```
 
-  - メソッドの名前は、どこでも、シーンの名前そのまま。シーンの無いまとまり（`alternatives` など）は、作られない。
+  - フィールドは 3 つ（`endpoints`、`unauthorized`、`scenes`）。コースごとのフィールド（`basics`、`alternatives`）は、無い（D-51）。メソッドの名前は、どこでも、シーンの名前そのまま。シーンを作る式は、コースつきのまま（`new ListConversations.Basics.<シーン>(…)`）。
+  - `<Usecase>Delegate` が、入口と、権限が無いときの行き先を探すのは、シーンの名前だけ（D-52。こちらの手本は、この形。雛形の実物は、今はコースと名前の組で引いていて、変える頼みを出した所）。ライブラリのメソッドは、`course` を受けたまま。権限の表は、コースと名前の組で引く。
   - 権限が無いときの行き先を書けるのは、入口のあるシーンだけ。
   - `deps`、`actor` は、メソッドの中で使う（フィールドの初期化子の中でじかに読むと、`null`）。
   - 今の手書き（`<Usecase>BehaviorBase` を継ぐクラス）は、書き直しになる。
@@ -139,7 +140,7 @@ void complete(InteractResult<S, D> result);
 
 ## 3. 試作に、頼みたいこと
 
-1. 雛形を作り直し、組み直しの版（`../robustive-java-restructure`）を composite build で読んで、コンパイルと試験を通す。
+1. 雛形を作り直し、組み直しの版（`main`。手元では `../robustive-java`）を composite build で読んで、コンパイルと試験を通す。
 2. 入口（`UsecaseApiEndpoint`）を、2.2 節の形に直す。見つからないときは、**404**（今は、500 になる書き方）。
 3. トランザクションの `scope.runWithAutoClose(…)` を、外から包む形から、包む引数に移す（移さなくても、同期の `interactedBy` なら、今の形で動く）。
 4. 手で触って確かめる回（T-1.5 に当たるもの）を、この版で。
@@ -154,5 +155,5 @@ void complete(InteractResult<S, D> result);
 
 ## 5. 確かめていること、いないこと
 
-- 確かめた: 組み直しの版の、根 225 件、見本 22 件の試験（失敗 0、飛ばし 0）。雛形の見本（先方の `examples/app-java`）が、組み直しの版の jar と合わせて、コンパイルでき、試験 7 件が通ったこと（先方が流した。こちらは、流していない）。
+- 確かめた: `main` の、根 226 件、見本 26 件の試験（失敗 0、飛ばし 0。2026-12-22）。雛形の見本（先方の `examples/app-java`）が、組み直しの版の jar と合わせて、コンパイルでき、試験 7 件が通ったこと（先方が流した。こちらは、流していない。先方の形が、フィールド 3 つに変わる前の話。変わったあとの実物は、こちらは、読んだだけ）。
 - 確かめていない: 試作で、組み立てること。エディタの補完が、`R.Messaging.…` で効くか。Robustive-ts 1.5.0 の公開後の形（D-46、D-47 と同じ確かめは、robustive-ts の手元のブランチに入った。先方の D-26、D-27。push は、まだ）。
