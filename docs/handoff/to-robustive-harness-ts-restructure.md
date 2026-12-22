@@ -1,6 +1,6 @@
 # 生成物と公開の型の組み直しについての相談（robustive-harness-ts 向け）
 
-最終更新: 2026-12-22（23 節: Application 層のパッケージの名前を `implementation` にする頼み）
+最終更新: 2026-12-22（24 節: 先方の知らせ。手書きの振る舞いのフィールドが 3 つになった、ほか）
 
 - 宛先: robustive-harness-ts
 - 正: `docs/SPEC.md` の D-30〜D-36、5 節の未決 12、15、16、17。食い違ったら、SPEC が正。
@@ -451,3 +451,14 @@ public final class BorrowBookDelegate implements ScenarioDelegate<BorrowBook, Re
 - ライブラリの本体（型とシグネチャ）は、変えない。jar は、この組み替えでは置き換わらない（見本だけを直す）。
 - 見本のうち、雛形が作らない所: `domain.repositories`（手書きの interface）、`dependencies`（その実装）、`presentation`（`Service`、`Main`）。
 - 2026-12-22: この頼みは、ユーザーが、先方に直に知らせた（こちらのセッションからは、送っていない）。
+
+## 24. 先方の知らせ: 手書きの振る舞いの形が変わった（2026-12-22、セッションの間の知らせ。依頼ではない。先方の `096b2a9`）
+
+こちらは、先方の実物（`../robustive-d/examples/app-java/java/`）を読んで確かめた（読んだだけ。コンパイルも、流してもいない）。
+
+1. **手書きの `<Usecase>Behavior` のフィールドは 3 つ**（先方の決定 042）: `endpoints = new Endpoints() {…}`、`unauthorized = new Unauthorized() {}`、`scenes = new Scenes() {…}`。前の `basics`／`alternatives`（コースごと）と、`Endpoints.Basics`、`Unauthorized.Basics` の入れ子は、無くなった。シーンを作る式は、コースつきのまま（`new BorrowBook.Basics.X(…)`）。
+   - 先方の理由: シーンの名前は、シナリオの全体で 1 つだけ、と決まった（同じ名前を 2 つのコースに置けば、定義の誤り）。**こちらの D-37（同じ名前のシーンを、コースをまたいで置ける）は、雛形の作るコードでは、使われなくなる。ライブラリの動きは、変えていない。**
+2. **権限の行き先**（先方の規約の決まり 11）: サインインを求めるゴール（401）を返すのは、nobody だけ。ほかのアクターは 403（`unauthorized` は null を返す）。こちらの利用側の見本は、ゲストにも、403 を添えたゴールを返している（違う）。
+3. **証拠の型**（先方の決定 044）: 道具が、証拠の型ごとに sealed な interface を作り、実装と作る関数は、手書きの 1 クラス。作る関数は `io.github.robustive.Actor` を受ける。ライブラリに要るものは、無い、とのこと。
+4. **Application 層のパッケージは `<basePackage>.implementation.behaviors`、モジュールは `java/implementation` になっていた**（23 節の頼みと、同じ形。実物で確かめた）。
+
