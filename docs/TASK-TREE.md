@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-22（利用側の見本を、層のパッケージに分ける。D-50）
+最終更新: 2026-12-22（組み直しの版を `main` に入れた。push は、まだ）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -61,6 +61,7 @@
   - 2026-12-21: `[~]` ユーザーの指示で、手本（`examples/consumer` と、試験の見本）を、雛形が実際に出す形に揃えた（`feature/restructure` の `f16b4e2`。本体は直していない。文書の 19 節）。メインが流し直して、根 225 件、見本 21 件、失敗 0、飛ばし 0。
   - 2026-12-21: 先方の決定（入口の責務は、来た値の形のチェックだけ。文書の 20 節）に、`[~]` 手本を合わせた（`49af740`。本体は直していない。文書の 21 節）。メインが流し直して、根 225 件、見本 22 件、失敗 0、飛ばし 0。SPEC の D-27 に追記した（シグネチャは変えない）。残り: 本体の javadoc の古い例（`ScenarioDelegate`、`ScenarioDelegateWrapper`、`DelegateMap`、`Usecase`、`UsecaseFactory`、`package-info`。前の形の振る舞いと、名義つきのシーン）を直す。
   - 2026-12-22: ユーザーの決定で、利用側の見本を、層のパッケージに分ける（`domain`、`dependencies`、`implementation`、`presentation`。SPEC D-50）。先方への頼み（Application 層の名前を `implementation` に）は、文書の 23 節。`[~]` 実装した（`feature/restructure` の `6dca261`。本体は直していない。`ConversationQuery` を `domain.repositories` に出し、実装 `InMemoryConversationQuery` を `dependencies` に置いた。層の向きの試験 `LayerRulesTest` を足した）。メインが流し直して、根 225 件、見本 25 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（層の規則 3 つ。メインは、流し直していない）。先方へは、ユーザーが知らせた（2026-12-22）。残り: 先方が名前を変えたら、実物と見比べる。
+  - 2026-12-22: **ユーザーの指示で、組み直しの版（`feature/restructure`。`feature/authorization` を含む）を、手元の `main` に入れた**（merge `ab3871a`）。上の「`main` には、まだ入れていない」「試作が確かめてから」は、ここで置き換わった。メインが `main` で流して、根 225 件、見本 25 件、失敗 0、飛ばし 0。試作での組み立ての確かめは、まだ。リモート（公開、空）には、push していない。robustive-harness-ts が読んでいる jar（`../robustive-java-restructure/build/libs/`）は、触っていない。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [ ] **T-2.5** README（使い方、依存の 1 行）
 
