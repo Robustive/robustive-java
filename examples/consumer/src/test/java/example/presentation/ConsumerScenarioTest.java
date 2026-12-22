@@ -194,6 +194,31 @@ class ConsumerScenarioTest {
   }
 
   @Test
+  void 委譲は_入口と断られたときの行き先を_シーンの名前だけで引き_コースは見ない() {
+    var service = new Service(writtenMap(), new SampleActor.Nobody());
+
+    // 来たコースが違っても、名前が合えば、そのシーンの入口と行き先が呼ばれる（D-52）
+    var response =
+        service.handle("messaging", "listConversations", "alternatives", ENTRY, RawValues.empty());
+
+    assertThat(response.status()).isEqualTo(401);
+    var success = (InteractResult.Success<?, ResponseDirective>) response.result();
+    assertThat(success.unauthorized()).isTrue();
+    assertThat(success.performedScenario())
+        .extracting(context -> (Object) context.scene())
+        .containsExactly(
+            new ListConversations.Basics.システムは参加している会話の一覧を取得する(),
+            new ListConversations.Goals.サインインしていない場合_システムはサインインを求める());
+
+    // 権限の表は、コースと名前の組で引く。表が許している種別でも、コースが違えば断る
+    var member =
+        new Service(writtenMap(), actor)
+            .handle("messaging", "listConversations", "alternatives", ENTRY, RawValues.empty());
+    assertThat(((InteractResult.Failure<?, ?>) member.result()).reason())
+        .isInstanceOf(FailureReason.NotAuthorized.class);
+  }
+
+  @Test
   void 表が許していない種別の人が入口から流すと_表が断り_行き先が無く_NotAuthorizedで終える() {
     var guest = new AccountId("account-2");
     var response = handle(writtenMap(), new SampleActor.Guest(guest), "listConversations");
