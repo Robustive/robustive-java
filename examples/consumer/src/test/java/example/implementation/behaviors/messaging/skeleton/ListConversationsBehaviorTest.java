@@ -1,8 +1,8 @@
-package example.messaging.skeleton;
+package example.implementation.behaviors.messaging.skeleton;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import example.messaging.skeleton.ListConversationsDelegate.Endpoints;
+import example.implementation.behaviors.messaging.skeleton.ListConversationsDelegate.Endpoints;
 import io.github.robustive.NotImplementedYet;
 import io.github.robustive.RawValues;
 import org.junit.jupiter.api.Test;

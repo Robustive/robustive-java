@@ -1,5 +1,5 @@
 // 生成物の形に揃えて、手で書いたもの（本物の生成物ではない。雛形の頭は「生成物。手で直さない（robustive scaffold で作り直す）」）
-package example.messaging;
+package example.domain.models;
 
 import java.util.Objects;
 

@@ -1,6 +1,7 @@
-package example;
+package example.presentation;
 
-import example.messaging.ResponseDirective;
+import example.domain.usecases.R;
+import example.domain.usecases.ResponseDirective;
 import io.github.robustive.Actor;
 import io.github.robustive.DelegateMap;
 import io.github.robustive.FailureReason;

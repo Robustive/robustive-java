@@ -1,7 +1,9 @@
-// 生成物の形に揃えて、手で書いたもの（本物の生成物ではない。雛形の頭は「生成物。手で直さない（robustive scaffold で作り直す）」）
-package example.messaging;
+// 生成物の形に揃えて、手で書いたもの（本物の生成物ではない）。example.implementation.behaviors.messaging.ListConversationsDelegate の写し
+// （パッケージだけが違う）。骨組みのままの手書きのクラスを、書いてあるものと並べるために、別のパッケージに置く（手本の都合）
+package example.implementation.behaviors.messaging.skeleton;
 
-import example.messaging.ListConversationsUsecase.ListConversations;
+import example.domain.usecases.ResponseDirective;
+import example.domain.usecases.messaging.ListConversationsUsecase.ListConversations;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.RawValues;

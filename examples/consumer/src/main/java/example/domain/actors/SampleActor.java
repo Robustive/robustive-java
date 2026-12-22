@@ -1,5 +1,6 @@
-package example.messaging;
+package example.domain.actors;
 
+import example.domain.models.AccountId;
 import io.github.robustive.Actor;
 
 /**

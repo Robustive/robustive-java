@@ -1,4 +1,4 @@
-package example;
+package example.implementation.behaviors;
 
 import io.github.robustive.InteractResult;
 import io.github.robustive.ScenarioDelegate;

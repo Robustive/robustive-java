@@ -1,16 +1,18 @@
-package example.messaging;
+package example.implementation.behaviors.messaging;
 
-import static example.messaging.ListConversationsDelegate.just;
-import static example.messaging.ListConversationsDelegate.withStatus;
+import static example.implementation.behaviors.messaging.ListConversationsDelegate.just;
+import static example.implementation.behaviors.messaging.ListConversationsDelegate.withStatus;
 
-import example.messaging.ListConversationsDelegate.Basics;
-import example.messaging.ListConversationsDelegate.Endpoints;
-import example.messaging.ListConversationsDelegate.Endpoints.Basics.入口の値_システムは参加している会話の一覧を取得する;
-import example.messaging.ListConversationsDelegate.Unauthorized;
-import example.messaging.ListConversationsUsecase.ListConversations;
+import example.domain.actors.SampleActor;
+import example.domain.repositories.ConversationQuery;
+import example.domain.usecases.ResponseDirective;
+import example.domain.usecases.messaging.ListConversationsUsecase.ListConversations;
+import example.implementation.behaviors.messaging.ListConversationsDelegate.Basics;
+import example.implementation.behaviors.messaging.ListConversationsDelegate.Endpoints;
+import example.implementation.behaviors.messaging.ListConversationsDelegate.Endpoints.Basics.入口の値_システムは参加している会話の一覧を取得する;
+import example.implementation.behaviors.messaging.ListConversationsDelegate.Unauthorized;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -27,11 +29,6 @@ import java.util.Objects;
  * エラー画面のゴール（403）で終える。
  */
 public final class ListConversationsBehavior {
-
-  /** 一覧を引く口（見本では、偽物）。検査される例外を投げてよい */
-  public interface ConversationQuery {
-    List<ConversationSummary> listParticipating(AccountId accountId) throws Exception;
-  }
 
   /** この振る舞いが使う口 */
   public record Deps(ConversationQuery conversationQuery) {

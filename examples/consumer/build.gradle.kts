@@ -11,7 +11,7 @@ java {
   toolchain { languageVersion = JavaLanguageVersion.of(libs.versions.java.get().toInt()) }
 }
 
-application { mainClass = "example.Main" }
+application { mainClass = "example.presentation.Main" }
 
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 
@@ -26,6 +26,7 @@ dependencies {
 
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.assertj.core)
+  testImplementation(libs.archunit)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 

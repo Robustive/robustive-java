@@ -1,11 +1,11 @@
-package example.messaging.skeleton;
+package example.implementation.behaviors.messaging.skeleton;
 
-import example.messaging.ListConversationsUsecase.ListConversations;
-import example.messaging.ResponseDirective;
-import example.messaging.skeleton.ListConversationsDelegate.Basics;
-import example.messaging.skeleton.ListConversationsDelegate.Endpoints;
-import example.messaging.skeleton.ListConversationsDelegate.Endpoints.Basics.入口の値_システムは参加している会話の一覧を取得する;
-import example.messaging.skeleton.ListConversationsDelegate.Unauthorized;
+import example.domain.usecases.ResponseDirective;
+import example.domain.usecases.messaging.ListConversationsUsecase.ListConversations;
+import example.implementation.behaviors.messaging.skeleton.ListConversationsDelegate.Basics;
+import example.implementation.behaviors.messaging.skeleton.ListConversationsDelegate.Endpoints;
+import example.implementation.behaviors.messaging.skeleton.ListConversationsDelegate.Endpoints.Basics.入口の値_システムは参加している会話の一覧を取得する;
+import example.implementation.behaviors.messaging.skeleton.ListConversationsDelegate.Unauthorized;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.NotImplementedYet;

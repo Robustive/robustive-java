@@ -1,6 +1,6 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-21（雛形の規約（入口の責務は、来た値の形のチェックだけ）に合わせて、入口の説明と手本を直した）
+最終更新: 2026-12-22（利用側の見本を、層のパッケージに分けた（D-50）のに合わせて、手本の場所を直した）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）、D-49（指示つきのシーンからの `progress`）
@@ -333,7 +333,7 @@ public final class Robustive {
 
 ## 3. 生成物（雛形）の形
 
-ライブラリには、Proxy に当たる仕組みが無い。補完の効く `R.ドメイン.ユースケース.コース.シーン(値)` は、生成物が、型の入れ子と static なメソッドで持つ（D-34）。生成するのは robustive-harness-ts の `scaffold`（形の正は、先方の `docs/specifications/scaffold-java.md` の 6 節と、`examples/app-java/java/`）。利用側の見本（`examples/consumer/`）と、試験の見本（`src/test/java/io/github/robustive/sample/`）は、その形に揃えて、手で書いたもの（道具の出力そのものではない。生成物に当たるファイルの頭に、そう書いた）。違うのは、パッケージの分け方（先方は domain と application の 2 つのモジュール。見本は 1 つのパッケージ）と、名前（見本のドメインとユースケース）。
+ライブラリには、Proxy に当たる仕組みが無い。補完の効く `R.ドメイン.ユースケース.コース.シーン(値)` は、生成物が、型の入れ子と static なメソッドで持つ（D-34）。生成するのは robustive-harness-ts の `scaffold`（形の正は、先方の `docs/specifications/scaffold-java.md` の 6 節と、`examples/app-java/java/`）。利用側の見本（`examples/consumer/`）と、試験の見本（`src/test/java/io/github/robustive/sample/`）は、その形に揃えて、手で書いたもの（道具の出力そのものではない。生成物に当たるファイルの頭に、そう書いた）。違うのは、パッケージの分け方（先方は domain と application の 2 つのモジュール。利用側の見本は、1 つのモジュールのまま、層ごとのパッケージ `domain`、`dependencies`、`implementation`、`presentation` に分ける（D-50）。試験の見本は 1 つのパッケージ）と、名前（見本のドメインとユースケース）。
 
 ```java
 // R.java（生成物）。インスタンスを作らない。ドメインごとに 1 行
@@ -455,7 +455,7 @@ public final class ListConversationsBehavior {
 - 全部のユースケースに同じ処理を付けたいとき（ログなど）: 置き場に入れる作り方を、1 つずつ `ScenarioDelegateWrapper` で包む（`() -> wrap(new <Usecase>Delegate(actor -> new <Usecase>Behavior(deps, actor)))`）。生成物の `BehaviorDelegates` は包まないので、包むときは、表を `DelegateMap.builder()` で組む。
 - 試験の見本の `BehaviorDelegates` には、sample.countdown が載らない（試験の計器 `CountdownBehavior` は、振る舞いを委譲そのものとして 1 つで書いたので、雛形の形の Delegate と Behavior を持たない）。そのため、それで作った表は、`requireAll(R.FACTORIES)` で、sample.countdown だけが足りない（試験で確かめた）。
 - フロントの中だけのユースケースは、`FACTORY` を作らず、一覧にも載せない（D-38）。名前で叩かれたら、空（404）。
-- 手本: `examples/consumer/src/main/java/example/`（`R.java`、`BehaviorDelegates.java`、`Service.java`（`trigger` と、名前で始める入口。見つからなければ 404）、`CompletionRecorder.java`、`messaging/ListConversationsUsecase.java`、`ListConversationsAuthorizer.java`、`ListConversationsDelegate.java`、`ListConversationsBehavior.java`、`ActorKind.java`、`messaging/skeleton/`、`Main.java`）。
+- 手本: `examples/consumer/src/main/java/example/`（`domain/usecases/R.java`、`domain/usecases/messaging/ListConversationsUsecase.java`、`ListConversationsAuthorizer.java`、`domain/actors/ActorKind.java`、`domain/repositories/ConversationQuery.java`、`dependencies/InMemoryConversationQuery.java`、`implementation/behaviors/BehaviorDelegates.java`、`CompletionRecorder.java`、`implementation/behaviors/messaging/ListConversationsDelegate.java`、`ListConversationsBehavior.java`、`implementation/behaviors/messaging/skeleton/`、`presentation/Service.java`（`trigger` と、名前で始める入口。見つからなければ 404）、`presentation/Main.java`）。層の向きは、見本の試験 `LayerRulesTest`（ArchUnit）が守る。
 
 ## 4. 守ること
 

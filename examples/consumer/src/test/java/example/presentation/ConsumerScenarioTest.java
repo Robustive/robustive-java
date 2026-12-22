@@ -1,17 +1,19 @@
-package example;
+package example.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import example.messaging.AccountId;
-import example.messaging.ActorKind;
-import example.messaging.ConversationSummary;
-import example.messaging.ListConversationsAuthorizer;
-import example.messaging.ListConversationsBehavior;
-import example.messaging.ListConversationsDelegate;
-import example.messaging.ListConversationsUsecase.ListConversations;
-import example.messaging.ResponseDirective;
-import example.messaging.SampleActor;
+import example.domain.actors.ActorKind;
+import example.domain.actors.SampleActor;
+import example.domain.models.AccountId;
+import example.domain.models.ConversationSummary;
+import example.domain.usecases.R;
+import example.domain.usecases.ResponseDirective;
+import example.domain.usecases.messaging.ListConversationsAuthorizer;
+import example.domain.usecases.messaging.ListConversationsUsecase.ListConversations;
+import example.implementation.behaviors.BehaviorDelegates;
+import example.implementation.behaviors.messaging.ListConversationsBehavior;
+import example.implementation.behaviors.messaging.ListConversationsDelegate;
 import io.github.robustive.Actor;
 import io.github.robustive.Context;
 import io.github.robustive.Course;

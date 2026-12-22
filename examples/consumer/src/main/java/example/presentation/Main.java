@@ -1,18 +1,21 @@
-package example;
+package example.presentation;
 
-import example.messaging.AccountId;
-import example.messaging.ConversationSummary;
-import example.messaging.ListConversationsBehavior;
-import example.messaging.ListConversationsDelegate;
-import example.messaging.ListConversationsUsecase.ListConversations;
-import example.messaging.ResponseDirective;
-import example.messaging.SampleActor;
+import example.dependencies.InMemoryConversationQuery;
+import example.domain.actors.SampleActor;
+import example.domain.models.AccountId;
+import example.domain.repositories.ConversationQuery;
+import example.domain.usecases.R;
+import example.domain.usecases.ResponseDirective;
+import example.domain.usecases.messaging.ListConversationsUsecase.ListConversations;
+import example.implementation.behaviors.BehaviorDelegates;
+import example.implementation.behaviors.CompletionRecorder;
+import example.implementation.behaviors.messaging.ListConversationsBehavior;
+import example.implementation.behaviors.messaging.ListConversationsDelegate;
 import io.github.robustive.Context;
 import io.github.robustive.DelegateMap;
 import io.github.robustive.FailureReason;
 import io.github.robustive.InteractResult;
 import io.github.robustive.RawValues;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -32,9 +35,8 @@ public final class Main {
 
   private Main() {}
 
-  /** 一覧を引く口は、偽物（決まった 1 件を返す） */
-  static final ListConversationsBehavior.ConversationQuery QUERY =
-      accountId -> List.of(new ConversationSummary("conversation-1", "はじめての会話"));
+  /** 一覧を引く口は、偽物（{@link InMemoryConversationQuery}。決まった 1 件を返す） */
+  static final ConversationQuery QUERY = new InMemoryConversationQuery();
 
   /** 振る舞いに渡す依存（生成物の形の {@code BehaviorDelegates.Deps}。ドメインごとに入れ子） */
   static final BehaviorDelegates.Deps DEPS =
@@ -57,9 +59,13 @@ public final class Main {
         .put(
             R.Messaging.ListConversations.FACTORY,
             () ->
-                new example.messaging.skeleton.ListConversationsDelegate(actor ->
-                    new example.messaging.skeleton.ListConversationsBehavior(
-                        new example.messaging.skeleton.ListConversationsBehavior.Deps(), actor)))
+                new example.implementation.behaviors.messaging.skeleton.ListConversationsDelegate(
+                    actor ->
+                        new example.implementation.behaviors.messaging.skeleton
+                            .ListConversationsBehavior(
+                            new example.implementation.behaviors.messaging.skeleton
+                                .ListConversationsBehavior.Deps(),
+                            actor)))
         .build();
   }
 
