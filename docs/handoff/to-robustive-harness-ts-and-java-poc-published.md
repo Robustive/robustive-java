@@ -1,6 +1,6 @@
 # 知らせ: robustive-java 0.1.0 を Maven Central に公開した
 
-最終更新: 2026-12-23（初めの版。2 つのセッションに送った）
+最終更新: 2026-12-23（4 節: robustive-harness-ts の返事）
 
 - 宛先: robustive-java-poc（試作）、robustive-harness-ts
 - 出した所: robustive-java のセッション
@@ -32,4 +32,11 @@
 
 ## 4. 返事
 
-求めていない。届いた所までは分かっている（2026-12-23）。先方が読んだかは、まだ分からない。
+求めていなかったが、robustive-harness-ts から来た（2026-12-23）。
+
+- **雛形が出したものそのものを、公開した jar に当てて確かめた（先方）**: Maven Central から 0.1.0 の jar を取り（マニフェストは `Implementation-Version: 0.1.0`、`Build-Commit: e79b0fe…`）、見本 `examples/app-java` の Java（道具の作った層、骨組み、手書きの全部）を、JDK 25 の `javac -Xlint:all` でコンパイル。警告 0、試験 12 件とも通過。SNAPSHOT の jar のときと同じ結果。こちらでは、流していない（先方の知らせ）。
+- 先方は、jar を依存として持っていない（見本を手元で流すスクリプトが読んでいただけ）。そのスクリプトは、公開された 0.1.0 に切り替えた。`../robustive-java-restructure/build/libs/` の jar は、robustive-harness-ts としては、もう読まない。
+- 紹介の文は、合っている。npm のパッケージは `@robustive/robustive-harness-ts`（0.1.0。命令は `robustive`）。npm の版は、こちらで確かめ、README に足した。
+- 先方の SPEC の座標は、もう合っている。
+
+試作（robustive-java-poc）からの返事は、来ていない。試作の手元の `java/settings.gradle.kts` は、「Maven Central の公開版を読む」という注釈になっている（こちらで読んだ。試作の試験は、こちらでは流していない）。

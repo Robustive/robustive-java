@@ -39,7 +39,7 @@ robustive-java は、組み合わせて使う 3 つのうちの 1 つです。
 | 名前 | 役割 |
 |---|---|
 | [Robustive-ts](https://github.com/Robustive/robustive-ts) | TypeScript の実行の仕組み。シナリオは、ここで **Scenes の定義**（`const XxxScenes = { basics: …, alternatives: …, goals: … } satisfies Scenes`）として書きます。 |
-| [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) | Scenes の定義を読む CLI。定義からロバストネス図を作り、図を定義とコードに照らして確かめ（`check`）、コードの骨組みを作ります（`scaffold`）。 |
+| [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) | Scenes の定義を読む CLI（命令は `robustive`。npm のパッケージは `@robustive/robustive-harness-ts`）。定義からロバストネス図を作り、図を定義とコードに照らして確かめ（`check`）、コードの骨組みを作ります（`scaffold`）。 |
 | robustive-java（このライブラリ） | Java の実行の仕組み。同じシナリオを、Java のバックエンドで流します。 |
 
 TypeScript で書いた Scenes の定義が、シナリオのただ 1 つの出どころです。バックエンドが Java のとき（robustive-harness-ts の設定で `code.backend: "java"`）、その `scaffold` が、シーンの名前と、シーンをこのライブラリにつなぐ Java のコードを作ります。シナリオを、Java でもう一度書くことはありません。

@@ -39,7 +39,7 @@ robustive-java is one of three pieces that are meant to be used together.
 | Piece | What it does |
 |---|---|
 | [Robustive-ts](https://github.com/Robustive/robustive-ts) | The TypeScript runtime. Scenarios are defined here, as **Scenes definitions** (`const XxxScenes = { basics: …, alternatives: …, goals: … } satisfies Scenes`). |
-| [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) | A CLI that reads the Scenes definitions. It draws robustness diagrams from them, checks the diagrams against the definitions and the code (`check`), and creates code skeletons (`scaffold`). |
+| [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) | A CLI (`robustive`, the npm package `@robustive/robustive-harness-ts`) that reads the Scenes definitions. It draws robustness diagrams from them, checks the diagrams against the definitions and the code (`check`), and creates code skeletons (`scaffold`). |
 | robustive-java (this library) | The Java runtime. It runs the same scenarios on a Java backend. |
 
 The Scenes definitions, written in TypeScript, are the single source of the scenarios. When the backend is Java (`code.backend: "java"` in the config of robustive-harness-ts), its `scaffold` generates the Java code that names the scenes and connects them to this library, so you do not write the scenarios a second time in Java.
