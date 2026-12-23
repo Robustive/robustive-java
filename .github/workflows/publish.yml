@@ -58,7 +58,7 @@ jobs:
       # 手で起こしたとき: Secrets の鍵で署名して、ランナーの中の空のディレクトリに出す（外へは上げない。Release も作らない）
       - name: Sign and publish to a local directory
         if: github.event_name == 'workflow_dispatch'
-        run: ./gradlew --no-watch-fs publishToMavenLocal "-Dmaven.repo.local=${RUNNER_TEMP}/m2"
+        run: ./gradlew --no-watch-fs publishToMavenLocal --stacktrace "-Dmaven.repo.local=${RUNNER_TEMP}/m2"
         env:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
