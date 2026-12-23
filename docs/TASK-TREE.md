@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-23（T-2.10: 公開まで自動にする、と決まった）
+最終更新: 2026-12-23（0.1.0 を公開した。版を 0.1.1-SNAPSHOT に進めた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -39,7 +39,7 @@
 
 ## マイルストーン 2: 配る
 
-- [~] **T-2.1** Maven Central に配る設定（署名、publish）。**設定は入れた（D-54）。上げることは、まだ 1 回もしていない**: ソースと javadoc の jar、POM（開発者は組織の名前）、上げても自動で公開しない、守り 3 つ（すぐ公開するタスクは失敗、鍵なしのリリースは失敗、`checkPom`）。根 226 件、見本 26 件、失敗 0・飛ばし 0、手元への出力（メインが流した）。守りを壊して通ること・落ちる文は、サブエージェントの報告（メインは、守りのコードを読んだだけ）。手順は `docs/deploy/maven-central.md`。準備（名前空間、鍵、トークン、`~/.gradle/gradle.properties`）は、ユーザーが済ませた。本物の鍵での署名は、メインが手元への出力で確かめた（`.asc` 5 つ、`gpg --verify` が通った）。push、版を `0.1.0` に、上げる、は済んだ（2026-12-23 に、`main`（`e79b0fe`。版 `0.1.0`）を push し、`publishToMavenCentral` で Portal に上げた（deployment id `8a73ae04-4bc0-493b-83c1-a3c98512940a`。上がっただけで、公開はまだ。Portal の検証の結果は、こちらでは見ていない））。残り: ユーザーが Portal で Publish、そのあとタグ `v0.1.0` と、版を次の `-SNAPSHOT` に進めること。ライセンスは Apache-2.0 に決まり、根に `LICENSE` を置いた（D-53）。名前空間 `io.github.robustive` の証明は、ユーザーが済ませた（2026-12-23）。残る準備: 署名の鍵、push、POM の開発者の名前。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
+- [~] **T-2.1** Maven Central に配る設定（署名、publish）。**設定は入れた（D-54）。上げることは、まだ 1 回もしていない**: ソースと javadoc の jar、POM（開発者は組織の名前）、上げても自動で公開しない、守り 3 つ（すぐ公開するタスクは失敗、鍵なしのリリースは失敗、`checkPom`）。根 226 件、見本 26 件、失敗 0・飛ばし 0、手元への出力（メインが流した）。守りを壊して通ること・落ちる文は、サブエージェントの報告（メインは、守りのコードを読んだだけ）。手順は `docs/deploy/maven-central.md`。準備（名前空間、鍵、トークン、`~/.gradle/gradle.properties`）は、ユーザーが済ませた。本物の鍵での署名は、メインが手元への出力で確かめた（`.asc` 5 つ、`gpg --verify` が通った）。push、版を `0.1.0` に、上げる、は済んだ（2026-12-23 に、`main`（`e79b0fe`。版 `0.1.0`）を push し、`publishToMavenCentral` で Portal に上げた（deployment id `8a73ae04-4bc0-493b-83c1-a3c98512940a`。上がっただけで、公開はまだ。Portal の検証の結果は、こちらでは見ていない））。**ユーザーが Portal で Publish を押した（2026-12-23）。** 版は、次の `0.1.1-SNAPSHOT` に進めた（壊す変更を入れるときは、`0.2.0-SNAPSHOT` に上げる。D-10）。残り: Maven Central に並んだことと、座標で読めることの確かめ、タグ `v0.1.0`（確認してから）。ライセンスは Apache-2.0 に決まり、根に `LICENSE` を置いた（D-53）。名前空間 `io.github.robustive` の証明は、ユーザーが済ませた（2026-12-23）。残る準備: 署名の鍵、push、POM の開発者の名前。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
 - [~] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れた（D-55）。`checkJarManifest` が `check` に入る。2 回ビルドして `Build-Time` が変わること、根 226 件・見本 26 件（失敗 0・飛ばし 0）は、メインが流した。壊して落ちること、`.git` の無い写し、リリースの版をきれいなコミットからだけ上げる守りは、サブエージェントの報告（写しと `--dry-run` で） → SPEC 2.1 R-7
 - [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（先方に渡り、返事が来た: `docs/handoff/from-robustive-harness-ts-scaffold-shape.md`。5.1 節と 9 節を、返事に合わせて直した。D-15） → SPEC 2.1 R-6
 - [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。先方に渡り、試作は切り替えを済ませて、答えが来た: `docs/handoff/from-robustive-java-poc-proposals.md`） → D-9
