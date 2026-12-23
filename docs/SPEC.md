@@ -187,7 +187,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 
 - 日付: 2026-12-16
 - 決定: `Robustive#usecaseFrom(String domain, String usecase, String course, String sceneName, RawValues raw)` が `Optional<Usecase<?, ?>>` を返す。ドメインかユースケースの名前が登録に無ければ、空（投げない）。名前から引く口（`find`、のちに `scenarioFrom`）と、登録の型の入口の口（`entry`、のちに `usecaseFrom`）は、公開の型から無くす。振る舞いの側の `Scenario#entry`、`ScenarioDelegate#entry` は、残す。コースとシーンの名前が無いときは、今までどおり、流したときの失敗（`NoSuchScene`）。決まった id は `withId`。
-- 理由: Robustive-ts 2.0.0 が、`Robustive#usecaseFrom` の 1 つだけを入れた（`../robustive-ts/docs/handoff/usecase-from.md`、先方の D-18）。呼ぶ側（HTTP の層）の形を、2 つの言語で揃える。
+- 理由: Robustive-ts 1.3.0（決めた時点では、先方は 2.0.0 と呼んでいた。公開の版は、先方の CHANGELOG で確かめた）が、`Robustive#usecaseFrom` の 1 つだけを入れた（`../robustive-ts/docs/handoff/usecase-from.md`、先方の D-18）。呼ぶ側（HTTP の層）の形を、2 つの言語で揃える。
 - 却下した案: 委譲の `entry` も無くし、生の値から record を作る変換を生成物が持つ（生成の道具の直しが大きい。「外から始めてよいシーンか」を `next` が知れない）。2 段の形（`scenarioFrom(…).usecaseFrom(…)`）のまま（Robustive-ts と食い違う）。コースとシーンの名前を、作る時点で照合する（生成物が名前を登録する要がある）。
 - 代償: 委譲の `entry` は、Robustive-ts に無いメソッドのまま。名前が無いときの返り方が、2 通りある（空と、失敗の結果）。
 - **測っていないもの**: HTTP の層で、空と `NoSuchScene` の 2 つを 404 に揃える書き方が、手間にならないか（利用側の見本には、HTTP の層が無い）。

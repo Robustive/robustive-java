@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-22（手本の switch を、`course + "." + sceneName` にした。D-52 の改めた版）
+最終更新: 2026-12-23（T-2.6 は済んでいた、と直した。Robustive-ts の版の表記を、公開の版に直した）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -32,7 +32,7 @@
 - [-] **T-1.7** `Choreography#interactedBy`（もとの D-11） — 取り止め。D-12 に置き換え（実装は `cfface2` にある。T-1.9 で消す）
 - [~] **T-1.8** 注釈の残りを直した。Robustive-ts 1.2.0 のソースに無い識別子を「TypeScript の `X`」と書いていた所を、言葉に直し、ある識別子は「Robustive-ts の `X`」にした。差分は、注釈の行だけ
 - [~] **T-1.9** 公開の型を Robustive-ts に揃えた（`Robustive`、`Usecase`、`Scenario`、`ScenarioDelegate`、`ScenarioFactory`、`InteractResult`、`interactedByAsync`）。見本に `R` を手で書いた。根 91 件、見本 9 件、失敗 0。9 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC 3.5、R-8、D-12、[specifications/robustive-flow.md](./specifications/robustive-flow.md)
-- [~] **T-1.10** 名前から作る口を `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つにまとめた（Robustive-ts 2.0.0 に合わせた）。根 95 件、見本 9 件、失敗 0。3 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-13
+- [~] **T-1.10** 名前から作る口を `R.usecaseFrom(domain, usecase, course, sceneName, raw)` の 1 つにまとめた（Robustive-ts 1.3.0 に合わせた。決めた時点では、先方は 2.0.0 と呼んでいた）。根 95 件、見本 9 件、失敗 0。3 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-13
 - [~] **T-1.11** `usecaseFrom` に、委譲を作るもの（`DelegateProvider`）を渡す口を足した。見本の `R` に `Delegates` を手で書いた。根 107 件、見本 11 件、失敗 0。4 通り壊して、どれも落ちた（壊したのは、サブエージェント） → SPEC D-14
 - [~] **T-1.12** 見本 2 つ（`examples/consumer`、試験の `sample/`）の `Requirements` と `Delegates` を、本物の雛形と同じ、ドメインごとに入れ子の形に揃えた。本体は、javadoc の 2 行だけ。根 108 件、見本 11 件、失敗 0。4 通り壊して、どれも落ちた（壊したのは、サブエージェント）。本物の雛形そのものを、Gradle で組み立てることは、していない → SPEC D-15
 - [ ] **T-1.5** 人が触る回: ユーザーが、利用側の見本を手元で流し、依存の書き方、`R.…シーン().interactedBy(actor)` の書き味と補完、`NotImplementedYet` の出方を見る
@@ -44,7 +44,7 @@
 - [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（先方に渡り、返事が来た: `docs/handoff/from-robustive-harness-ts-scaffold-shape.md`。5.1 節と 9 節を、返事に合わせて直した。D-15） → SPEC 2.1 R-6
 - [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。先方に渡り、試作は切り替えを済ませて、答えが来た: `docs/handoff/from-robustive-java-poc-proposals.md`） → D-9
 - [~] **T-2.7** 試作からの提案の採否を、ユーザーに確かめて、採るものを入れた。提案 1（アクターの型引数）は見送り → D-16。提案 2 は採った: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にした（`[~]`。根 114 件、見本 11 件、失敗 0。2 通り壊して落ちた（壊したのは、サブエージェント）） → D-17。提案 3 も採った: `ScenarioDelegateWrapper`（根 130 件、見本 14 件、失敗 0。3 通り壊して落ちた（壊したのは、サブエージェント）） → D-18。`.dockerignore` を置いた。試作への返事 `docs/handoff/to-robustive-java-poc-proposals-reply.md`（まだ、先方には渡していない）
-- [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。まだ、先方には渡していない（渡すのは、ユーザー）
+- [~] **T-2.6** Robustive-ts 向けの指示書（入口の仕組みを、Robustive-ts にも入れる）`docs/handoff/to-robustive-ts-entry.md`。先方に渡り、Robustive-ts は `Robustive#usecaseFrom` の 1 つだけを入れた（1.3.0。返事: `../robustive-ts/docs/handoff/usecase-from.md`）。Java の側は、T-1.10 で合わせた。残りは無い
 - [~] **T-2.8** robustive-harness-ts への頼み: `R` に、型の付いた `usecaseFrom` を生成する `docs/handoff/to-robustive-harness-ts-typed-usecase-from.md`（先方が作った: `docs/handoff/from-robustive-harness-ts-typed-usecase-from.md`。`R.Delegates` は `DelegateProvider` でなくなった） → D-17、D-19
 - [~] **T-1.13** 見本 2 つの `R` を、新しい雛形に合わせた（型の付いた `usecaseFrom` を足し、`Delegates` から `delegateFor` を外した）。本体は、javadoc だけ。根 136 件、見本 16 件、失敗 0。5 通り壊して、2 つはコンパイルの誤り、3 つは試験が落ちた（壊したのは、サブエージェント）。 残りだった「1 か所で包む書き方」は、T-1.14 で片付いた（足さない）
 - [~] **T-1.14** ライブラリの、名前から引く口（`Robustive#usecaseFrom` の 2 つ）と `DelegateProvider` を消した。本体から、未検査のキャストが無くなった。根 120 件、見本 15 件、失敗 0、飛ばし 0（メインが流した。件数が減ったのは、消した口の試験と、重なる試験を除いたため）。14 通り壊して、どれも落ちた（壊したのは、サブエージェント）。「1 か所で、型の付いたまま、全部の委譲を包む」口（`DelegateWrapping`）は、足していない。試作と robustive-harness-ts には、セッションの間の知らせで伝えた（2026-12-17）。試作は、もう合わせてある（試作の `e29e9ab`。試作の検査が通った、は先方の知らせ。こちらは、コードを読んだだけ）。robustive-harness-ts も、合わせてある（先方の `97b6b97`。こちらの `819981d` のソースと合わせて `javac -Xlint:all` で誤り 0、見本の試験 6 件、は先方の知らせ。`819981d` から今まで、こちらの `src` と `examples` は変わっていない。Gradle と座標で組み立てることは、どちらもしていない） → SPEC D-20
