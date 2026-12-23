@@ -1,10 +1,10 @@
 # Maven Central に出す手順
 
-最終更新: 2026-12-23（0.1.0 を公開した）
+最終更新: 2026-12-23（タグの push で GitHub Actions が公開する手順に改めた。D-56）
 
-- もとの決定: [SPEC.md](../SPEC.md) の D-4、D-6、D-10、D-53、D-54
+- もとの決定: [SPEC.md](../SPEC.md) の D-4、D-6、D-10、D-53、D-54、D-55、D-56
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
-- **上げることも、公開することも、毎回、ユーザーに確認してから行う。公開した版は、取り消せない。**
+- **タグの push は、公開そのもの（D-56）。タグを打つことも、push することも、毎回、ユーザーに確認してから行う。公開した版は、取り消せない。**
 
 ## 1. いちどだけの準備（ユーザー）
 
@@ -32,24 +32,54 @@ signingInMemoryKeyPassword=<鍵のパスフレーズ>
 
 環境変数で渡すときは、名前の頭に `ORG_GRADLE_PROJECT_` を付ける。性質の名前は、プラグイン `com.vanniktech.maven.publish` 0.37.0 の文書で確かめた（サブエージェント。メインは、文書を読み直していない）。
 
-## 2. 版を出すとき
+## 2. GitHub の Secrets（いちどだけ。ユーザー）
 
-1. リモートに push されていること（POM が指すリポジトリが、実在する）。
-2. `build.gradle.kts` の版を、`-SNAPSHOT` の無い版にし、README 2 つ（`README.md`、`README.ja.md`）の頭の「準備中」の行を外して、コミットする（D-10）。作業ツリーに、変更を残さない。
-3. 根と見本の `check` を通す。
-4. 手元に出して、中身を見る: `./gradlew --no-watch-fs publishToMavenLocal -Dmaven.repo.local=<空のディレクトリ>`。jar、ソースの jar、javadoc の jar、POM、それぞれの `.asc` があること。
-5. **ユーザーに確認してから**、上げる: `./gradlew --no-watch-fs publishToMavenCentral`。上がるだけで、公開はされない。
-6. ユーザーが、Portal の Deployments の画面で中身を見て、Publish を押す。やめるときは、Drop。
-7. 公開のあと、タグを打つ（ユーザーに確認してから）。版を、次の版の `-SNAPSHOT` に進める。
+置く場所: GitHub のリポジトリ Robustive/robustive-java の Settings → Secrets and variables → Actions → Repository secrets。ワークフロー（`.github/workflows/publish.yml`）が、`ORG_GRADLE_PROJECT_…` の環境変数で Gradle の性質に渡す。
 
-## 3. ビルドが止める所
+| Secret の名前 | 入れる値 | Gradle の性質 |
+|---|---|---|
+| `MAVEN_CENTRAL_USERNAME` | Portal の User Token の名前 | `mavenCentralUsername` |
+| `MAVEN_CENTRAL_PASSWORD` | Portal の User Token のパスワード（Portal に入るパスワードではない） | `mavenCentralPassword` |
+| `SIGNING_IN_MEMORY_KEY` | 署名の秘密鍵を、文字で書き出したもの: `gpg --export-secret-keys --armor <鍵の ID>` の出力をまるごと（`-----BEGIN PGP PRIVATE KEY BLOCK-----` から `-----END PGP PRIVATE KEY BLOCK-----` まで） | `signingInMemoryKey` |
+| `SIGNING_IN_MEMORY_KEY_PASSWORD` | その鍵のパスフレーズ | `signingInMemoryKeyPassword` |
 
-- `publishAndReleaseToMavenCentral`（上げてすぐ公開する）は、流すと必ず失敗する。公開は、6 のとおり、人が行う。
+- 鍵の ID は、`gpg --list-secret-keys --keyid-format long` で分かる。書き出した鍵は、Secrets に貼ったら、ファイルに残さない（端末に出したときは、端末の履歴にも気を付ける）。
+- 手元の `~/.gradle/gradle.properties` は、鍵の束のファイルで渡す形 (b) のまま。Actions は、中身で渡す形 (a) を使う。
+- Secrets を置いたら、下の 3 の「手で起こす」で、公開せずに確かめる。
+
+## 3. 版を出すとき（タグの push。D-56）
+
+1. `build.gradle.kts` の版を、`-SNAPSHOT` の無い版（例 `0.1.1`）にしてコミットする（D-10）。作業ツリーに、変更を残さない。
+2. 根と見本の `check` を、手元で通す（`--no-watch-fs` を付ける）。
+3. **ユーザーに確認してから**、そのコミットを push する。
+4. **ユーザーに確認してから**、そのコミットにタグ `v<版>`（例 `v0.1.1`）を付けて push する: `git tag v0.1.1 && git push origin v0.1.1`。
+5. Actions の「Publish to Maven Central」が流れる: 根と見本の `check` → `publishAndReleaseToMavenCentral`（上げて、そのまま公開）→ GitHub の Release を作る。結果は、リポジトリの Actions の画面で見る。
+6. 版を、次の版の `-SNAPSHOT`（例 `0.1.2-SNAPSHOT`）に進めて、コミットする。
+
+タグが版に合わない（例: 版が `0.1.1` で、タグが `v0.1.2`）と、ビルドの守りが、上げる前に落とす（下の 5）。そのときは、タグを消して（`git push --delete origin <タグ>`、`git tag -d <タグ>`）、正しいコミットに打ち直す。
+
+### 手で起こす（公開せずに確かめる）
+
+Actions の画面で「Publish to Maven Central」を選び、「Run workflow」で、ブランチ（ふつうは `main`）を選んで流す。流れるのは、根と見本の `check` と、Secrets の鍵で署名して、ランナーの中の空のディレクトリに出す所まで（`publishToMavenLocal`）。jar、ソースの jar、javadoc の jar、POM、`.module` のそれぞれに `.asc` があることを確かめる。**外へは上げない。Release も作らない**（公開の段と Release の段は、タグの push のときだけ流れる）。Central のトークンは、この口では使わないので、確かめられない。
+
+## 4. Actions が使えないとき（手元から上げて、Portal で公開する）
+
+1. 3 の 1〜3 と同じ（リリースの版にしてコミットし、`check` を通し、push する）。
+2. 手元に出して、中身を見る: `./gradlew --no-watch-fs publishToMavenLocal -Dmaven.repo.local=<空のディレクトリ>`。jar、ソースの jar、javadoc の jar、POM、それぞれの `.asc` があること。
+3. **ユーザーに確認してから**、上げる: `./gradlew --no-watch-fs publishToMavenCentral`。上がるだけで、公開はされない。
+4. ユーザーが、Portal の Deployments の画面で中身を見て、Publish を押す。やめるときは、Drop。
+5. 公開のあと、タグを打つ（ユーザーに確認してから）。**このタグの push で、Actions が流れ、同じ版をもう一度上げようとする**（Central は、公開した版を上げ直せないので、そこで落ちるはず。確かめていない）。版を、次の版の `-SNAPSHOT` に進める。
+
+## 5. ビルドが止める所
+
+- `publishAndReleaseToMavenCentral`（上げてすぐ公開する。`enableAutomaticMavenCentralPublishing` も）は、GitHub Actions の上で、push されたタグの名前が `v<build.gradle.kts の版>` に合うときだけ通る（環境変数 `GITHUB_ACTIONS` が `true`、`GITHUB_REF_TYPE` が `tag`、`GITHUB_REF_NAME` が `v<版>`）。それ以外（手元、タグでない実行、タグと版が合わない）は、上げる前に失敗する（D-56）。手元から上げる口は `publishToMavenCentral`（上げるだけ）。
 - リリースの版を、鍵なしで上げようとすると、上げる前に失敗する。
 - リリースの版を、コミットしていない変更がある状態、または git が読めない状態で上げようとすると、上げる前に失敗する（D-55）。
 - POM に、必須の項目が無い、または email が入っていると、`check`（`checkPom`）が落ちる。
+- jar のマニフェストに、版、コミット、ビルドの時刻が、このビルドの値で入っていないと、`check`（`checkJarManifest`）が落ちる（D-55）。
 
-## 4. 確かめていないこと
+## 6. 確かめていないこと
 
 - 公開のあと、利用側から座標で読めること。ユーザーが、Portal の画面で Publish を押した（2026-12-23）。上げることは、確かめた: 2026-12-23 に、`main`（`e79b0fe`。版 `0.1.0`）を push し、`publishToMavenCentral` で Portal に上げた（deployment id `8a73ae04-4bc0-493b-83c1-a3c98512940a`。上がっただけで、公開はまだ。Portal の検証の結果は、こちらでは見ていない）。本物の鍵での署名は、確かめた（2026-12-23。手元に出した jar、ソースの jar、javadoc の jar、POM、`.module` の 5 つに `.asc` が付き、`gpg --verify` がどれも正しい署名と言った）。
 - プラグインが試している Gradle は 9.6.0 まで。このリポジトリは 9.9.4（手元の `check` と `publishToMavenLocal` は通る）。
+- 実際のランナーでの動き（D-56）。手元で確かめたのは、ビルドの守り（環境変数を変えて `--dry-run`）と、捨ての鍵で署名して出したときの `.asc` の確かめ（手で起こす口と同じ手順）まで。タグの push での公開と Release の作成は、タグを push するまで流れない。

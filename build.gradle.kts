@@ -1,5 +1,6 @@
 // 実行の仕組み（Robustive の Java 版）。本体は JDK だけを読む。Spring、DB、HTTP を読まない（層の守りは LayerRulesTest）。
 // 公開の設定は、Maven Central（Central Portal）に上げる所まで（docs/SPEC.md の D-54）。上げたものの公開は、人が Portal の画面で行う。
+// ただし、タグ v<版> の push で起きた GitHub Actions は、上げてそのまま公開する（D-56。.github/workflows/publish.yml）。
 // 鍵とトークンは、ここに置かない。Gradle の性質（~/.gradle/gradle.properties か環境変数）で渡す。
 
 import com.vanniktech.maven.publish.JavaLibrary
@@ -70,18 +71,33 @@ val hasSigningKey =
   providers.gradleProperty("signingInMemoryKey").isPresent ||
     providers.gradleProperty("signing.keyId").isPresent
 
-// 上げることと、公開することを分ける守り（D-54）。実行のグラフができた時点（何かを上げる前）で落とす。
-// 1. 上げてすぐ公開するタスク（プラグインが作る）は、流すと必ず失敗させる
+// GitHub Actions の上で、push されたタグから起きた実行か（D-56）。GitHub が置く環境変数を読む
+val onGitHubActions = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+val refType = providers.environmentVariable("GITHUB_REF_TYPE").orNull
+val refName = providers.environmentVariable("GITHUB_REF_NAME").orNull
+
+// 上げることと、公開することの守り（D-54、D-56）。実行のグラフができた時点（何かを上げる前）で落とす。
+// 1. 上げてすぐ公開するタスク（プラグインが作る）は、GitHub Actions の上で、タグ v<版> の push から起きたときだけ通す
 // 2. リリースの版（-SNAPSHOT で終わらない版）を、署名の鍵なしで Central へ上げるタスクは、失敗させる
 val releaseImmediatelyTasks = listOf("publishAndReleaseToMavenCentral", "enableAutomaticMavenCentralPublishing")
 val isSnapshot = version.toString().endsWith("-SNAPSHOT")
 gradle.taskGraph.whenReady {
   val immediate = allTasks.filter { it.project == project && it.name in releaseImmediatelyTasks }
   if (immediate.isNotEmpty()) {
-    throw GradleException(
-      "${immediate.joinToString { it.path }} は、流せない（上げてすぐ公開するため。D-54）。" +
-        "公開は Portal の画面で人が行う。上げるのは publishToMavenCentral"
-    )
+    val expectedTag = "v${version}"
+    val reason =
+      when {
+        !onGitHubActions -> "手元からは流せない（GitHub Actions の上でだけ流す）"
+        refType != "tag" -> "タグの push から起きた実行でない（GITHUB_REF_TYPE: ${refType ?: "無い"}）"
+        refName != expectedTag -> "タグ ${refName ?: "（無い）"} と版 ${version} が合わない（タグは ${expectedTag} であること）"
+        else -> null
+      }
+    if (reason != null) {
+      throw GradleException(
+        "${immediate.joinToString { it.path }} は、上げてすぐ公開するタスク。${reason}（D-56）。" +
+          "手元から上げる口は publishToMavenCentral（上げるだけ。公開は Portal の画面で人が行う）"
+      )
+    }
   }
   val toCentral =
     allTasks.filterIsInstance<PublishToMavenRepository>().filter {
@@ -111,7 +127,8 @@ mavenPublishing {
   configure(JavaLibrary(javadocJar = JavadocJar.Javadoc(), sourcesJar = SourcesJar.Sources()))
   coordinates(group.toString(), "robustive-java", version.toString())
 
-  // 上げる所まで。自動で公開しない（公開は、人が Portal で中身を見てから行う）
+  // 既定は、上げる所まで（公開は、人が Portal で中身を見てから行う）。すぐ公開するのは
+  // publishAndReleaseToMavenCentral を流したときだけで、それは上の守りが GitHub Actions のタグの実行に限る（D-56）
   publishToMavenCentral(automaticRelease = false)
 
   // 鍵が Gradle の性質で渡されているときだけ署名する。鍵が無くても `check` と `publishToMavenLocal` は通る

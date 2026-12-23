@@ -1,0 +1,83 @@
+name: Publish to Maven Central
+
+# タグ v<版> の push で、検査を流し、Maven Central に上げてそのまま公開し、Release を作る（→ docs/SPEC.md D-56）。
+# 手で起こしたとき（workflow_dispatch）は、検査と、署名つきでランナーの中に出す所まで。外へは上げない。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  # Release の作成に write が要る（Central へは、Secrets のトークンで認証する）
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 浅い clone（既定の 1 コミット）でよい。マニフェストの Build-Commit（git rev-parse HEAD）と
+      # dirty の判定（git status --porcelain）は、取り出したコミットと作業ツリーだけを読む（→ D-55）
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # このリポジトリは Gradle に JDK を取らせない（gradle.properties）。setup-java が JAVA_HOME をこの JDK に向ける
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - run: ./gradlew --no-watch-fs check
+      - run: ./gradlew --no-watch-fs -p examples/consumer check
+
+      # 上げて、そのまま公開する。タグが v<build.gradle.kts の版> に合わないと、ビルドの守りが上げる前に落とす（→ D-56）。
+      # マニフェストにビルドの時刻を入れるので、ここで作る jar は、上の check の jar とは別のビルドになる（→ D-55）
+      - name: Publish to Maven Central
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: ./gradlew --no-watch-fs publishAndReleaseToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+
+      # タグを push しただけでは Release は作られないので、公開が通った後に作る。
+      # ノートは --generate-notes に任せる（前の Release 以降のコミットを GitHub が並べる）。gh は ubuntu-latest に同梱
+      - name: Create GitHub Release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # 手で起こしたとき: Secrets の鍵で署名して、ランナーの中の空のディレクトリに出す（外へは上げない。Release も作らない）
+      - name: Sign and publish to a local directory
+        if: github.event_name == 'workflow_dispatch'
+        run: ./gradlew --no-watch-fs publishToMavenLocal "-Dmaven.repo.local=${RUNNER_TEMP}/m2"
+        env:
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+
+      # 署名が付いたことを確かめる（jar、ソースの jar、javadoc の jar、POM のそれぞれに .asc）
+      - name: Check signatures
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          dir="${RUNNER_TEMP}/m2/io/github/robustive/robustive-java"
+          ls -R "${dir}"
+          missing=0
+          for f in $(find "${dir}" -type f \( -name '*.jar' -o -name '*.pom' \)); do
+            if [ ! -f "${f}.asc" ]; then
+              echo "署名が無い: ${f}"
+              missing=1
+            fi
+          done
+          count=$(find "${dir}" -type f -name '*.asc' | wc -l)
+          echo ".asc の数: ${count}"
+          if [ "${missing}" -ne 0 ] || [ "${count}" -lt 4 ]; then
+            exit 1
+          fi
