@@ -6,7 +6,7 @@ robustive-java is the Java runtime of the Robustive framework: a small library t
 
 It is the Java counterpart of [Robustive-ts](https://github.com/Robustive/robustive-ts). What you can do with Robustive-ts, you can do here; the shape is simplified where Java makes it simpler.
 
-> **Status:** `0.1.0` is being prepared and is not on Maven Central yet. Until `1.0.0`, a change in the second number may break the public types.
+> Until `1.0.0`, a change in the second number of the version may break the public types.
 
 ## Requirements
 

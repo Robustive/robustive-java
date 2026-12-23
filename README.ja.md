@@ -6,7 +6,7 @@ robustive-java は、Robustive フレームワークの Java の実行の仕組�
 
 [Robustive-ts](https://github.com/Robustive/robustive-ts) の Java 版です。Robustive-ts でできることは、こちらでもできます。形は、Java で単純にできる所は、単純にしています。
 
-> **状態:** `0.1.0` は準備中で、まだ Maven Central にありません。`1.0.0` までは、2 桁目が上がるときに、公開の型が壊れることがあります。
+> `1.0.0` までは、版の 2 桁目が上がるときに、公開の型が壊れることがあります。
 
 ## 要るもの
 

@@ -25,8 +25,8 @@ plugins {
 
 group = "io.github.robustive"
 
-// 公開の前のビルドの版は、次に出す版に -SNAPSHOT を付ける（docs/SPEC.md の D-10）
-version = "0.1.0-SNAPSHOT"
+// 公開の版。公開のあとは、次に出す版に -SNAPSHOT を付ける（docs/SPEC.md の D-10）
+version = "0.1.0"
 
 java {
   // JDK は、Gradle を動かす JDK（JAVA_HOME）か、手元に入っているものから探す。取りには行かない（gradle.properties）

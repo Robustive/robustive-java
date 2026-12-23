@@ -16,9 +16,8 @@ import java.util.function.Supplier;
  * （{@code R.ドメイン.ユースケース.コース.シーン(値)}）が返す。振る舞いを {@link #set} で渡し、{@link #interactedBy} で流す。
  *
  * <pre>{@code
- * R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する()
- *     .set(delegateMap.get(usecase))
- *     .interactedBy(actor);
+ * var usecase = R.Messaging.ListConversations.Basics.システムは参加している会話の一覧を取得する();
+ * usecase.set(delegateMap.get(usecase)).interactedBy(actor);
  * }</pre>
  *
  * <p>作るのは、{@link UsecaseFactory#create}（シーンから）と、{@link UsecaseFactory#usecaseFrom}（コースとシーンの名前と生の値から。

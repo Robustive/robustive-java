@@ -22,7 +22,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
   // ソースの道を書かない。座標だけ（composite build のあいだは、settings.gradle.kts の includeBuild が、根のプロジェクトに置き換える）
-  implementation("io.github.robustive:robustive-java:0.1.0-SNAPSHOT")
+  implementation("io.github.robustive:robustive-java:0.1.0")
 
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.assertj.core)

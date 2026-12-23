@@ -810,7 +810,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   - 道具: Gradle のプラグイン `com.vanniktech.maven.publish`（Central Portal に上げる口を持つ）。版は `libs.versions.toml` に持つ。
   - 署名: 鍵とトークンは、リポジトリに置かない。Gradle の性質（`~/.gradle/gradle.properties` か環境変数）で渡す。鍵が無いときも、手元の Maven リポジトリに出すこと（`publishToMavenLocal`）と `check` は、通る。
   - **Portal に上げることと、公開することを、分ける。** ビルドは、上げる所まで（自動で公開しない）。公開は、ユーザーが Portal の画面で中身を見て、行う。
-  - 版は、公開のコミットで `0.1.0` にする（今は `0.1.0-SNAPSHOT`。D-10）。
+  - 版は、公開のコミットで `0.1.0` にする（D-10。2026-12-23 に `0.1.0` にした）。
   - ビルドの守り（裁量）: 上げてすぐ公開するタスク（`publishAndReleaseToMavenCentral`）は、流すと必ず失敗する。リリースの版を、署名の鍵なしで上げようとしたら、上げる前に失敗する。POM に必須の項目が無い、または email があると、`check`（`checkPom`）が落ちる。
   - 手順: [deploy/maven-central.md](./deploy/maven-central.md)。
 - 理由: 公開した版は、取り消せない（D-4）。上げたものを人が見てから公開できる形にする。本体（`src/main`）の依存は、増えない（プラグインは、ビルドの道具）。
