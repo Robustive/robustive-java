@@ -1,6 +1,6 @@
 # Maven Central に出す手順
 
-最終更新: 2026-12-23（準備が済んだ。本物の鍵での署名を確かめた。まだ、1 回も上げていない）
+最終更新: 2026-12-23（0.1.0 を Portal に上げた。公開は、まだ）
 
 - もとの決定: [SPEC.md](../SPEC.md) の D-4、D-6、D-10、D-53、D-54
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -51,5 +51,5 @@ signingInMemoryKeyPassword=<鍵のパスフレーズ>
 
 ## 4. 確かめていないこと
 
-- Portal に上げること（まだ、1 回もしていない）。本物の鍵での署名は、確かめた（2026-12-23。手元に出した jar、ソースの jar、javadoc の jar、POM、`.module` の 5 つに `.asc` が付き、`gpg --verify` がどれも正しい署名と言った）。
+- Portal の検証の結果と、公開（ユーザーが、Portal の画面で行う）。上げることは、確かめた: 2026-12-23 に、`main`（`e79b0fe`。版 `0.1.0`）を push し、`publishToMavenCentral` で Portal に上げた（deployment id `8a73ae04-4bc0-493b-83c1-a3c98512940a`。上がっただけで、公開はまだ。Portal の検証の結果は、こちらでは見ていない）。本物の鍵での署名は、確かめた（2026-12-23。手元に出した jar、ソースの jar、javadoc の jar、POM、`.module` の 5 つに `.asc` が付き、`gpg --verify` がどれも正しい署名と言った）。
 - プラグインが試している Gradle は 9.6.0 まで。このリポジトリは 9.9.4（手元の `check` と `publishToMavenLocal` は通る）。
