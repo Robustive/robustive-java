@@ -1,6 +1,6 @@
 # Maven Central に出す手順
 
-最終更新: 2026-12-23（タグの push で GitHub Actions が公開する手順に改めた。D-56）
+最終更新: 2026-12-24（手で起こす口が、実際のランナーで通った）
 
 - もとの決定: [SPEC.md](../SPEC.md) の D-4、D-6、D-10、D-53、D-54、D-55、D-56
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -45,6 +45,7 @@ signingInMemoryKeyPassword=<鍵のパスフレーズ>
 
 - 鍵の ID は、`gpg --list-secret-keys --keyid-format long` で分かる。書き出した鍵は、Secrets に貼ったら、ファイルに残さない（端末に出したときは、端末の履歴にも気を付ける）。
 - 手元の `~/.gradle/gradle.properties` は、鍵の束のファイルで渡す形 (b) のまま。Actions は、中身で渡す形 (a) を使う。
+- **鍵は、ブラウザの欄に貼らず、端末から直に渡す**: `gpg --export-secret-keys --armor <鍵の ID> | gh secret set SIGNING_IN_MEMORY_KEY --repo Robustive/robustive-java`。2026-12-23 に、いちど置いた値では `Could not read PGP secret key` で落ち、置き直して通った（落ちた値のどこが違ったかは、分かっていない）。
 - Secrets を置いたら、下の 3 の「手で起こす」で、公開せずに確かめる。
 
 ## 3. 版を出すとき（タグの push。D-56）
@@ -82,4 +83,4 @@ Actions の画面で「Publish to Maven Central」を選び、「Run workflow」
 
 - 雛形が出したものそのものを、公開した jar に当ててコンパイルすること。0.1.0 は公開済みで（2026-12-23。ユーザーが Portal の画面で Publish）、何も無い新しいプロジェクトから座標だけで読めることは、確かめた。上げることは、確かめた: 2026-12-23 に、`main`（`e79b0fe`。版 `0.1.0`）を push し、`publishToMavenCentral` で Portal に上げた（deployment id `8a73ae04-4bc0-493b-83c1-a3c98512940a`。上がっただけで、公開はまだ。Portal の検証の結果は、こちらでは見ていない）。本物の鍵での署名は、確かめた（2026-12-23。手元に出した jar、ソースの jar、javadoc の jar、POM、`.module` の 5 つに `.asc` が付き、`gpg --verify` がどれも正しい署名と言った）。
 - プラグインが試している Gradle は 9.6.0 まで。このリポジトリは 9.9.4（手元の `check` と `publishToMavenLocal` は通る）。
-- 実際のランナーでの動き（D-56）。手元で確かめたのは、ビルドの守り（環境変数を変えて `--dry-run`）と、捨ての鍵で署名して出したときの `.asc` の確かめ（手で起こす口と同じ手順）まで。タグの push での公開と Release の作成は、タグを push するまで流れない。
+- タグの push での公開と Release の作成（D-56）。タグを push するまで流れない。手で起こす口は、実際のランナーで通った（2026-12-23。実行 51354999764 のやり直し、`main` の `348115e`: 根と見本の `check`、Secrets の鍵での署名、`.asc` 5 つ）。Portal のトークンの 2 つの Secrets は、この口では使わないので、まだ確かめていない。
