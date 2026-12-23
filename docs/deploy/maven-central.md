@@ -1,0 +1,54 @@
+# Maven Central に出す手順
+
+最終更新: 2026-12-23（初めの版。まだ、1 回も上げていない）
+
+- もとの決定: [SPEC.md](../SPEC.md) の D-4、D-6、D-10、D-53、D-54
+- 正は SPEC。食い違ったら、SPEC を正として、ここを直す
+- **上げることも、公開することも、毎回、ユーザーに確認してから行う。公開した版は、取り消せない。**
+
+## 1. いちどだけの準備（ユーザー）
+
+| 準備 | 状態 |
+|---|---|
+| Central Portal（central.sonatype.com）のアカウントと、名前空間 `io.github.robustive` の証明 | 済み（2026-12-23） |
+| 署名の鍵（GPG）を作り、公開鍵を鍵サーバーに上げる | まだ |
+| Portal で、上げるためのトークン（User Token）を作る | まだ |
+| 鍵とトークンを、`~/.gradle/gradle.properties` に書く（下） | まだ |
+
+`~/.gradle/gradle.properties`（リポジトリには置かない）:
+
+```properties
+mavenCentralUsername=<User Token の名前>
+mavenCentralPassword=<User Token のパスワード。Portal に入るパスワードではない>
+# 鍵は、どちらか一方の形で渡す
+# (a) 中身で渡す。gpg --export-secret-keys --armor <鍵の ID> の出力
+signingInMemoryKey=<鍵の中身>
+signingInMemoryKeyPassword=<鍵のパスフレーズ>
+# (b) 鍵の束のファイルで渡す
+# signing.keyId=<鍵の ID の末尾 8 桁>
+# signing.password=<鍵のパスフレーズ>
+# signing.secretKeyRingFile=<鍵の束のファイルの道>
+```
+
+環境変数で渡すときは、名前の頭に `ORG_GRADLE_PROJECT_` を付ける。性質の名前は、プラグイン `com.vanniktech.maven.publish` 0.37.0 の文書で確かめた（サブエージェント。メインは、文書を読み直していない）。
+
+## 2. 版を出すとき
+
+1. リモートに push されていること（POM が指すリポジトリが、実在する）。
+2. `build.gradle.kts` の版を、`-SNAPSHOT` の無い版にして、コミットする（D-10）。
+3. 根と見本の `check` を通す。
+4. 手元に出して、中身を見る: `./gradlew --no-watch-fs publishToMavenLocal -Dmaven.repo.local=<空のディレクトリ>`。jar、ソースの jar、javadoc の jar、POM、それぞれの `.asc` があること。
+5. **ユーザーに確認してから**、上げる: `./gradlew --no-watch-fs publishToMavenCentral`。上がるだけで、公開はされない。
+6. ユーザーが、Portal の Deployments の画面で中身を見て、Publish を押す。やめるときは、Drop。
+7. 公開のあと、タグを打つ（ユーザーに確認してから）。版を、次の版の `-SNAPSHOT` に進める。
+
+## 3. ビルドが止める所
+
+- `publishAndReleaseToMavenCentral`（上げてすぐ公開する）は、流すと必ず失敗する。公開は、6 のとおり、人が行う。
+- リリースの版を、鍵なしで上げようとすると、上げる前に失敗する。
+- POM に、必須の項目が無い、または email が入っていると、`check`（`checkPom`）が落ちる。
+
+## 4. 確かめていないこと
+
+- 本物の鍵での署名と、Portal に上げること（まだ、1 回もしていない）。
+- プラグインが試している Gradle は 9.6.0 まで。このリポジトリは 9.9.4（手元の `check` と `publishToMavenLocal` は通る）。

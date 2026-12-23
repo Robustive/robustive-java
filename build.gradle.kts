@@ -1,9 +1,16 @@
 // 実行の仕組み（Robustive の Java 版）。本体は JDK だけを読む。Spring、DB、HTTP を読まない（層の守りは LayerRulesTest）。
-// 公開（publish、署名）の設定は、まだ置かない。
+// 公開の設定は、Maven Central（Central Portal）に上げる所まで（docs/SPEC.md の D-54）。上げたものの公開は、人が Portal の画面で行う。
+// 鍵とトークンは、ここに置かない。Gradle の性質（~/.gradle/gradle.properties か環境変数）で渡す。
+
+import com.vanniktech.maven.publish.JavaLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
+import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
   `java-library`
   alias(libs.plugins.spotless)
+  alias(libs.plugins.maven.publish)
 }
 
 group = "io.github.robustive"
@@ -17,6 +24,15 @@ java {
 }
 
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
+
+// javadoc は日本語。読む文字コードと、出す HTML の文字コードを、手元の設定に頼らず UTF-8 に決める
+tasks.withType<Javadoc>().configureEach {
+  options.encoding = "UTF-8"
+  (options as StandardJavadocDocletOptions).apply {
+    docEncoding = "UTF-8"
+    charSet = "UTF-8"
+  }
+}
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
@@ -38,3 +54,120 @@ spotless {
     googleJavaFormat(libs.versions.google.java.format.get()).formatJavadoc(false)
   }
 }
+
+// 署名の鍵が、Gradle の性質で渡されているか（プラグインの文書にある 2 つの形: 中身で渡すか、鍵の束のファイルで渡すか）
+val hasSigningKey =
+  providers.gradleProperty("signingInMemoryKey").isPresent ||
+    providers.gradleProperty("signing.keyId").isPresent
+
+// 上げることと、公開することを分ける守り（D-54）。実行のグラフができた時点（何かを上げる前）で落とす。
+// 1. 上げてすぐ公開するタスク（プラグインが作る）は、流すと必ず失敗させる
+// 2. リリースの版（-SNAPSHOT で終わらない版）を、署名の鍵なしで Central へ上げるタスクは、失敗させる
+val releaseImmediatelyTasks = listOf("publishAndReleaseToMavenCentral", "enableAutomaticMavenCentralPublishing")
+val isSnapshot = version.toString().endsWith("-SNAPSHOT")
+gradle.taskGraph.whenReady {
+  val immediate = allTasks.filter { it.project == project && it.name in releaseImmediatelyTasks }
+  if (immediate.isNotEmpty()) {
+    throw GradleException(
+      "${immediate.joinToString { it.path }} は、流せない（上げてすぐ公開するため。D-54）。" +
+        "公開は Portal の画面で人が行う。上げるのは publishToMavenCentral"
+    )
+  }
+  val toCentral =
+    allTasks.filterIsInstance<PublishToMavenRepository>().filter {
+      it.project == project && it.repository.name == "mavenCentral"
+    }
+  if (toCentral.isNotEmpty() && !isSnapshot && !hasSigningKey) {
+    throw GradleException(
+      "リリースの版 ${version} を、署名の鍵なしで Central へ上げようとした（${toCentral.joinToString { it.path }}）。" +
+        "鍵を Gradle の性質（signingInMemoryKey か signing.keyId）で渡す"
+    )
+  }
+}
+
+// 公開（docs/SPEC.md の D-54）。出すもの: 本体の jar、ソースの jar、javadoc の jar、POM（鍵があれば、それぞれの署名）
+mavenPublishing {
+  configure(JavaLibrary(javadocJar = JavadocJar.Javadoc(), sourcesJar = SourcesJar.Sources()))
+  coordinates(group.toString(), "robustive-java", version.toString())
+
+  // 上げる所まで。自動で公開しない（公開は、人が Portal で中身を見てから行う）
+  publishToMavenCentral(automaticRelease = false)
+
+  // 鍵が Gradle の性質で渡されているときだけ署名する。鍵が無くても `check` と `publishToMavenLocal` は通る
+  if (hasSigningKey) {
+    signAllPublications()
+  }
+
+  pom {
+    name = "robustive-java"
+    description = "The Robustive runtime for Java: a small library that depends only on the JDK."
+    url = "https://github.com/Robustive/robustive-java"
+    licenses {
+      license {
+        name = "The Apache License, Version 2.0"
+        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+      }
+    }
+    // 開発者は、組織の名前だけ。個人の名前とメールは書かない（D-54。checkPom が確かめる）
+    developers {
+      developer {
+        id = "robustive"
+        name = "Robustive"
+        url = "https://github.com/Robustive"
+      }
+    }
+    scm {
+      url = "https://github.com/Robustive/robustive-java"
+      connection = "scm:git:git://github.com/Robustive/robustive-java.git"
+      developerConnection = "scm:git:ssh://git@github.com/Robustive/robustive-java.git"
+    }
+  }
+}
+
+// POM の守り。Central が求める項目があり、メールが入っていないことを、生成した POM を読んで確かめる。`check` に入る
+val checkPom =
+  tasks.register("checkPom") {
+    group = "verification"
+    description = "生成した POM に、Central の必須の項目があり、email が無いことを確かめる"
+    val generatePom = tasks.named<GenerateMavenPom>("generatePomFileForMavenPublication")
+    inputs.files(generatePom)
+    val pomFile = generatePom.map { it.destination }
+    doLast {
+      val file = pomFile.get()
+      val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+      fun texts(path: List<String>): List<String> {
+        var nodes = listOf(doc.documentElement as org.w3c.dom.Node)
+        for (step in path) {
+          nodes =
+            nodes.flatMap { parent ->
+              val children = parent.childNodes
+              (0 until children.length).map { children.item(it) }.filter { it.nodeName == step }
+            }
+        }
+        return nodes.map { it.textContent.trim() }
+      }
+      val required =
+        listOf(
+          listOf("name"),
+          listOf("description"),
+          listOf("url"),
+          listOf("licenses", "license", "name"),
+          listOf("licenses", "license", "url"),
+          listOf("developers", "developer", "name"),
+          listOf("scm", "url"),
+          listOf("scm", "connection"),
+          listOf("scm", "developerConnection"),
+        )
+      val missing = required.filter { path -> texts(path).none { it.isNotEmpty() } }
+      val emails = doc.getElementsByTagName("email").length
+      val problems = buildList {
+        missing.forEach { add("無い: ${it.joinToString("/")}") }
+        if (emails > 0) add("email が ${emails} 個ある（個人のメールは、POM に書かない。D-54）")
+      }
+      if (problems.isNotEmpty()) {
+        throw GradleException("POM（${file}）が、公開の決まりを満たさない:\n  " + problems.joinToString("\n  "))
+      }
+    }
+  }
+
+tasks.named("check") { dependsOn(checkPom) }

@@ -12,6 +12,9 @@ junit = "6.1.3"
 assertj = "3.27.7"
 # 層の守りの試験（LayerRulesTest）。1.4.1 から、Java 25 のクラスファイル（69）を読む
 archunit = "1.5.1"
+# Maven Central（Central Portal）に上げる道具（docs/SPEC.md の D-54）。2026-12-23 に、Gradle Plugin Portal と Maven Central の
+# maven-metadata.xml で、安定版の最新が 0.37.0（2026-06-21）と調べた。Gradle 9.0.0 以上（CHANGELOG）。9.9.4 で動くことは、手元で確かめた
+maven-publish = "0.37.0"
 
 [libraries]
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
@@ -21,3 +24,4 @@ archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" 
 
 [plugins]
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }
