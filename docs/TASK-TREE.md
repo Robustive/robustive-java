@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-23（0.1.0 の公開を締めた。T-2.10 の実装を入れた）
+最終更新: 2026-12-23（作業ツリー 2 つを片づけた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -68,6 +68,7 @@
   - 2026-12-22: ユーザーの指示で、試作（robustive-java-poc）に知らせた（まとめ `docs/handoff/to-robustive-java-poc-restructure.md` を今の形に直してから。受け箱に届いた、まで）。試作は `../../robustive-java`（`main`）を composite build で読んでいるので、次のビルドでコンパイルできなくなる。前の形（`5e19108`）の作業ツリーを `../robustive-java-before-restructure` に置き、読む先の変え方を伝えた（試していない）。待ち: 試作の返事（先に訊いた 5 点）と、組み立ての確かめ。
   - 2026-12-22: 試作の返事（まとめの 6 節）。試作は、組み直しの版にもう合わせてあり、`main` の `4e0302a` を読んで、Java の検査が通った（試作が流した。こちらは流していない）。先に訊いた 5 点は、どれも当たらない、との見立て。前の形の作業ツリーは使われなかったので、片づけた。残り: 手で触る確かめ（試作の側も、まだ）、雛形の switch（D-52）の返事。
   - 2026-12-22: ユーザーが D-52 を改めた（コースは残す。switch は `course + "." + sceneName`。`<Usecase>Delegate` と権限の表の両方）。`[~]` 手本を合わせた（`…Delegate` 4 つ、`…Authorizer` 4 つ、計器 2 つ。本体は直していない）。コースだけ違う入口は、`NoSuchScene`（見本では 404）に戻った（試験 3 件の期待を戻し、見本の試験 1 件を書き換えた）。メインが流し直して、根 226 件、見本 26 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（`unauthorized` のフィールドが空の 3 か所は、case の文字を壊しても落ちない、との報告）。先方（robustive-harness-ts）にも、同じ形が入った（先方の手元の `2c93e45`。文書の 26 節）。残り: 見本の `Main` の表示の文に、斜線の表記（`入口 basics/…`）が 2 行残る（動きには関わらない）。
+  - 2026-12-23: 作業ツリー `../robustive-java-restructure` と `../robustive-java-authorization` を消した（ユーザーの承認）。ブランチ `feature/restructure`、`feature/authorization` は手元に残る（どちらも `main` に入っている）。上の行にある 2 つの作業ツリーの道は、もう無い。robustive-harness-ts も試作も、Maven Central の 0.1.0 を読む。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
 - [~] **T-2.10** （実装を入れた。SPEC の D-56。`.github/workflows/publish.yml`、ビルドの守り、手順の文書。**実際のランナーでは、まだ 1 回も流れていない。** 残り: ユーザーが GitHub の Secrets に 4 つの値を置く → 手で起こす口で確かめる → 次の版のタグで、初めて通しで流れる）タグ（`v*`）の push で GitHub Actions が回り、Maven Central に上げる形にする（ユーザーの希望。2026-12-23。「今後でよい」）。手本は Robustive-ts の `.github/workflows/publish.yml`。**公開まで自動にする（ユーザーの決定。2026-12-23）**: タグを push することが、公開の確認になる。着手のときに、SPEC の D-54（上げることと公開を分ける。すぐ公開するタスクは失敗させる）を、先に改める（Actions の中だけ通すか、守りを外すか）。入れる守り: タグと `build.gradle.kts` の版が合うこと。秘密の値は 4 つ（Portal のトークン 2 つ、鍵の中身、パスフレーズ）
 - [~] **T-2.5** README（使い方、依存の 1 行）。英語の `README.md` と、日本語の `README.ja.md`（頭で互いにリンク。ユーザーの指定）。頭の「`0.1.0` は準備中」の行は、公開のコミットで外す
