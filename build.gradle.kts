@@ -5,7 +5,17 @@
 import com.vanniktech.maven.publish.JavaLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.SourcesJar
+import java.io.ByteArrayOutputStream
+import java.time.Instant
+import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
+import java.util.jar.JarFile
+import javax.inject.Inject
 import javax.xml.parsers.DocumentBuilderFactory
+import org.gradle.process.ExecOperations
+
+// このビルドを始めた時刻（設定を読み始めた時刻）。jar の Build-Time は、これより前にならない（D-55。checkJarManifest が確かめる）
+val buildStartedAt: Instant = Instant.now().truncatedTo(ChronoUnit.MILLIS)
 
 plugins {
   `java-library`
@@ -82,6 +92,17 @@ gradle.taskGraph.whenReady {
       "リリースの版 ${version} を、署名の鍵なしで Central へ上げようとした（${toCentral.joinToString { it.path }}）。" +
         "鍵を Gradle の性質（signingInMemoryKey か signing.keyId）で渡す"
     )
+  }
+  // 3. リリースの版を、コミットが読めない、またはコミットしていない変更がある状態で Central へ上げるタスクは、失敗させる（D-55）
+  if (toCentral.isNotEmpty() && !isSnapshot) {
+    val commit = gitCommit().orNull
+    if (commit == null || commit.endsWith("-dirty")) {
+      val state = if (commit == null) "git が読めない" else "コミットしていない変更がある（${commit}）"
+      throw GradleException(
+        "リリースの版 ${version} を、${state}状態で Central へ上げようとした（${toCentral.joinToString { it.path }}）。" +
+          "どのビルドかを指せない jar は、公開しない（D-55）。変更をコミットし、作業ツリーをきれいにしてから上げる"
+      )
+    }
   }
 }
 
@@ -171,3 +192,114 @@ val checkPom =
   }
 
 tasks.named("check") { dependsOn(checkPom) }
+
+// git のコミット（40 桁）。コミットしていない変更（未追跡のファイルを含む）があれば、末尾に -dirty。
+// git が読めない（git が無い、リポジトリでない）ときは、値なし（測っていない値を、出さない。D-55）
+abstract class GitCommitValueSource : ValueSource<String, GitCommitValueSource.Params> {
+  interface Params : ValueSourceParameters {
+    val workingDir: DirectoryProperty
+  }
+
+  @get:Inject abstract val execOperations: ExecOperations
+
+  private fun git(vararg args: String): String? =
+    try {
+      val out = ByteArrayOutputStream()
+      val result =
+        execOperations.exec {
+          workingDir = parameters.workingDir.get().asFile
+          commandLine("git", *args)
+          standardOutput = out
+          errorOutput = ByteArrayOutputStream()
+          isIgnoreExitValue = true
+        }
+      if (result.exitValue == 0) out.toString(Charsets.UTF_8) else null
+    } catch (e: Exception) {
+      null
+    }
+
+  override fun obtain(): String? {
+    val head = git("rev-parse", "--verify", "HEAD")?.trim() ?: return null
+    if (!Regex("[0-9a-f]{40}").matches(head)) return null
+    val status = git("status", "--porcelain") ?: return null
+    return if (status.isBlank()) head else "$head-dirty"
+  }
+}
+
+fun gitCommit(): Provider<String> =
+  providers.of(GitCommitValueSource::class) { parameters.workingDir = layout.projectDirectory }
+
+// 本体の jar のマニフェスト（D-55）。ソースの jar と javadoc の jar は、触らない。
+// Build-Time は、設定を読むたびに変わる。マニフェストは jar の入力なので、ビルドし直すと、jar が作り直しになる
+val buildTime: String = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()
+val buildCommit = gitCommit()
+
+tasks.named<Jar>("jar") {
+  manifest {
+    attributes(
+      "Implementation-Title" to "robustive-java",
+      "Implementation-Version" to project.version.toString(),
+      "Build-Time" to buildTime,
+    )
+    buildCommit.orNull?.let { attributes("Build-Commit" to it) }
+  }
+}
+
+// マニフェストの守り。作った jar を読んで、4 つの項目があり、Build-Commit が今の git に合い、
+// Build-Time がこのビルドを始めた時刻より前でないことを確かめる。`check` に入る
+val checkJarManifest =
+  tasks.register("checkJarManifest") {
+    group = "verification"
+    description = "本体の jar のマニフェストに、版、コミット、ビルドの時刻が、このビルドの値で入っていることを確かめる"
+    val jarTask = tasks.named<Jar>("jar")
+    inputs.files(jarTask)
+    val jarFile = jarTask.flatMap { it.archiveFile }
+    // 確かめる時点の git を、jar に入れた値とは別に読み直す
+    val currentCommit = gitCommit()
+    val expectedVersion = project.version.toString()
+    val startedAt = buildStartedAt
+    doLast {
+      val file = jarFile.get().asFile
+      val attrs = JarFile(file).use { it.manifest?.mainAttributes }
+      fun attr(name: String): String? = attrs?.getValue(name)
+      val problems = buildList {
+        val title = attr("Implementation-Title")
+        if (title != "robustive-java") add("Implementation-Title が robustive-java でない（実際: ${title ?: "無い"}）")
+        val version = attr("Implementation-Version")
+        if (version != expectedVersion) add("Implementation-Version が版 ${expectedVersion} でない（実際: ${version ?: "無い"}）")
+
+        val commit = attr("Build-Commit")
+        val now = currentCommit.orNull
+        // git が読めない所（.git の無いソースの写しなど）では、Build-Commit が無いのが正しい（測っていない値を、出さない）
+        when {
+          commit == null && now == null -> Unit
+          commit == null -> add("Build-Commit が無い（いまの git: ${now}）")
+          now == null -> add("Build-Commit（${commit}）を確かめられない（いま git が読めない）")
+          commit != now ->
+            add("Build-Commit が、いまの HEAD と変更の有無に合わない（jar: ${commit}、いま: ${now}）")
+        }
+
+        val time = attr("Build-Time")
+        if (time == null) {
+          add("Build-Time が無い")
+        } else {
+          val parsed =
+            try {
+              Instant.parse(time)
+            } catch (e: DateTimeParseException) {
+              null
+            }
+          when {
+            parsed == null -> add("Build-Time（${time}）が、UTC の ISO 8601 の時刻として読めない")
+            parsed.isBefore(startedAt) ->
+              add("Build-Time（${time}）が、このビルドを始めた時刻（${startedAt}）より前（古いビルドの jar を読んでいる）")
+          }
+        }
+      }
+      if (problems.isNotEmpty()) {
+        throw GradleException("jar のマニフェスト（${file}）が、D-55 を満たさない:\n  " + problems.joinToString("\n  "))
+      }
+    }
+  }
+
+tasks.named("check") { dependsOn(checkJarManifest) }
