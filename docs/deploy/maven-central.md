@@ -1,6 +1,6 @@
 # Maven Central に出す手順
 
-最終更新: 2026-12-23（初めの版。まだ、1 回も上げていない）
+最終更新: 2026-12-23（準備が済んだ。本物の鍵での署名を確かめた。まだ、1 回も上げていない）
 
 - もとの決定: [SPEC.md](../SPEC.md) の D-4、D-6、D-10、D-53、D-54
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
@@ -11,9 +11,9 @@
 | 準備 | 状態 |
 |---|---|
 | Central Portal（central.sonatype.com）のアカウントと、名前空間 `io.github.robustive` の証明 | 済み（2026-12-23） |
-| 署名の鍵（GPG）を作り、公開鍵を鍵サーバーに上げる | まだ |
-| Portal で、上げるためのトークン（User Token）を作る | まだ |
-| 鍵とトークンを、`~/.gradle/gradle.properties` に書く（下） | まだ |
+| 署名の鍵（GPG）を作り、公開鍵を鍵サーバーに上げる | 済み（2026-12-23。RSA 4096、期限 2028-12-22。鍵サーバーに上がったことは、こちらでは見ていない） |
+| Portal で、上げるためのトークン（User Token）を作る | 済み（2026-12-23。ユーザーの知らせ。トークンが通るかは、上げるまで分からない） |
+| 鍵とトークンを、`~/.gradle/gradle.properties` に書く（下） | 済み（2026-12-23。鍵の束のファイルで渡す形 (b)。`gpg --export-secret-keys <鍵の ID> > ~/.gnupg/secring.gpg` で書き出した） |
 
 `~/.gradle/gradle.properties`（リポジトリには置かない）:
 
@@ -50,5 +50,5 @@ signingInMemoryKeyPassword=<鍵のパスフレーズ>
 
 ## 4. 確かめていないこと
 
-- 本物の鍵での署名と、Portal に上げること（まだ、1 回もしていない）。
+- Portal に上げること（まだ、1 回もしていない）。本物の鍵での署名は、確かめた（2026-12-23。手元に出した jar、ソースの jar、javadoc の jar、POM、`.module` の 5 つに `.asc` が付き、`gpg --verify` がどれも正しい署名と言った）。
 - プラグインが試している Gradle は 9.6.0 まで。このリポジトリは 9.9.4（手元の `check` と `publishToMavenLocal` は通る）。
