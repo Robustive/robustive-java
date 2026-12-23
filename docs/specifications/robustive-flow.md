@@ -1,11 +1,11 @@
 # Robustive-ts でできることを、Java の単純な形で（`R.…シーン(値)` と `trigger`）
 
-最終更新: 2026-12-22（`<Usecase>Delegate` と権限の表の `switch` を、コースとシーンの名前を点でつないだ文字（`course + "." + sceneName`）で引くようにした（D-52））
+最終更新: 2026-12-23（手本の Robustive-ts 1.5.0 が npm に公開された、と書き改めた）
 
 - 対象: ライブラリの公開の型（`io.github.robustive`）と、生成物（雛形）の形
 - もとの決定: [SPEC.md](../SPEC.md) の D-12（流れ）、D-21〜D-29（権限まわり、シーンの印）、D-30〜D-45（組み直し）、D-46（包む口の確かめ）、D-47、D-48（2 回流したとき、権限の確かめの回数）、D-49（指示つきのシーンからの `progress`）、D-51（手本の手書きは、フィールド 3 つ）
 - 根拠: [decisions/D-12-align-with-robustive-ts.md](../decisions/D-12-align-with-robustive-ts.md)、[decisions/D-30-robustive-ts-capabilities.md](../decisions/D-30-robustive-ts-capabilities.md)
-- 手本: Robustive-ts 1.5.0（未公開。先方のブランチ `feature/authorizations`）の `src/usecase.ts`、`src/actor.ts`
+- 手本: Robustive-ts 1.5.0（2026-12-23 に npm に公開された。タグ `v1.5.0`、master の `47c1495`）の `src/usecase.ts`、`src/actor.ts`
 - 正は SPEC。食い違ったら、SPEC を正として、ここを直す
 
 ## 1. 流れ
@@ -509,7 +509,7 @@ SPEC に書いていない判断を、実装で置いた所（決めたら、SPE
 1. 本物の雛形（robustive-harness-ts の `examples/app-java/java/`）を、Gradle で、このライブラリへの依存（座標、`includeBuild`）として組み立てること（先方は、`javac` を直に流して確かめた）。雛形の印の文字と、`Usecase.pathOf` の出力を、1 つずつ照らすこと。
 2. Robustive-ts の `keys`（名前を文字で引く口）、`typeGuards` は、置いていない。求めが出たら足す。
 3. 仮想スレッドで流したとき、振る舞いの中の JDBC などが、スレッドを止めて困らないか（Java 24 から、`synchronized` で仮想スレッドが留まる問題は直っているはず。確かめていない）。
-4. Robustive-ts 1.5.0 は、未公開（先方のブランチ `feature/authorizations`）。5 節に書いた先方の動きは、先方の知らせと文書（と `src/usecase.ts`、`src/actor.ts` の該当の行）から読んだもので、こちらでは、コードを当てて流していない。
+4. Robustive-ts 1.5.0 は、公開された（2026-12-23 に npm に公開された。タグ `v1.5.0`、master の `47c1495`）。5 節に書いた先方の動きは、先方の知らせと文書（と `src/usecase.ts`、`src/actor.ts` の該当の行）から読んだもので、こちらでは、コードを当てて流していない。
 5. 試作（robustive-java-poc）は、まだ、組み直しの形（D-33〜D-44）に合わせていない。雛形（robustive-harness-ts の `scaffold`）の出す形には、手本を揃えた（3 節）が、雛形の出力そのものを、このライブラリの試験で流してはいない（1 の項）。
 6. 権限まわりの実装と、組み直しは、`main` には入っていない（権限まわりは `feature/authorization`、組み直しは `feature/restructure`）。
 7. エディタの補完が、入れ物を通した型（`R.Messaging.ListConversations.Basics.…`）でも効くか（コンパイルと実行は、見本と試験で確かめた）。

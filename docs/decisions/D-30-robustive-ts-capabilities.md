@@ -1,13 +1,13 @@
 # D-30: Robustive-ts でできることの一覧と、Java の案との突き合わせ
 
-最終更新: 2026-12-20（「漏れと、決めること」に、ユーザーの決定（D-31、D-32）を入れた）
+最終更新: 2026-12-23（Robustive-ts 1.5.0 が npm に公開された、と書き改めた）
 
 - もとの決定: `docs/SPEC.md` の D-30（Robustive-ts でできることを実現し、形は、Java で単純にできる所は単純にする）。未決 12、13、14。
 - 正は SPEC。この文書は、決めるための材料。**ここに書いた案は、決定ではない。**
 
 ## 読んだもの
 
-- Robustive-ts: ブランチ `feature/authorizations`（`dc1dd81`。1.5.0 は、まだ npm に出ていない）の `src/usecase.ts`、`src/actor.ts`、`src/enum.ts`、`src/index.ts`。
+- Robustive-ts: ブランチ `feature/authorizations`（`dc1dd81`。決めた時点では、1.5.0 は npm に出ていなかった。2026-12-23 に npm に公開された。タグ `v1.5.0`、master の `47c1495`）の `src/usecase.ts`、`src/actor.ts`、`src/enum.ts`、`src/index.ts`。
 - 使われ方: prototype-boilerplate（ブランチ `robustive-ts-1.5`）の `src`、inspector。機能ごとに、その語を含むファイルの数を数えた（下の「使われ方」の列）。**inspector の数は、作業ツリーの写しを含むらしく、大きく出ている。有る・無いだけを読む。**
 - Java: ブランチ `feature/authorization` の `src/main`。
 
@@ -112,4 +112,4 @@
 
 - inspector の中の、使われ方の中身（数えただけ。`Scenario` を継いだクラスが、`next` を上書きしているかは、読んでいない）。
 - 案のコード（コンパイルして流しては、いない。同じ名前の型と static なメソッドが共存できること、入れ子の型を継いでたどれることだけ、小さなコードで試した）。
-- Robustive-ts 1.5.0 の、公開のあとの形。
+- Robustive-ts 1.5.0 の、公開のあとの形（決めた時点。公開のあと、`614cbe8` からの `src` の差分は読んだ。SPEC の D-21 の「覆す条件」）。

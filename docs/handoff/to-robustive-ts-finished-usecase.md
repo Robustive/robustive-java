@@ -1,6 +1,6 @@
 # 頼み: 終わった `Usecase` を、もう 1 回 `interactedBy` で流したら、誤りにする（robustive-ts 向け）
 
-最終更新: 2026-12-21（7 節: Java の側の、そのあとの直し。D-49）
+最終更新: 2026-12-23（追記: Robustive-ts 1.5.0 が npm に公開された）
 
 - 宛先: robustive-ts（`@robustive/robustive-ts`。1.5.0 のブランチ `feature/authorizations`）
 - 出どころ: robustive-java（SPEC の D-47。ユーザーの決定。2026-12-21）。**ユーザーが、TS 版でも変えたい、と言っている**
@@ -50,3 +50,5 @@ Java と違う所（TS の側）:
 
 - 指示つきで、ゴールでないシーンからは、`progress` で進められる。進んだ先が終わりのシーンでなければ、印を外す（そちらと同じ）。
 - ゴールで `progress` を呼んだら、`IllegalStateException` のまま（そちらは、`next` を呼ぶ）。違いは、ここだけ残る。そちらに、頼むことは無い。
+
+**追記（2026-12-23）**: Robustive-ts 1.5.0 が、npm に公開された（タグ `v1.5.0`、master の `47c1495`。先方の知らせ。npm の版と、タグは、こちらで確かめた）。この頼みは、その版に入っている（先方の SPEC の D-26、D-27）。
