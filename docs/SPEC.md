@@ -1,6 +1,6 @@
 # SPEC — robustive-java
 
-最終更新: 2026-12-23（D-54: 0.1.0 を Portal に上げた。公開は、まだ）
+最終更新: 2026-12-23（D-56: タグの push で、GitHub Actions が公開する）
 
 このファイルは仕様の Single Source of Truth。実装がここと食い違ったら、どちらが正しいかを決めてから直す。黙って実装に合わせない。
 
@@ -809,7 +809,7 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
   - POM: 名前 `robustive-java`、説明、URL `https://github.com/Robustive/robustive-java`、ライセンス `Apache-2.0`（D-53）、SCM（同じリポジトリ）、**開発者は、組織の名前 `Robustive`（URL `https://github.com/Robustive`）。個人の名前とメールは、書かない**（ユーザー）。
   - 道具: Gradle のプラグイン `com.vanniktech.maven.publish`（Central Portal に上げる口を持つ）。版は `libs.versions.toml` に持つ。
   - 署名: 鍵とトークンは、リポジトリに置かない。Gradle の性質（`~/.gradle/gradle.properties` か環境変数）で渡す。鍵が無いときも、手元の Maven リポジトリに出すこと（`publishToMavenLocal`）と `check` は、通る。
-  - **Portal に上げることと、公開することを、分ける。** ビルドは、上げる所まで（自動で公開しない）。公開は、ユーザーが Portal の画面で中身を見て、行う。
+  - **Portal に上げることと、公開することを、分ける。** ビルドは、上げる所まで（自動で公開しない）。公開は、ユーザーが Portal の画面で中身を見て、行う。（D-56 で改めた: GitHub Actions の上で、タグが版に合うときだけ、すぐ公開できる。手元からは、このまま）
   - 版は、公開のコミットで `0.1.0` にする（D-10。2026-12-23 に `0.1.0` にした）。
   - ビルドの守り（裁量）: 上げてすぐ公開するタスク（`publishAndReleaseToMavenCentral`）は、流すと必ず失敗する。リリースの版を、署名の鍵なしで上げようとしたら、上げる前に失敗する。POM に必須の項目が無い、または email があると、`check`（`checkPom`）が落ちる。
   - 手順: [deploy/maven-central.md](./deploy/maven-central.md)。
@@ -832,6 +832,22 @@ D-12 のとおり。型、手順、失敗したときの結果、生成物の形
 - 代償: jar は、ビルドのたびに作り直しになる（同じ入力から、同じバイトの jar にならない）。
 - **測っていないもの**: なし
 - 覆す条件: 同じ入力から同じ jar を作る要（再現できるビルドの証明）が出たとき。
+
+### D-56: タグ（`v*`）の push で、GitHub Actions が Maven Central に公開する（D-54 の「上げると公開を分ける」を改める）
+
+- 日付: 2026-12-23（公開まで自動にすることは、ユーザー。ほかは、裁量）
+- 決定:
+  - `v*` のタグを push すると、GitHub Actions（`.github/workflows/publish.yml`）が、検査（根と見本の `check`）を流し、Maven Central に上げて、そのまま公開し、GitHub の Release を作る（Robustive-ts の `publish.yml` と同じ流れ）。**タグを push することが、公開の確認になる。**
+  - **手元からは、今までどおり、すぐ公開できない。** 上げてすぐ公開するタスク（`publishAndReleaseToMavenCentral`）が通るのは、GitHub Actions の上で、push されたタグの名前が `v<build.gradle.kts の版>` に合うときだけ。それ以外（手元、タグでない実行、タグと版が合わない）は、上げる前に失敗する。手元から上げる口（`publishToMavenCentral`。上げるだけ。公開は Portal の画面）は、残す。
+  - D-54、D-55 のほかの守り（リリースの版は、鍵があり、きれいなコミットからだけ。`checkPom`、`checkJarManifest`）は、そのまま効く。
+  - 秘密の値は、GitHub の Secrets に 4 つ: `MAVEN_CENTRAL_USERNAME`、`MAVEN_CENTRAL_PASSWORD`（Portal の User Token）、`SIGNING_IN_MEMORY_KEY`（`gpg --export-secret-keys --armor <鍵の ID>` の出力）、`SIGNING_IN_MEMORY_KEY_PASSWORD`。ワークフローが、`ORG_GRADLE_PROJECT_…` の環境変数で Gradle に渡す。
+  - 手で起こす口（`workflow_dispatch`）を置く。こちらは、検査と、署名つきで手元（ランナーの中）に出す所までで、**外へは上げない**（Secrets と JDK の用意が合っているかを、公開せずに確かめるため）。
+  - 版を出す手順: 版を `-SNAPSHOT` の無い版にしてコミット → push → そのコミットにタグ `v<版>` を付けて push → Actions が公開 → 版を次の `-SNAPSHOT` に進める。
+- 理由: ユーザーの決定（Robustive-ts と同じ手数にする）。タグと版が合うことを、公開の条件そのものにすると、食い違ったタグで別の版が出ることが無い。
+- 却下した案: Actions も、上げる所まで（公開は Portal の画面） — ユーザーが、公開まで自動を選んだ。守りを全部外す — 手元の誤操作で、取り消せない公開が起こる。タグと版の確かめを、ワークフローのシェルだけに書く — ビルドの守りと 2 か所になり、手元で試せない。
+- 代償: タグを打ち間違えると（版と合っていれば）、そのまま公開される。公開した版は、取り消せない。
+- **測っていないもの**: 実際のランナーでの動き（タグを push するまで、公開の経路は流れない。手で起こす口で、公開の手前までは確かめられる）。
+- 覆す条件: 公開の前に、人が中身を見る要が出たとき（D-54 の形に戻す）。
 
 ## 5. 未決事項
 
