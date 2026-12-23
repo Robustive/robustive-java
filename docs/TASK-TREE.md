@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-23（T-2.1: 準備が済み、署名を確かめた）
+最終更新: 2026-12-23（T-2.2 マニフェスト、T-2.5 README を入れた）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -40,7 +40,7 @@
 ## マイルストーン 2: 配る
 
 - [~] **T-2.1** Maven Central に配る設定（署名、publish）。**設定は入れた（D-54）。上げることは、まだ 1 回もしていない**: ソースと javadoc の jar、POM（開発者は組織の名前）、上げても自動で公開しない、守り 3 つ（すぐ公開するタスクは失敗、鍵なしのリリースは失敗、`checkPom`）。根 226 件、見本 26 件、失敗 0・飛ばし 0、手元への出力（メインが流した）。守りを壊して通ること・落ちる文は、サブエージェントの報告（メインは、守りのコードを読んだだけ）。手順は `docs/deploy/maven-central.md`。準備（名前空間、鍵、トークン、`~/.gradle/gradle.properties`）は、ユーザーが済ませた。本物の鍵での署名は、メインが手元への出力で確かめた（`.asc` 5 つ、`gpg --verify` が通った）。残り: push、版を `0.1.0` に、上げる、公開（どれも、確認してから）。ライセンスは Apache-2.0 に決まり、根に `LICENSE` を置いた（D-53）。名前空間 `io.github.robustive` の証明は、ユーザーが済ませた（2026-12-23）。残る準備: 署名の鍵、push、POM の開発者の名前。初めに、組織の名前の `io.github.*` を証明する手順を確かめる → SPEC 2.1 R-5、D-4、D-6、D-10
-- [ ] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れ、ビルドし直すと変わることを試験する → SPEC 2.1 R-7
+- [~] **T-2.2** jar のマニフェストに、コミットとビルドの時刻を入れた（D-55）。`checkJarManifest` が `check` に入る。2 回ビルドして `Build-Time` が変わること、根 226 件・見本 26 件（失敗 0・飛ばし 0）は、メインが流した。壊して落ちること、`.git` の無い写し、リリースの版をきれいなコミットからだけ上げる守りは、サブエージェントの報告（写しと `--dry-run` で） → SPEC 2.1 R-7
 - [~] **T-2.3** robustive-harness-ts 向けの返事 `docs/handoff/to-robustive-harness-ts.md`（先方に渡り、返事が来た: `docs/handoff/from-robustive-harness-ts-scaffold-shape.md`。5.1 節と 9 節を、返事に合わせて直した。D-15） → SPEC 2.1 R-6
 - [~] **T-2.4** 試作に、切り替えを頼む文書 `docs/handoff/to-robustive-java-poc.md`（公開の前に、手元のソースから読む形。使い方を含む。試作と同じ設定の仮のプロジェクトで、読めることを確かめた。先方に渡り、試作は切り替えを済ませて、答えが来た: `docs/handoff/from-robustive-java-poc-proposals.md`） → D-9
 - [~] **T-2.7** 試作からの提案の採否を、ユーザーに確かめて、採るものを入れた。提案 1（アクターの型引数）は見送り → D-16。提案 2 は採った: `UsecaseFactory#usecaseFrom(course, sceneName, raw)` を公開にした（`[~]`。根 114 件、見本 11 件、失敗 0。2 通り壊して落ちた（壊したのは、サブエージェント）） → D-17。提案 3 も採った: `ScenarioDelegateWrapper`（根 130 件、見本 14 件、失敗 0。3 通り壊して落ちた（壊したのは、サブエージェント）） → D-18。`.dockerignore` を置いた。試作への返事 `docs/handoff/to-robustive-java-poc-proposals-reply.md`（まだ、先方には渡していない）
@@ -69,7 +69,7 @@
   - 2026-12-22: 試作の返事（まとめの 6 節）。試作は、組み直しの版にもう合わせてあり、`main` の `4e0302a` を読んで、Java の検査が通った（試作が流した。こちらは流していない）。先に訊いた 5 点は、どれも当たらない、との見立て。前の形の作業ツリーは使われなかったので、片づけた。残り: 手で触る確かめ（試作の側も、まだ）、雛形の switch（D-52）の返事。
   - 2026-12-22: ユーザーが D-52 を改めた（コースは残す。switch は `course + "." + sceneName`。`<Usecase>Delegate` と権限の表の両方）。`[~]` 手本を合わせた（`…Delegate` 4 つ、`…Authorizer` 4 つ、計器 2 つ。本体は直していない）。コースだけ違う入口は、`NoSuchScene`（見本では 404）に戻った（試験 3 件の期待を戻し、見本の試験 1 件を書き換えた）。メインが流し直して、根 226 件、見本 26 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（`unauthorized` のフィールドが空の 3 か所は、case の文字を壊しても落ちない、との報告）。先方（robustive-harness-ts）にも、同じ形が入った（先方の手元の `2c93e45`。文書の 26 節）。残り: 見本の `Main` の表示の文に、斜線の表記（`入口 basics/…`）が 2 行残る（動きには関わらない）。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
-- [ ] **T-2.5** README（使い方、依存の 1 行）
+- [~] **T-2.5** README（使い方、依存の 1 行）。英語の `README.md` と、日本語の `README.ja.md`（頭で互いにリンク。ユーザーの指定）。頭の「`0.1.0` は準備中」の行は、公開のコミットで外す
 
 ## 完了済み
 

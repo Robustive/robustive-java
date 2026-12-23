@@ -35,7 +35,7 @@ signingInMemoryKeyPassword=<鍵のパスフレーズ>
 ## 2. 版を出すとき
 
 1. リモートに push されていること（POM が指すリポジトリが、実在する）。
-2. `build.gradle.kts` の版を、`-SNAPSHOT` の無い版にして、コミットする（D-10）。
+2. `build.gradle.kts` の版を、`-SNAPSHOT` の無い版にし、README 2 つ（`README.md`、`README.ja.md`）の頭の「準備中」の行を外して、コミットする（D-10）。作業ツリーに、変更を残さない。
 3. 根と見本の `check` を通す。
 4. 手元に出して、中身を見る: `./gradlew --no-watch-fs publishToMavenLocal -Dmaven.repo.local=<空のディレクトリ>`。jar、ソースの jar、javadoc の jar、POM、それぞれの `.asc` があること。
 5. **ユーザーに確認してから**、上げる: `./gradlew --no-watch-fs publishToMavenCentral`。上がるだけで、公開はされない。
@@ -46,6 +46,7 @@ signingInMemoryKeyPassword=<鍵のパスフレーズ>
 
 - `publishAndReleaseToMavenCentral`（上げてすぐ公開する）は、流すと必ず失敗する。公開は、6 のとおり、人が行う。
 - リリースの版を、鍵なしで上げようとすると、上げる前に失敗する。
+- リリースの版を、コミットしていない変更がある状態、または git が読めない状態で上げようとすると、上げる前に失敗する（D-55）。
 - POM に、必須の項目が無い、または email が入っていると、`check`（`checkPom`）が落ちる。
 
 ## 4. 確かめていないこと
