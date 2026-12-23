@@ -1,6 +1,6 @@
 # TASK TREE — robustive-java
 
-最終更新: 2026-12-23（T-2.10 を足した: タグの push で公開する形）
+最終更新: 2026-12-23（T-2.10: 公開まで自動にする、と決まった）
 
 作業の現在地。タスクの状態が変わったら、そのターンのうちにここを更新する。
 
@@ -69,7 +69,7 @@
   - 2026-12-22: 試作の返事（まとめの 6 節）。試作は、組み直しの版にもう合わせてあり、`main` の `4e0302a` を読んで、Java の検査が通った（試作が流した。こちらは流していない）。先に訊いた 5 点は、どれも当たらない、との見立て。前の形の作業ツリーは使われなかったので、片づけた。残り: 手で触る確かめ（試作の側も、まだ）、雛形の switch（D-52）の返事。
   - 2026-12-22: ユーザーが D-52 を改めた（コースは残す。switch は `course + "." + sceneName`。`<Usecase>Delegate` と権限の表の両方）。`[~]` 手本を合わせた（`…Delegate` 4 つ、`…Authorizer` 4 つ、計器 2 つ。本体は直していない）。コースだけ違う入口は、`NoSuchScene`（見本では 404）に戻った（試験 3 件の期待を戻し、見本の試験 1 件を書き換えた）。メインが流し直して、根 226 件、見本 26 件、失敗 0、飛ばし 0。壊して確かめたのは、サブエージェント（`unauthorized` のフィールドが空の 3 か所は、case の文字を壊しても落ちない、との報告）。先方（robustive-harness-ts）にも、同じ形が入った（先方の手元の `2c93e45`。文書の 26 節）。残り: 見本の `Main` の表示の文に、斜線の表記（`入口 basics/…`）が 2 行残る（動きには関わらない）。
 - [~] **T-2.9** Robustive-ts 向けの提案書: `ScenarioDelegateWrapper` を、Robustive-ts にも入れる `docs/handoff/to-robustive-ts-delegate-wrapper.md`（先方に渡り、Robustive-ts が入れた: `docs/handoff/from-robustive-ts-scenario-delegate-wrapper.md`。1.4.0 で公開済み（npm で確かめた）） → D-18
-- [ ] **T-2.10** タグ（`v*`）の push で GitHub Actions が回り、Maven Central に上げる形にする（ユーザーの希望。2026-12-23。「今後でよい」）。手本は Robustive-ts の `.github/workflows/publish.yml`。着手のときに訊く: 上げる所までにするか（D-54 のまま）、公開まで自動にするか。入れる守り: タグと `build.gradle.kts` の版が合うこと。秘密の値は 4 つ（Portal のトークン 2 つ、鍵の中身、パスフレーズ）
+- [ ] **T-2.10** タグ（`v*`）の push で GitHub Actions が回り、Maven Central に上げる形にする（ユーザーの希望。2026-12-23。「今後でよい」）。手本は Robustive-ts の `.github/workflows/publish.yml`。**公開まで自動にする（ユーザーの決定。2026-12-23）**: タグを push することが、公開の確認になる。着手のときに、SPEC の D-54（上げることと公開を分ける。すぐ公開するタスクは失敗させる）を、先に改める（Actions の中だけ通すか、守りを外すか）。入れる守り: タグと `build.gradle.kts` の版が合うこと。秘密の値は 4 つ（Portal のトークン 2 つ、鍵の中身、パスフレーズ）
 - [~] **T-2.5** README（使い方、依存の 1 行）。英語の `README.md` と、日本語の `README.ja.md`（頭で互いにリンク。ユーザーの指定）。頭の「`0.1.0` は準備中」の行は、公開のコミットで外す
 
 ## 完了済み
