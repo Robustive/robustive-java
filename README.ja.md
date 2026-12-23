@@ -32,13 +32,27 @@ Maven:
 </dependency>
 ```
 
+## Robustive の構成
+
+robustive-java は、組み合わせて使う 3 つのうちの 1 つです。
+
+| 名前 | 役割 |
+|---|---|
+| [Robustive-ts](https://github.com/Robustive/robustive-ts) | TypeScript の実行の仕組み。シナリオは、ここで **Scenes の定義**（`const XxxScenes = { basics: …, alternatives: …, goals: … } satisfies Scenes`）として書きます。 |
+| [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) | Scenes の定義を読む CLI。定義からロバストネス図を作り、図を定義とコードに照らして確かめ（`check`）、コードの骨組みを作ります（`scaffold`）。 |
+| robustive-java（このライブラリ） | Java の実行の仕組み。同じシナリオを、Java のバックエンドで流します。 |
+
+TypeScript で書いた Scenes の定義が、シナリオのただ 1 つの出どころです。バックエンドが Java のとき（robustive-harness-ts の設定で `code.backend: "java"`）、その `scaffold` が、シーンの名前と、シーンをこのライブラリにつなぐ Java のコードを作ります。シナリオを、Java でもう一度書くことはありません。
+
+robustive-harness-ts を使わずに、そのコードを手で書いて、このライブラリを使うこともできます。形は、[`examples/consumer`](./examples/consumer) のとおりです。
+
 ## 使い方
 
 シナリオは、3 つのコース（`basics`、`alternatives`、`goals`）に分かれたシーンの集まりです。ユースケースは、あるシーンから始まり、次のシーンを振る舞いに尋ねることを繰り返して、`goals` のシーン（または、指示の付いたシーン）に着いたら止まります。
 
 ライブラリのまわりのコードは、2 つに分かれます。
 
-- **生成されるコード** — 名前の入れ物（`R`）、ユースケースごとのシーン、だれがどこから始められるかの表（`<Usecase>Authorizer`）、シーンを振る舞いにつなぐクラス（`<Usecase>Delegate`）。[robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) の `scaffold` が、シナリオの定義から作ります。
+- **生成されるコード** — 名前の入れ物（`R`）、ユースケースごとのシーン、だれがどこから始められるかの表（`<Usecase>Authorizer`）、シーンを振る舞いにつなぐクラス（`<Usecase>Delegate`）。robustive-harness-ts の `scaffold` が、Scenes の定義から作ります。
 - **手で書くコード** — シーンごとの振る舞い（`<Usecase>Behavior`）と、要求ごとにユースケースを流す所。
 
 ユースケースを流すコードは、次の形です（[`examples/consumer`](./examples/consumer) から）。

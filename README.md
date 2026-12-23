@@ -32,13 +32,27 @@ Maven:
 </dependency>
 ```
 
+## The Robustive family
+
+robustive-java is one of three pieces that are meant to be used together.
+
+| Piece | What it does |
+|---|---|
+| [Robustive-ts](https://github.com/Robustive/robustive-ts) | The TypeScript runtime. Scenarios are defined here, as **Scenes definitions** (`const XxxScenes = { basics: …, alternatives: …, goals: … } satisfies Scenes`). |
+| [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) | A CLI that reads the Scenes definitions. It draws robustness diagrams from them, checks the diagrams against the definitions and the code (`check`), and creates code skeletons (`scaffold`). |
+| robustive-java (this library) | The Java runtime. It runs the same scenarios on a Java backend. |
+
+The Scenes definitions, written in TypeScript, are the single source of the scenarios. When the backend is Java (`code.backend: "java"` in the config of robustive-harness-ts), its `scaffold` generates the Java code that names the scenes and connects them to this library, so you do not write the scenarios a second time in Java.
+
+You can use this library without robustive-harness-ts by writing that code by hand, in the shape shown in [`examples/consumer`](./examples/consumer).
+
 ## How it is used
 
 A scenario is a set of scenes in three courses: `basics`, `alternatives` and `goals`. A usecase starts at a scene, asks its delegate for the next scene, and repeats until it reaches a scene in `goals` (or a scene that carries a directive).
 
 The code around the library comes in two parts:
 
-- **Generated code** — the names (`R`), the scenes of each usecase, the table of who may start where (`<Usecase>Authorizer`), and the class that connects scenes to behaviors (`<Usecase>Delegate`). The `scaffold` of [robustive-harness-ts](https://github.com/Robustive/robustive-harness-ts) generates these from the scenario definitions.
+- **Generated code** — the names (`R`), the scenes of each usecase, the table of who may start where (`<Usecase>Authorizer`), and the class that connects scenes to behaviors (`<Usecase>Delegate`). The `scaffold` of robustive-harness-ts generates these from the Scenes definitions.
 - **Code you write** — the behavior of each scene (`<Usecase>Behavior`), and the place that runs a usecase for a request.
 
 Running a usecase looks like this (from [`examples/consumer`](./examples/consumer)):
